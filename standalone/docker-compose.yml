@@ -1,4 +1,4 @@
-# Start aus dem Ordner "Portal/standalone":  docker compose up -d --build
+# Start aus dem Ordner "standalone":  docker compose up -d --build
 services:
   portal:
     build:
@@ -12,4 +12,10 @@ services:
     environment:
       K9_URL: "http://localhost:8090"       # Adresse, unter der die Leute das Portal erreichen (fuer Einladungslinks)
     volumes:
-      - ./data:/data                        # Datenbank, Bilder, Spielpakete: diesen Ordner sichern
+      - portal-data:/data                   # Datenbank, Bilder, Builds
+      # Lieber ein eigener Ordner? Dann statt der Zeile oben:
+      # - ./data:/data
+      # und den Ordner vorher anlegen und dem Container-Benutzer geben:  mkdir -p data && sudo chown 99:100 data
+
+volumes:
+  portal-data:
