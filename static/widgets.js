@@ -188,9 +188,9 @@
     let current = opt.period && opt.series[opt.period] ? opt.period : periods[0];
     const width = opt.width || 340, u = width / CW, px = (n) => (n * u).toFixed(3) + 'px';
     const suffix = opt.suffix || '', decimals = opt.decimals || 0, trend = opt.trend || 'up';
-    const font = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-    const fmtNum = (v) => v.toLocaleString('de-CH', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-    const fmtRead = opt.formatValue || ((v) => Math.round(v).toLocaleString('de-CH') + suffix);
+    const font = T('system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif');
+    const fmtNum = (v) => v.toLocaleString(k9Lang.locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    const fmtRead = opt.formatValue || ((v) => Math.round(v).toLocaleString(k9Lang.locale) + suffix);
     const cur = () => opt.series[current];
     const L = { curve: buildCurve(cur().data), from: null, morph: 1, value: cur().value, shown: 0, valueFrom: 0, valueT: 1, hover: null, hoverX: 0, hoverMix: 0 };
     const tint = (() => {
@@ -210,9 +210,9 @@
     const pill = el('button', { type: 'button', class: 'k9peak-pill', 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
       style: { position: 'absolute', right: px(46), top: px(35), height: px(37), minHeight: 0, borderRadius: px(18.5), border: 0, padding: '0 ' + px(19.8) + ' 0 ' + px(19.4), display: periods.length > 1 ? 'flex' : 'none',
         alignItems: 'flex-start', gap: px(6.72), background: 'rgba(255,255,255,0.13)', cursor: 'pointer', color: '#b9cdf2', fontFamily: font, textTransform: 'none', letterSpacing: 0 } }, pillLabel, chev);
-    const menu = el('div', { role: 'listbox', 'aria-label': 'Zeitraum', style: { position: 'absolute', right: px(46), top: px(80), minWidth: px(170), padding: px(6), borderRadius: px(16), zIndex: 3,
+    const menu = el('div', { role: 'listbox', 'aria-label': T('Zeitraum'), style: { position: 'absolute', right: px(46), top: px(80), minWidth: px(170), padding: px(6), borderRadius: px(16), zIndex: 3,
       background: 'rgba(20,34,64,0.72)', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 18px 40px -12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08)',
-      backdropFilter: 'blur(18px) saturate(150%)', transformOrigin: 'top right', transition: 'opacity .18s ease, transform .22s cubic-bezier(.2,.9,.3,1.2), visibility .22s' } });
+      backdropFilter: T('blur(18px) saturate(150%)'), transformOrigin: 'top right', transition: 'opacity .18s ease, transform .22s cubic-bezier(.2,.9,.3,1.2), visibility .22s' } });
     const readVal = el('span', { style: { fontSize: px(16), fontWeight: 600, color: '#fff' } }), readLab = el('span', { style: { fontSize: px(12.5), color: '#9fb0cc' } });
     const read = el('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: 0, top: 0, opacity: 0, pointerEvents: 'none', zIndex: 2, display: 'flex', alignItems: 'baseline', gap: px(7),
       padding: px(7) + ' ' + px(11), borderRadius: px(11), background: 'rgba(18,36,72,0.72)', border: '1px solid rgba(160,195,255,0.18)', backdropFilter: 'blur(10px)', whiteSpace: 'nowrap', fontFamily: font } }, readVal, readLab);
@@ -231,7 +231,7 @@
 
     let open = false;
     const drawMenu = () => {
-      menu.style.opacity = open ? 1 : 0; menu.style.visibility = open ? 'visible' : 'hidden'; menu.style.transform = open ? 'none' : 'translateY(' + px(-6) + ') scale(0.96)';
+      menu.style.opacity = open ? 1 : 0; menu.style.visibility = open ? 'visible' : 'hidden'; menu.style.transform = open ? 'none' : T('translateY(') + px(-6) + ') scale(0.96)';
       chev.style.transform = open ? 'rotate(180deg)' : 'none'; pill.setAttribute('aria-expanded', String(open));
       menu.replaceChildren(...periods.map((p) => el('button', { type: 'button', role: 'option', 'aria-selected': String(p === current), onclick: () => choose(p),
         style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', height: px(40), minHeight: 0, padding: '0 ' + px(12), border: 0, borderRadius: px(10), textTransform: 'none', letterSpacing: 0,
@@ -294,7 +294,7 @@
       L.shown = (L.valueFrom + (L.value - L.valueFrom) * easeOut(L.valueT)) * F.num;
       const txt = fmtNum(L.shown);
       if (digits.textContent !== txt) digits.textContent = txt;
-      num.style.opacity = String(F.numA); num.style.transform = 'translateY(' + (F.numY * 5 * u).toFixed(2) + 'px)';
+      num.style.opacity = String(F.numA); num.style.transform = T('translateY(') + (F.numY * 5 * u).toFixed(2) + 'px)';
       const blur = Math.abs(F.numY) * 6 * u; num.style.filter = blur > 0.05 ? 'blur(' + blur.toFixed(2) + 'px)' : '';
       if (arrow) { arrow.style.opacity = String(F.arrowA); arrow.style.transform = 'scale(' + Math.max(0, F.arrow).toFixed(3) + ')'; }
 
@@ -333,7 +333,7 @@
         ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, DOT_R, 0, Math.PI * 2); ctx.fill();
         ctx.setTransform(s, 0, 0, s, bx, by); ctx.globalAlpha = 1;
         read.style.opacity = L.hoverMix.toFixed(3);
-        read.style.transform = 'translate(' + (dx * u).toFixed(1) + 'px, ' + ((dy - 26) * u).toFixed(1) + 'px) translate(-50%, -100%) scale(' + (0.92 + 0.08 * L.hoverMix).toFixed(3) + ')';
+        read.style.transform = 'translate(' + (dx * u).toFixed(1) + 'px, ' + ((dy - 26) * u).toFixed(1) + T('px) translate(-50%, -100%) scale(') + (0.92 + 0.08 * L.hoverMix).toFixed(3) + ')';
         if (L.hoverMix > 0.01) {
           const idx = Math.round(((Math.max(PLOT_X0, Math.min(PLOT_X1, dx)) - PLOT_X0) / (PLOT_X1 - PLOT_X0)) * (C.n - 1));
           const exact = cur().data[idx], v = exact != null && !mid ? exact : lo + ((PLOT_BOTTOM - curveY(ys, dx)) / (PLOT_BOTTOM - PLOT_TOP)) * (hi - lo);
@@ -394,7 +394,7 @@
       current: days > 0 ? { days, start: cells[j + 1].date, end: cells[endAt].date } : { days: 0, start: null, end: null } };
   }
   function monthLabels(cells, weeks, locale) {
-    const fmt = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }), out = [];
+    const fmt = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: T('UTC') }), out = [];
     let prev = -1;
     for (let w = 0; w < weeks; w++) { const c = cells[w * 7]; if (!c) break; const m = +c.date.slice(5, 7); if (m !== prev) out.push({ week: w, label: fmt.format(dayMs(c.date)) }); prev = m; }
     if (out.length > 1 && out[1].week - out[0].week < 3) out.shift();
@@ -446,48 +446,48 @@
 
   // opt: { data: [{date, count}], endDate, palette, title, unit, unitPlural, view, locale, onCellClick }
   window.k9Skyline = function (opt) {
-    const locale = opt.locale || 'de-CH', unit = opt.unit || 'Eintrag', plural = opt.unitPlural || 'Einträge', duration = opt.duration || 1300, heightScale = opt.heightScale || 1;
+    const locale = opt.locale || T(k9Lang.locale), unit = opt.unit || T('Eintrag'), plural = opt.unitPlural || T('Einträge'), duration = opt.duration || 1300, heightScale = opt.heightScale || 1;
     const end = opt.endDate ? dayMs(opt.endDate) : dayMs(new Date().toISOString());
     const grid = buildGridModel(opt.data || [], end, 1);
     const model = Object.assign({}, grid, { stats: computeStats(grid.cells), months: monthLabels(grid.cells, grid.weeks, locale) });
-    const nf = new Intl.NumberFormat(locale), df = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    const dfy = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-    const dfl = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const nf = new Intl.NumberFormat(locale), df = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: T('UTC') });
+    const dfy = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: T('UTC') });
+    const dfl = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: T('UTC') });
     const noun = (n) => (n === 1 ? unit : plural);
     const range = (a, b, y) => (!a || !b ? '–' : (y ? dfy : df).format(dayMs(a)) + ' – ' + (y ? dfy : df).format(dayMs(b)));
     let view = opt.view || '3d', legendLevel = -1;
     const st = model.stats;
     const statDefs = [
-      ['Gesamt im Jahr', nf.format(st.total), noun(st.total), range(st.first, st.last, true)],
-      ['Stärkster Tag', nf.format(st.busiest.count), noun(st.busiest.count), st.busiest.date ? df.format(dayMs(st.busiest.date)) : '–'],
-      ['Längste Serie', nf.format(st.longest.days), st.longest.days === 1 ? 'Tag' : 'Tage', range(st.longest.start, st.longest.end)],
-      ['Aktuelle Serie', nf.format(st.current.days), st.current.days === 1 ? 'Tag' : 'Tage', range(st.current.start, st.current.end)]];
+      [T('Gesamt im Jahr'), nf.format(st.total), noun(st.total), range(st.first, st.last, true)],
+      [T('Stärkster Tag'), nf.format(st.busiest.count), noun(st.busiest.count), st.busiest.date ? df.format(dayMs(st.busiest.date)) : '–'],
+      [T('Längste Serie'), nf.format(st.longest.days), st.longest.days === 1 ? T('Tag') : T('Tage'), range(st.longest.start, st.longest.end)],
+      [T('Aktuelle Serie'), nf.format(st.current.days), st.current.days === 1 ? T('Tag') : T('Tage'), range(st.current.start, st.current.end)]];
     const statVals = [];
     const stats = el('div', { class: 'sky-stats' }, statDefs.map(([label, value, u2, sub]) => { const v = el('b', {}, value); statVals.push(v); return el('div', {}, el('span', { class: 'sky-l' }, label), el('div', {}, v, el('em', {}, u2)), el('small', {}, sub)); }));
-    const canvas = el('canvas', { tabindex: 0, role: 'img', 'aria-label': nf.format(st.total) + ' ' + noun(st.total) + ' zwischen ' + range(st.first, st.last, true) + '. Mit den Pfeiltasten einzelne Tage lesen.' });
+    const canvas = el('canvas', { tabindex: 0, role: 'img', 'aria-label': nf.format(st.total) + ' ' + noun(st.total) + ' zwischen ' + range(st.first, st.last, true) + T('. Mit den Pfeiltasten einzelne Tage lesen.') });
     const stage = el('div', { class: 'sky-stage' }, canvas);
     const tipText = el('span', {}), tip = el('div', { class: 'sky-tip', role: 'tooltip' }, tipText, el('i', {}));
     const slider = el('span', { class: 'sky-slide', 'aria-hidden': 'true' });
-    const b2 = el('button', { type: 'button', title: 'Flaches Raster', 'aria-label': 'Flaches Raster', onclick: () => setView('2d') },
+    const b2 = el('button', { type: 'button', title: T('Flaches Raster'), 'aria-label': T('Flaches Raster'), onclick: () => setView('2d') },
       svg('0 0 16 16', [{ tag: 'rect', x: 1.5, y: 1.5, width: 5.5, height: 5.5, rx: 1, fill: 'currentColor' }, { tag: 'rect', x: 9, y: 1.5, width: 5.5, height: 5.5, rx: 1, fill: 'currentColor' },
         { tag: 'rect', x: 1.5, y: 9, width: 5.5, height: 5.5, rx: 1, fill: 'currentColor' }, { tag: 'rect', x: 9, y: 9, width: 5.5, height: 5.5, rx: 1, fill: 'currentColor' }], {}, { width: '14px', height: '14px' }));
-    const b3 = el('button', { type: 'button', title: '3D-Skyline', 'aria-label': '3D-Skyline', onclick: () => setView('3d') },
+    const b3 = el('button', { type: 'button', title: T('3D-Skyline'), 'aria-label': T('3D-Skyline'), onclick: () => setView('3d') },
       svg('0 0 16 16', ['M8 1.2 14.2 4.6v6.8L8 14.8 1.8 11.4V4.6Z', 'M1.8 4.6 8 8l6.2-3.4M8 8v6.8'], { stroke: 'currentColor', 'stroke-width': 1.5 }, { width: '14px', height: '14px' }));
     const hint = el('span', { class: 'sky-hint' });
-    const levelNames = ['Keine ' + plural, 'Wenig', 'Mittel', 'Viel', 'Sehr viel'], swatches = [];
-    const legend = el('div', { class: 'sky-legend', onmouseleave: () => { legendLevel = -1; kickSafe(); } }, el('span', {}, 'Weniger'),
+    const levelNames = [T('Keine ') + plural, T('Wenig'), T('Mittel'), T('Viel'), T('Sehr viel')], swatches = [];
+    const legend = el('div', { class: 'sky-legend', onmouseleave: () => { legendLevel = -1; kickSafe(); } }, el('span', {}, T('Weniger')),
       levelNames.map((name, i) => { const b = el('button', { type: 'button', title: name, 'aria-label': name + ' hervorheben', onmouseenter: () => { legendLevel = i; kickSafe(); },
-        onclick: () => { legendLevel = legendLevel === i ? -1 : i; kickSafe(); } }); swatches.push(b); return b; }), el('span', {}, 'Mehr'));
+        onclick: () => { legendLevel = legendLevel === i ? -1 : i; kickSafe(); } }); swatches.push(b); return b; }), el('span', {}, T('Mehr')));
     const root = el('section', { class: 'sky' },
-      el('header', {}, el('h3', {}, opt.title || [el('b', {}, nf.format(st.total)), ' ' + noun(st.total) + ' im letzten Jahr']), el('div', { class: 'sky-toggle', role: 'group', 'aria-label': 'Ansicht' }, slider, b2, b3)),
+      el('header', {}, el('h3', {}, opt.title || [el('b', {}, nf.format(st.total)), ' ' + noun(st.total) + T(' im letzten Jahr')]), el('div', { class: 'sky-toggle', role: 'group', 'aria-label': T('Ansicht') }, slider, b2, b3)),
       el('div', { class: 'sky-frame' }, el('div', { class: 'sky-pad' }, stage, tip), stats, el('div', { class: 'sky-foot' }, hint, legend)));
     let kickSafe = () => {};
     const paintToggle = () => {
       const is3 = view === '3d';
-      slider.style.transform = is3 ? 'translateX(100%)' : 'none';
+      slider.style.transform = is3 ? T('translateX(100%)') : 'none';
       b2.className = is3 ? '' : 'on'; b3.className = is3 ? 'on' : '';
       b2.setAttribute('aria-pressed', String(!is3)); b3.setAttribute('aria-pressed', String(is3));
-      hint.textContent = is3 ? 'Ziehen dreht die Ansicht · Doppelklick setzt zurück' : 'Über einen Tag fahren für Details · Pfeiltasten wandern durchs Raster';
+      hint.textContent = is3 ? T('Ziehen dreht die Ansicht · Doppelklick setzt zurück') : T('Über einen Tag fahren für Details · Pfeiltasten wandern durchs Raster');
     };
     function setView(v) { if (v === view) return; view = v; paintToggle(); setTarget(); if (opt.onView) opt.onView(v); }
 
@@ -500,7 +500,7 @@
     const wk = new Float32Array(n), dy = new Float32Array(n), lv = new Uint8Array(n), hgt = new Float32Array(n), zs = new Float32Array(n), hover = new Float32Array(n), dim = new Float32Array(n);
     const polys = new Float32Array(n * 24), faces = new Uint8Array(n), order = Array.from({ length: n }, (_, i) => i);
     for (let i = 0; i < n; i++) { const c = model.cells[i]; wk[i] = c.week; dy[i] = c.day; lv[i] = c.level; hgt[i] = barHeight(c.count, model.max, heightScale); }
-    const months = model.months, weekdayRows = [], wf = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+    const months = model.months, weekdayRows = [], wf = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: T('UTC') });
     for (let d = 0; d < 7 && d < n; d++) { const dow = new Date(dayMs(model.cells[d].date)).getUTCDay(); if (dow === 1 || dow === 3 || dow === 5) weekdayRows.push({ day: d, label: wf.format(dayMs(model.cells[d].date)) }); }
     let hovered = -1, pinned = -1, activeIdx = -1, tipW = 0, raf = 0, last = 0, dead = false;
 
@@ -603,7 +603,7 @@
         const i = activeIdx, z = zs[i] + hover[i] * lift, tx = px(wk[i] + 0.5, dy[i] + 0.5);
         const ty = Math.min(py(wk[i] + off, dy[i] + off, z), py(wk[i] + off + w, dy[i] + off, z), py(wk[i] + off, dy[i] + off + w, z));
         const half = tipW / 2, cx = Math.min(W - half - 2, Math.max(half + 2, tx));
-        tip.style.transform = 'translate(' + (cx - half).toFixed(1) + 'px,' + (ty - 8).toFixed(1) + 'px) translateY(-100%)';
+        tip.style.transform = 'translate(' + (cx - half).toFixed(1) + 'px,' + (ty - 8).toFixed(1) + T('px) translateY(-100%)');
         tip.style.setProperty('--arrow', (tx - cx + half).toFixed(1) + 'px');
       }
     }
@@ -637,7 +637,7 @@
       const c = model.cells[next];
       tip.style.opacity = c ? 1 : 0;
       if (c) {
-        tipText.replaceChildren(el('strong', {}, c.count ? nf.format(c.count) + ' ' + noun(c.count) : 'Keine ' + plural), el('span', {}, ' am ' + dfl.format(dayMs(c.date))));
+        tipText.replaceChildren(el('strong', {}, c.count ? nf.format(c.count) + ' ' + noun(c.count) : T('Keine ') + plural), el('span', {}, ' am ' + dfl.format(dayMs(c.date))));
         tipW = tip.offsetWidth;
       }
       kick();
@@ -689,7 +689,7 @@
     canvas.addEventListener('pointerleave', () => { if (!drag) { hovered = -1; refreshActive(); } });
     canvas.addEventListener('dblclick', () => { yawGoal = 0; elevGoal = 0; kick(); });
     canvas.addEventListener('keydown', (ev) => {
-      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(ev.key) || !n) return;
+      if (![T('ArrowLeft'), T('ArrowRight'), T('ArrowUp'), T('ArrowDown'), T('Home'), T('End'), T('Escape')].includes(ev.key) || !n) return;
       ev.preventDefault();
       if (ev.key === 'Escape') { pinned = -1; hovered = -1; refreshActive(); return; }
       let i = pinned >= 0 ? pinned : activeIdx >= 0 ? activeIdx : n - 1;

@@ -1100,3 +1100,5 @@ table.dt td.c-assignee { overflow: hidden; } table.dt td.c-assignee * { white-sp
 .brandpreview { border: 1px dashed var(--line); border-radius: 8px; padding: 12px 12px 0; margin-bottom: 6px; } .brandpreview .brand { border: 0; margin: 0; padding-bottom: 12px; }
 details.card > summary { cursor: pointer; } details.card[open] > summary { margin-bottom: 14px; }
 input[type=color] { width: 64px; height: 36px; padding: 2px; }
+
+.gate > button.theme.lang { right: 96px; }
