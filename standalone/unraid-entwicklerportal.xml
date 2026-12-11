@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Entwicklerportal</Name>
+  <Repository>entwicklerportal:latest</Repository>
+  <Registry/>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Overview>Entwicklerportal fuer ein Spielprojekt: Bugs, Ideen, Story, Builds zum Herunterladen, Konten nur per Einladung. Reines Python, Daten in einer SQLite-Datei.</Overview>
+  <Category>Productivity: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8090]/</WebUI>
+  <Icon/>
+  <ExtraParams>--restart unless-stopped</ExtraParams>
+  <Config Name="Web-Port" Target="8090" Default="8090" Mode="tcp" Description="Port der Weboberflaeche" Type="Port" Display="always" Required="true" Mask="false">8090</Config>
+  <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/entwicklerportal" Mode="rw" Description="Datenbank, Bilder und Spielpakete. Diesen Ordner sichern." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/entwicklerportal</Config>
+  <Config Name="Adresse" Target="K9_URL" Default="http://tower:8090" Mode="" Description="Adresse, unter der die Leute das Portal erreichen (fuer Einladungslinks), ohne Schraegstrich am Ende" Type="Variable" Display="always" Required="true" Mask="false">http://tower:8090</Config>
+</Container>

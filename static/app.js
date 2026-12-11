@@ -1,0 +1,2978 @@
+// Entwicklerportal (Oberflaeche). Reines JavaScript ohne Bauschritt. made by zerokool.ch
+// SPDX-License-Identifier: AGPL-3.0-only
+(() => {
+  'use strict';
+
+  const $app = document.getElementById('app');
+  const state = { user: null };
+  // Erscheinungsbild (Name, Untertitel, Logo, Akzentfarbe): kommt vom Server (api/branding), der Admin stellt es ein.
+  const brand = { name: 'Dominion', subtitle: 'Entwicklerportal', accent: '', login_text: '', logo: '', setup: false };
+  const wizard = { step: 0 };
+
+  const BUG_STATUS = { neu: 'Neu', bestaetigt: 'Bestätigt', in_arbeit: 'In Arbeit', behoben: 'Behoben', geschlossen: 'Geschlossen', nicht_reproduzierbar: 'Nicht reproduzierbar', duplikat: 'Duplikat' };
+  const BUG_OPEN = ['neu', 'bestaetigt', 'in_arbeit'];
+  const BUG_BADGE = { neu: 'hot', bestaetigt: 'warn', in_arbeit: 'cy', behoben: 'good', geschlossen: '', nicht_reproduzierbar: '', duplikat: '' };
+  const SEVERITY = { blocker: 'Blocker', hoch: 'Hoch', mittel: 'Mittel', niedrig: 'Niedrig' };
+  const AREAS = ['Spielablauf', 'Einheiten', 'Gebäude', 'Bot / KI', 'Mehrspieler', 'Oberfläche', 'Steuerung', 'Grafik', 'Ton', 'Absturz', 'Leistung', 'Sonstiges'];
+  const IDEA_STATUS = { neu: 'Neu', diskussion: 'In Diskussion', geplant: 'Geplant', umgesetzt: 'Umgesetzt', abgelehnt: 'Abgelehnt', duplikat: 'Duplikat' };
+  const PAGE = 22;
+  const pageOf = {};
+  const IDEA_BADGE = { neu: 'hot', diskussion: 'warn', geplant: 'cy', umgesetzt: 'good', abgelehnt: '' };
+  const IDEA_CATS = ['Spielablauf', 'Einheiten', 'Gebäude', 'Rassen', 'Karte', 'Story', 'Oberfläche', 'Mehrspieler', 'Ton & Grafik', 'Sonstiges'];
+  const ROLES = { admin: 'Admin', member: 'Mitarbeiter' };
+
+  // ------------------------------------------------------------ Helfer
+
+  function h(tag, attrs, ...kids) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+      else if (k === 'class') node.className = v;
+      else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'selected') node[k] = v;
+      else node.setAttribute(k, v === true ? '' : v);
+    }
+    add(node, kids);
+    return node;
+  }
+  function add(node, kids) {
+    for (const kid of kids.flat(Infinity)) {
+      if (kid == null || kid === false) continue;
+      node.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    }
+    return node;
+  }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
+
+  async function api(method, path, body, raw) {
+    const opts = { method, credentials: 'same-origin', headers: { 'X-K9': '1' } };
+    if (raw) { opts.body = raw.body; opts.headers['Content-Type'] = raw.type; }
+    else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
+    let res;
+    try { res = await fetch('api/' + path, opts); }
+    catch (e) { throw new Error('Der Server ist nicht erreichbar.'); }
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* leer */ }
+    if (!res.ok) {
+      if (res.status === 401 && state.user) { state.user = null; render(); }
+      throw new Error(data.error || 'Fehler ' + res.status);
+    }
+    return data;
+  }
+
+  function toast(text, bad) {
+    const t = h('div', { class: 'toast' + (bad ? ' bad' : '') }, text);
+    document.getElementById('toasts').append(t);
+    setTimeout(() => t.remove(), bad ? 7000 : 3500);
+  }
+  async function run(fn, okText) {
+    try { await fn(); if (okText) toast(okText); return true; }
+    catch (e) { toast(e.message, true); return false; }
+  }
+
+  function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+  function fmtDate(iso, short) {
+    if (!iso) return '–';
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    const o = short ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+    return d.toLocaleString('de-CH', o);
+  }
+  function fmtSize(n) {
+    if (n == null) return '–';
+    if (n > 1e9) return (n / 1073741824).toFixed(2) + ' GB';
+    if (n > 1e6) return (n / 1048576).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+  const isAdmin = () => state.user && state.user.role === 'admin';
+  const badge = (text, cls) => h('span', { class: 'badge ' + (cls || '') }, text);
+  // Vermerk der Bearbeitung an Bugs und Ideen: gelesen und wo eingeplant.
+  const planTag = (x) => (x && x.plan ? h('span', { class: 'badge cy', title: 'Von Claude gelesen und eingeplant' }, '✓ Gelesen · ' + x.plan) : null);
+  const field = (label, input, hint) => h('label', { class: 'f' }, h('span', {}, label), input, hint ? h('small', {}, hint) : null);
+  function select(options, value, attrs) {
+    return h('select', attrs || {}, options.map(([v, label]) => h('option', { value: v, selected: String(v) === String(value) }, label)));
+  }
+  const btn = (label, onclick, cls) => h('button', { type: 'button', class: cls || '', onclick }, label);
+  function header(title, sub, ...actions) {
+    return h('div', { class: 'head' }, h('div', {}, h('h1', {}, title), sub ? h('p', {}, sub) : null), h('div', { class: 'row right' }, actions));
+  }
+  // ---------- Avatare: Bild, sonst Initialen auf einer Farbe aus dem Namen
+  const people = { byName: new Map(), byId: new Map(), loaded: false, skew: 0 };
+  const ONLINE_MS = 3 * 60 * 1000;
+  // Wie lange ist jemand schon weg? «online», «vor 5 Min.», «vor 3 Std.», «gestern», «vor 4 Tagen», sonst das Datum.
+  function seen(who) {
+    const p = typeof who === 'string' ? people.byName.get(who) : who && who.id != null ? people.byId.get(who.id) || who : who;
+    const t = p && p.last_seen ? Date.parse(p.last_seen) : NaN;
+    if (isNaN(t)) return { online: false, text: 'noch nie', at: null };
+    const ms = Date.now() + people.skew - t;
+    const min = Math.floor(ms / 60000), hrs = Math.floor(min / 60), days = Math.floor(hrs / 24);
+    const text = ms < ONLINE_MS ? 'online' : min < 60 ? 'vor ' + min + ' Min.' : hrs < 24 ? 'vor ' + hrs + ' Std.'
+      : days === 1 ? 'gestern' : days < 30 ? 'vor ' + days + ' Tagen' : fmtDate(p.last_seen, true);
+    return { online: ms < ONLINE_MS, text, at: p.last_seen };
+  }
+  const seenTag = (who) => {
+    const s = seen(who);
+    return h('span', { class: 'seen' + (s.online ? ' on' : ''), title: s.at ? 'Zuletzt aktiv: ' + fmtDate(s.at) : '' }, s.online ? h('i', { class: 'dot' }) : null, s.text);
+  };
+  async function loadPeople() {
+    try {
+      const r = await api('GET', 'people');
+      people.byName.clear(); people.byId.clear();
+      for (const x of r.people) { people.byName.set(x.display_name, x); people.byId.set(x.id, x); }
+      people.skew = r.now ? Date.parse(r.now) - Date.now() : 0;
+      people.loaded = true;
+    } catch (e) { /* ohne Bilder weiter */ }
+  }
+  function ava(who, size) {
+    const el = avaImg(who, size);
+    if (!seen(who).online) return el;
+    return h('span', { class: 'ava-w', title: el.title + ' – online' }, el, h('i', { class: 'ava-on' }));
+  }
+  function avaImg(who, size) {
+    const p = typeof who === 'string' ? (people.byName.get(who) || { display_name: who }) : (who || {});
+    const name = p.display_name || '?';
+    const px = size || 22;
+    const style = 'width:' + px + 'px;height:' + px + 'px;font-size:' + Math.max(8, Math.round(px * 0.42)) + 'px';
+    if (p.avatar && p.id) return h('img', { class: 'ava', src: 'api/avatars/' + p.id + '?v=' + encodeURIComponent(p.avatar), alt: '', style, title: name, loading: 'lazy' });
+    let hash = 0;
+    for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) | 0;
+    const ini = name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+    return h('span', { class: 'ava ini', style: style + ';--h:' + (Math.abs(hash) % 360), title: name, 'aria-hidden': 'true' }, ini);
+  }
+  const byline = (name, px) => h('span', { class: 'byline' }, ava(name, px || 18), h('span', {}, name));
+
+  // ---------- Seiten: höchstens 22 Einträge, darunter 1 2 3 … mit Vor/Zurück
+  function pager(page, total, onGo, size) {
+    const pages = Math.ceil(total / (size || PAGE));
+    if (pages <= 1) return null;
+    const b = (label, p, cls) => { const x = btn(label, () => { onGo(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }, cls); if (p < 1 || p > pages || cls === 'on') x.disabled = true; return x; };
+    const kids = [b('‹ Zurück', page - 1, 'ghost')];
+    let gap = false;
+    for (let i = 1; i <= pages; i++) {
+      if (i === 1 || i === pages || Math.abs(i - page) <= 1) { kids.push(b(String(i), i, i === page ? 'on' : '')); gap = false; }
+      else if (!gap) { kids.push(h('span', { class: 'muted' }, '…')); gap = true; }
+    }
+    kids.push(b('Weiter ›', page + 1, 'ghost'));
+    return h('nav', { class: 'pager', 'aria-label': 'Seiten' }, kids, h('span', { class: 'muted small' }, 'Seite ' + page + ' von ' + pages + ' · ' + total + ' Einträge'));
+  }
+  // Liste in Seiten schneiden; key merkt sich die Seite pro Liste.
+  function paged(list, key, redraw, size) {
+    const per = size || PAGE;
+    const pages = Math.max(1, Math.ceil(list.length / per));
+    const page = Math.min(pageOf[key] || 1, pages);
+    return { items: list.slice((page - 1) * per, page * per), nav: pager(page, list.length, (p) => { pageOf[key] = p; redraw(); }, per) || '' };
+  }
+  // Lange Inhalte auf eine Höhe kürzen, mit «Mehr anzeigen» darunter. Kurze bleiben, wie sie sind.
+  function clip(node, max) {
+    const wrap = h('div', { class: 'clip', style: 'max-height:' + max + 'px' }, node);
+    const more = btn('Mehr anzeigen', () => {
+      const open = wrap.classList.toggle('open');
+      wrap.style.maxHeight = open ? 'none' : max + 'px';
+      more.textContent = open ? 'Weniger anzeigen' : 'Mehr anzeigen';
+    }, 'ghost clip-btn');
+    more.style.display = 'none';
+    requestAnimationFrame(() => { if (wrap.scrollHeight > max + 40) { more.style.display = ''; wrap.classList.add('cut'); } else wrap.style.maxHeight = 'none'; });
+    return h('div', {}, wrap, more);
+  }
+  // Erst die ersten Einträge zeigen, den Rest auf Knopfdruck nachladen (Schrittweite = erste Menge).
+  function moreList(items, render, first, cls, label) {
+    const box = h('div', { class: cls || 'stack' });
+    let n = first;
+    const draw = () => {
+      add(clear(box), [items.slice(0, n).map(render),
+        items.length > n ? h('div', { class: 'more-row' }, btn((label || 'Weitere anzeigen') + ' (' + (items.length - n) + ')', () => { n += first; draw(); }, 'ghost'),
+          items.length - n > first ? btn('Alle', () => { n = items.length; draw(); }, 'ghost') : null) : null]);
+    };
+    draw();
+    return box;
+  }
+  // Formatierter Text (Fett, Listen, Tabellen ...), wie ihn der Editor speichert. Alte Einträge ohne Zeichen sehen aus wie bisher.
+  const rich = (text) => h('div', { class: 'doc rich' }, (text || '').replace(/\r\n/g, '\n').split(/\n[ \t]*\n+/).filter((b) => b.trim()).map((b) => renderBlock(b.replace(/^\n+|\n+$/g, ''))));
+  // Editor mit Werkzeugleiste anstelle eines Textfelds; verhält sich wie ein Textfeld (.value, input-Ereignis).
+  function richArea(text, minPx, hint) {
+    if (!window.k9Editor) return h('textarea', { placeholder: hint || '' }, text || '');
+    const ed = window.k9Editor(text || '');
+    ed.el.classList.add('mini');
+    if (minPx) ed.el.style.setProperty('--rt-min', minPx + 'px');
+    if (hint) ed.el.querySelector('.rt-sheet').setAttribute('data-ph', hint);
+    Object.defineProperty(ed.el, 'value', { get: () => ed.value() });
+    return ed.el;
+  }
+  const fieldBox = (label, node, hint) => h('div', { class: 'f' }, h('span', {}, label), node, hint ? h('small', {}, hint) : null);
+
+  // ---------- Datentabelle für Bugs und Ideen: feste Spaltenbreiten, Spaltenwahl, Abzeichen mit Punkt, Person mit Bild
+  const pill = (text, tone) => h('span', { class: 'pill ' + (tone || '') }, h('i', {}), text);
+  const planNote = (x) => (x && x.plan
+    ? h('span', { class: 'plannote', title: 'Von Claude gelesen und eingeplant: ' + x.plan }, icon('check'), h('span', {}, x.plan))
+    : h('span', { class: 'plannote none' }, 'Noch nicht gelesen'));
+  const person = (name, iso) => h('span', { class: 'person' }, ava(name, 28), h('span', {}, h('b', {}, name), h('small', {}, fmtDate(iso, true))));
+  const counts = (c, a) => h('span', { class: 'counts' },
+    c ? h('span', { title: c + (c === 1 ? ' Kommentar' : ' Kommentare') }, icon('chat'), c) : null,
+    a ? h('span', { title: a + (a === 1 ? ' Anhang' : ' Anhänge') }, icon('clip'), a) : null,
+    !c && !a ? h('span', { class: 'nil' }, '–') : null);
+  const hiddenCols = (key) => { try { return new Set(JSON.parse(localStorage.getItem('dom-cols-' + key) || '[]')); } catch (e) { return new Set(); } };
+  // Knopf «Spalten»: Häkchen je Spalte, die Wahl bleibt im Browser gespeichert.
+  function colMenu(key, cols, redraw) {
+    const hid = hiddenCols(key);
+    const box = h('details', { class: 'colmenu' }, h('summary', {}, icon('cols'), 'Spalten'),
+      h('div', { class: 'colmenu-pop' }, cols.filter((c) => !c.fixed).map((c) => {
+        const cb = h('input', { type: 'checkbox', checked: !hid.has(c.id) });
+        cb.addEventListener('change', () => {
+          if (cb.checked) hid.delete(c.id); else hid.add(c.id);
+          localStorage.setItem('dom-cols-' + key, JSON.stringify([...hid]));
+          redraw();
+        });
+        return h('label', {}, cb, h('span', {}, c.label));
+      })));
+    document.addEventListener('click', (e) => { if (box.open && !box.contains(e.target)) box.open = false; });
+    return box;
+  }
+  function listTable(key, cols, rows, href) {
+    const hid = hiddenCols(key);
+    const on = cols.filter((c) => c.fixed || !hid.has(c.id));
+    return h('div', { class: 'dt-wrap' }, h('table', { class: 'dt' },
+      h('colgroup', {}, on.map((c) => h('col', { class: 'c-' + c.id }))),
+      h('thead', {}, h('tr', {}, on.map((c) => h('th', { class: 'c-' + c.id }, c.label)))),
+      h('tbody', {}, rows.map((r) => h('tr', { tabindex: 0, onclick: () => go(href(r)), onkeydown: (e) => { if (e.key === 'Enter') go(href(r)); } },
+        on.map((c) => h('td', { class: 'c-' + c.id, 'data-l': c.label }, c.cell(r))))))));
+  }
+  // Ideen als Tabelle (Spielideen und Story-Ideen teilen sich Spalten und Filter).
+  const ideaFilter = { ideen: { scope: 'alle', text: '' }, storyideen: { scope: 'alle', text: '' } };
+  const IDEA_OPEN = ['neu', 'diskussion', 'geplant'];
+  function ideaColumns(ctx, reload) {
+    return [
+      { id: 'votes', label: 'Stimmen', fixed: true, cell: (i) => { const b = voteButton(i, reload); b.addEventListener('click', (e) => e.stopPropagation()); return b; } },
+      { id: 'title', label: 'Idee', fixed: true, cell: (i) => h('div', { class: 'tcell' }, h('div', {}, h('b', {}, i.title, i.merged ? [' ', mergedTag(i)] : null),
+        i.body ? h('small', {}, i.body.length > 140 ? i.body.slice(0, 140) + ' …' : i.body) : null)) },
+      ctx.story ? null : { id: 'cat', label: 'Kategorie', cell: (i) => (i.category ? h('span', { class: 'tag' }, i.category) : h('span', { class: 'nil' }, '–')) },
+      { id: 'status', label: 'Status', cell: (i) => pill(IDEA_STATUS[i.status] || i.status, IDEA_BADGE[i.status]) },
+      { id: 'plan', label: 'Vermerk', cell: (i) => planNote(i) },
+      { id: 'who', label: 'Eingereicht', cell: (i) => person(i.author, i.created_at) },
+      { id: 'act', label: 'Aktivität', cell: (i) => counts(i.comments, 0) },
+    ].filter(Boolean);
+  }
+  function ideaList(key, ideas, ctx, reload, emptyText) {
+    const f = ideaFilter[key];
+    const box = h('div', {});
+    const cols = ideaColumns(ctx, reload);
+    const seg = h('div', { class: 'seg' });
+    const draw = () => {
+      const kan = viewPref(key) === 'kanban';
+      const q = f.text.trim().toLowerCase();
+      const shown = ideas.filter((i) => {
+        const open = IDEA_OPEN.includes(i.status);
+        if (!kan && f.scope === 'offen' && !open) return false;
+        if (!kan && f.scope === 'erledigt' && open) return false;
+        return !q || (i.title + ' ' + (i.body || '') + ' #' + i.id + ' ' + i.author + ' ' + (i.category || '') + ' ' + (i.plan || '')).toLowerCase().includes(q);
+      });
+      seg.style.display = kan ? 'none' : '';
+      menu.style.display = kan ? 'none' : '';
+      if (kan) { clear(box).append(ideaBoard(shown, reload, ctx)); return; }
+      const pg = paged(shown, key, draw);
+      clear(box).append(shown.length ? h('div', { class: 'card flat dt-card' }, listTable(key, cols, pg.items, (i) => ctx.base + i.id))
+        : h('div', { class: 'empty' }, ideas.length ? 'Keine Idee passt zu diesem Filter.' : emptyText), pg.nav);
+    };
+    const drawSeg = () => add(clear(seg), [['offen', 'Offen'], ['alle', 'Alle'], ['erledigt', 'Erledigt']].map(([k, l]) =>
+      btn(l, () => { f.scope = k; pageOf[key] = 1; drawSeg(); draw(); }, f.scope === k ? 'on' : '')));
+    const menu = colMenu(key, cols, draw);
+    drawSeg();
+    const tools = [viewSeg(key, draw), seg,
+      h('input', { type: 'search', placeholder: 'Suchen …', value: f.text, oninput: (e) => { f.text = e.target.value; pageOf[key] = 1; draw(); } })];
+    draw();
+    const ideaText = (i) => i.title + ' ' + i.title + ' ' + i.title + ' ' + (i.body || '');
+    const auto = autoMatchButton('idea', () => ideas, ideaText, (i) => ctx.base + i.id, (i) => pill(IDEA_STATUS[i.status] || i.status, IDEA_BADGE[i.status]), reload);
+    return { tools, menu: [auto, menu], box };
+  }
+
+  // ---------- Doppelt-Check: ähnliche Bugs bzw. Ideen finden (Wortstämme, TF-IDF, kleine Tippfehler werden verziehen)
+  function lev1(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, d = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++d > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return d + (a.length - i) + (b.length - j) <= 1;
+  }
+  function dupIndex(items, textOf) {
+    const docs = items.map((it) => ({ it, t: terms(textOf(it)) }));
+    const df = new Map();
+    docs.forEach((d) => new Set(d.t).forEach((w) => df.set(w, (df.get(w) || 0) + 1)));
+    const n = docs.length;
+    const idf = (w) => Math.log((n + 1) / ((df.get(w) || 0) + 1)) + 1;
+    const vec = (t) => { const tf = new Map(); t.forEach((w) => tf.set(w, (tf.get(w) || 0) + 1)); let norm = 0; for (const [w, c] of tf) { const x = (1 + Math.log(c)) * idf(w); tf.set(w, x); norm += x * x; } tf.norm = Math.sqrt(norm) || 1; return tf; };
+    docs.forEach((d) => { d.vec = vec(d.t); });
+    const vocab = [...df.keys()];
+    const fix = (w) => (df.has(w) || w.length < 5 ? w : vocab.find((v) => v.length >= 5 && lev1(v, w)) || w);
+    return {
+      match(text, skipId, limit) {
+        const t = terms(text).map(fix);
+        if (t.length < 2) return [];
+        const q = vec(t);
+        const out = [];
+        for (const d of docs) {
+          if (d.it.id === skipId) continue;
+          let dot = 0, shared = 0;
+          for (const [w, x] of q) { const y = d.vec.get(w); if (y) { dot += x * y; shared++; } }
+          const score = dot / (q.norm * d.vec.norm);
+          if (score >= 0.18 && shared >= 1) out.push({ it: d.it, score });
+        }
+        return out.sort((a, b) => b.score - a.score).slice(0, limit || 5);
+      },
+    };
+  }
+  const bugText = (b) => b.title + ' ' + b.title + ' ' + b.title + ' ' + (b.description || '') + ' ' + (b.steps || '');
+  // Zwei Knöpfe für Admins: den anderen Eintrag hierher holen oder diesen dort aufgehen lassen.
+  function mergeButtons(kind, self, other, href) {
+    if (!isAdmin() || other.dup_of || self.dup_of) return null;
+    const path = kind === 'bug' ? 'bugs/' : 'ideas/';
+    const what = kind === 'bug' ? 'Bug' : 'Idee';
+    const doIt = async (src, dst, target) => {
+      const msg = what + ' #' + src + ' in #' + dst + ' zusammenführen?\n\nKommentare, Anhänge, Stimmen und Querverweise wandern nach #' + dst + '. Der Text von #' + src + ' bleibt dort als Kommentar erhalten, #' + src + ' wird als Duplikat markiert.';
+      if (!confirm(msg)) return;
+      if (await run(() => api('POST', path + src + '/merge', { into: dst }), 'Zusammengeführt.')) { if (location.hash === target) render(); else go(target); }
+    };
+    return h('span', { class: 'merge-btns' },
+      btn('#' + other.id + ' hierher holen', () => doIt(other.id, self.id, location.hash), 'ghost'),
+      btn('Dieser ist doppelt → #' + other.id, () => doIt(self.id, other.id, href), 'ghost'));
+  }
+  // Abzeichen an einem Eintrag, in dem andere aufgegangen sind
+  const mergedTag = (x) => (x && x.merged ? h('span', { class: 'badge merged', title: x.merged + (x.merged === 1 ? ' Meldung ist' : ' Meldungen sind') + ' hier aufgegangen' }, '⇄ merged' + (x.merged > 1 ? ' ×' + x.merged : '')) : null);
+  // Auto-Abgleich (nur Admins): sucht in der ganzen Liste nach Paaren, die dasselbe meinen. Sehr ähnliche werden zusammengeführt
+  // (der neuere geht im älteren auf), ähnliche bekommen einen Querverweis. Vor dem Ausführen sieht man jedes Paar und kann umstellen.
+  function autoMatchButton(kind, getItems, textOf, hrefOf, statusOf, reload) {
+    if (!isAdmin()) return null;
+    const path = kind === 'bug' ? 'bugs/' : 'ideas/';
+    const openSet = kind === 'bug' ? BUG_OPEN : IDEA_OPEN;
+    const open = async () => {
+      const items = getItems().filter((i) => !i.dup_of && i.status !== 'duplikat');
+      const idx = dupIndex(items, textOf);
+      const best = new Map();
+      for (const it of items) for (const m of idx.match(textOf(it), it.id, 4)) {
+        const a = Math.min(it.id, m.it.id), b = Math.max(it.id, m.it.id), k = a + ':' + b;
+        if (m.score >= 0.3 && (!best.has(k) || best.get(k).score < m.score)) best.set(k, { dst: items.find((x) => x.id === a), src: items.find((x) => x.id === b), score: m.score });
+      }
+      const pairs = [...best.values()].sort((x, y) => y.score - x.score).slice(0, 60);
+      const srcs = new Set(), dsts = new Set();
+      for (const pr of pairs) {   // jeder Eintrag geht höchstens einmal in einem anderen auf, und ein Ziel geht nicht selbst wieder auf
+        pr.mode = pr.score >= 0.55 && !srcs.has(pr.src.id) && !srcs.has(pr.dst.id) && !dsts.has(pr.src.id) ? 'merge' : 'link';
+        if (pr.mode === 'merge') { srcs.add(pr.src.id); dsts.add(pr.dst.id); }
+      }
+      const dlg = h('dialog', { class: 'dlg' });
+      const close = () => { dlg.close(); dlg.remove(); };
+      const foot = h('div', { class: 'row dlg-foot' });
+      const entry = (x) => h('a', { class: 'am-item', href: hrefOf(x), target: '_blank', rel: 'noopener' }, h('span', { class: 'am-nr' }, '#' + x.id), h('b', {}, x.title), statusOf(x));
+      const drawFoot = () => {
+        const nm = pairs.filter((x) => x.mode === 'merge').length, nl = pairs.filter((x) => x.mode === 'link').length;
+        const goBtn = btn('Ausführen: ' + nm + ' zusammenführen, ' + nl + ' verknüpfen', exec, 'primary');
+        goBtn.disabled = !(nm + nl);
+        add(clear(foot), [goBtn, btn('Abbrechen', close)]);
+      };
+      const rows = pairs.map((pr) => {
+        const reopens = openSet.includes(pr.src.status) && !openSet.includes(pr.dst.status);
+        const seg = h('div', { class: 'seg' });
+        const note = h('small', { class: 'am-note' });
+        const draw = () => {
+          add(clear(seg), [['merge', 'Zusammenführen'], ['link', 'Verknüpfen'], ['', 'Nichts']].map(([k, l]) => btn(l, () => { pr.mode = k; draw(); drawFoot(); }, pr.mode === k ? 'on' : '')));
+          note.textContent = pr.mode === 'merge' ? '#' + pr.src.id + ' geht in #' + pr.dst.id + ' auf.' + (reopens ? ' #' + pr.dst.id + ' gilt als erledigt und wird wieder auf «Neu» gesetzt.' : '')
+            : pr.mode === 'link' ? 'Beide bleiben bestehen und verweisen aufeinander.' : 'Bleibt, wie es ist.';
+          note.className = 'am-note' + (pr.mode === 'merge' && reopens ? ' warn' : '');
+        };
+        draw();
+        return h('div', { class: 'am-row' }, h('div', { class: 'am-score', title: 'Ähnlichkeit' }, Math.round(pr.score * 100) + ' %'),
+          h('div', { class: 'am-pair' }, entry(pr.dst), entry(pr.src), note), seg);
+      });
+      async function exec() {
+        foot.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        const into = new Map();          // was in diesem Lauf schon aufgegangen ist: alt -> neu
+        const real = (id) => { while (into.has(id)) id = into.get(id); return id; };
+        let merged = 0, linked = 0, reopened = 0, failed = 0;
+        for (const pr of pairs.filter((x) => x.mode === 'merge')) {
+          const src = real(pr.src.id), dst = real(pr.dst.id);
+          if (src === dst) continue;
+          try { const r = await api('POST', path + src + '/merge', { into: dst }); into.set(src, dst); merged++; if (r.reopened) reopened++; } catch (e) { failed++; }
+        }
+        for (const pr of pairs.filter((x) => x.mode === 'link')) {
+          const a = real(pr.src.id), b = real(pr.dst.id);
+          if (a === b) continue;
+          try { await api('POST', 'links', { a_kind: kind, a_id: a, b_kind: kind, b_id: b, note: 'Auto-Abgleich: ' + Math.round(pr.score * 100) + ' % ähnlich' }); linked++; }
+          catch (e) { if (!/besteht schon/.test(e.message)) failed++; }
+        }
+        close();
+        toast(merged + ' zusammengeführt, ' + linked + ' verknüpft' + (reopened ? ', ' + reopened + ' wieder geöffnet' : '') + (failed ? ', ' + failed + ' fehlgeschlagen' : '') + '.', !!failed);
+        reload();
+      }
+      drawFoot();
+      dlg.append(h('div', { class: 'dlg-head' }, h('h2', {}, 'Auto-Abgleich'), btn('×', close, 'ghost dlg-x')),
+        pairs.length ? h('p', { class: 'muted small' }, pairs.length + (pairs.length === 1 ? ' Paar' : ' Paare') + ' mit ähnlichem Inhalt. Oben steht jeweils der ältere Eintrag, er bleibt bestehen. Beim Zusammenführen wandern Kommentare, Anhänge, Stimmen und Verweise dorthin; ein Kommentar hält fest, was zusammenkam.')
+          : h('div', { class: 'empty' }, 'Nichts gefunden: Es gibt keine zwei Einträge, die sich deutlich ähneln.'),
+        h('div', { class: 'am-list' }, rows), pairs.length ? foot : h('div', { class: 'row dlg-foot' }, btn('Schliessen', close)));
+      document.body.append(dlg);
+      dlg.addEventListener('close', () => dlg.remove());
+      dlg.showModal();
+    };
+    return btn('⇄ Auto-Abgleich', open, 'ghost', );
+  }
+  // Hinweis oben auf einem zusammengeführten Eintrag
+  const dupBanner = (x) => (x.dup ? h('div', { class: 'card dupbanner' }, h('b', {}, 'Duplikat. '), 'Dieser Eintrag ist in ',
+    h('a', { href: x.dup.href }, '#' + x.dup.id + ' ' + (x.dup.title || '')), ' aufgegangen. Dort geht es weiter.') : null);
+
+  // ---------- Kanban: Spalten nach Status, Admins verschieben Karten per Ziehen
+  const KCARDS = 12;
+  function kanban(items, cols, opt) {
+    const board = h('div', { class: 'kanban' });
+    for (const [key, label] of cols) {
+      const list = items.filter((i) => opt.status(i) === key);
+      const body = h('div', { class: 'kbody' });
+      let n = KCARDS;
+      const fill = () => add(clear(body), [list.slice(0, n).map((i) => {
+        const c = opt.card(i);
+        if (opt.canMove) {
+          c.draggable = true;
+          c.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', String(i.id)); c.classList.add('drag'); });
+          c.addEventListener('dragend', () => c.classList.remove('drag'));
+        }
+        return c;
+      }), list.length ? null : h('div', { class: 'kempty' }, 'leer'),
+      list.length > n ? btn('+ ' + (list.length - n) + ' weitere', () => { n += KCARDS; fill(); }, 'ghost kmore') : null]);
+      fill();
+      const col = h('div', { class: 'kcol' }, h('div', { class: 'khead' }, h('span', {}, label), h('em', {}, list.length)), body);
+      if (opt.canMove) {
+        col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('over'); });
+        col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+        col.addEventListener('drop', async (e) => {
+          e.preventDefault(); col.classList.remove('over');
+          const it = items.find((x) => String(x.id) === e.dataTransfer.getData('text/plain'));
+          if (it && opt.status(it) !== key) await opt.move(it, key);
+        });
+      }
+      board.append(col);
+    }
+    return h('div', {}, opt.canMove ? h('p', { class: 'muted small khint' }, 'Karten in eine andere Spalte ziehen, um den Status zu ändern.') : null, board);
+  }
+  const viewPref = (key) => localStorage.getItem('dom-view-' + key) || 'liste';
+  function viewSeg(key, redraw) {
+    const seg = h('div', { class: 'seg' });
+    const draw = () => add(clear(seg), [['liste', '☰ Liste'], ['kanban', '▦ Kanban']].map(([k, l]) =>
+      btn(l, () => { localStorage.setItem('dom-view-' + key, k); draw(); redraw(); }, viewPref(key) === k ? 'on' : '')));
+    draw();
+    return seg;
+  }
+  function ideaBoard(items, reload, ctx) {
+    return kanban(items, Object.entries(IDEA_STATUS).filter(([k]) => k !== 'duplikat'), {
+      status: (i) => i.status, canMove: isAdmin(),
+      move: async (i, k) => { if (await run(() => api('PATCH', 'ideas/' + i.id, { status: k }), 'Status geändert.')) reload(); },
+      card: (i) => h('div', { class: 'kcard', onclick: () => go(ctx.base + i.id) }, h('b', {}, i.title),
+        h('div', { class: 'kmeta' }, ava(i.author, 18), h('span', {}, '▲ ' + i.votes), i.comments ? h('span', {}, i.comments + ' 💬') : null,
+          !ctx.story && i.category ? badge(i.category) : null)),
+    });
+  }
+
+  // ---------- Querverweise zwischen Bugs, Ideen und Kapiteln
+  const KIND_LABEL = { bug: 'Bug', idea: 'Idee', chapter: 'Kapitel' };
+  const targetLabel = (t) => (t.kind === 'chapter' ? (t.book === 'welt' ? 'Weltdossier' : 'Story') : t.kind === 'idea' && t.category === 'Story' ? 'Story-Idee' : KIND_LABEL[t.kind]);
+  const targetBadge = (t) => badge(targetLabel(t), t.kind === 'bug' ? 'hot' : t.kind === 'idea' ? 'warn' : 'cy');
+  const targetTitle = (t) => (t.kind !== 'chapter' ? '#' + t.id + ' ' : '') + t.title;
+  function linksCard(kind, id, self) {
+    const box = h('div', { class: 'card flat' }, h('h2', {}, 'Querverweise'), h('p', { class: 'loading small' }, 'Lädt …'));
+    const row = (l) => h('div', { class: 'lnk' }, targetBadge(l.target),
+      l.target.title == null ? h('span', { class: 'muted' }, '(gelöscht)') : h('a', { href: l.target.href }, targetTitle(l.target)),
+      l.target.status ? h('span', { class: 'muted small' }, (l.target.kind === 'bug' ? BUG_STATUS : IDEA_STATUS)[l.target.status] || l.target.status) : null,
+      l.note ? h('span', { class: 'muted small lnk-note' }, '– ' + l.note) : null,
+      self && l.target.kind === kind && l.target.title != null && l.target.status !== 'duplikat' ? mergeButtons(kind, self, l.target, l.target.href) : null,
+      h('span', { class: 'lnk-by' }, l.author ? ava(l.author, 18) : null,
+        l.id && (isAdmin() || l.user_id === state.user.id) ? btn('Entfernen', async () => { if (await run(() => api('DELETE', 'links/' + l.id), 'Entfernt.')) load(); }, 'ghost') : null));
+    const picker = () => {
+      const input = h('input', { type: 'search', placeholder: 'Bug, Idee oder Kapitel suchen – Titel oder #Nummer' });
+      const note = h('input', { type: 'text', maxlength: 300, placeholder: 'Notiz (freiwillig), z. B. «gleiche Ursache»' });
+      const res = h('div', { class: 'lnk-res' });
+      let timer = null;
+      input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+          const qv = input.value.trim();
+          if (!qv) { clear(res); return; }
+          const { targets } = await api('GET', 'link-targets?q=' + encodeURIComponent(qv));
+          const list = targets.filter((t) => !(t.kind === kind && t.id === Number(id)));
+          add(clear(res), [list.length ? list.map((t) => h('button', { type: 'button', class: 'lnk-opt', onclick: async () => {
+            if (await run(() => api('POST', 'links', { a_kind: kind, a_id: Number(id), b_kind: t.kind, b_id: t.id, note: note.value }), 'Querverweis gesetzt.')) load();
+          } }, targetBadge(t), h('span', {}, targetTitle(t)))) : h('p', { class: 'muted small' }, 'Nichts gefunden.')]);
+        }, 220);
+      });
+      return h('div', { class: 'lnk-add' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, input), h('div', { class: 'grow' }, note)), res);
+    };
+    async function load() {
+      const { links } = await api('GET', 'links?kind=' + kind + '&id=' + id);
+      clear(box).append(h('h2', {}, 'Querverweise'),
+        links.length ? h('div', { class: 'lnks' }, links.map(row)) : h('p', { class: 'muted small' }, 'Noch keine Querverweise. Verknüpfe zusammengehörige Bugs, Ideen und Kapitel.'),
+        picker());
+      // Bei Bugs: ähnliche Meldungen vorschlagen (bei Ideen macht das die Karte darunter).
+      if (kind === 'bug' && self && !self.dup_of) {
+        const have = new Set(links.filter((l) => l.target.kind === 'bug').map((l) => l.target.id));
+        const all = (await api('GET', 'bugs')).bugs.filter((b) => !b.dup_of && !have.has(b.id));
+        const found = dupIndex(all, bugText).match(bugText(self), self.id, 5);
+        if (found.length) box.append(h('div', { class: 'lnk-sim' }, h('h3', { class: 'mini' }, 'Ähnliche Meldungen – vielleicht dasselbe?'),
+          found.map(({ it, score }) => h('div', { class: 'lnk' }, h('span', { class: 'simscore' }, Math.round(score * 100) + ' %'),
+            h('a', { href: '#/bugs/' + it.id }, '#' + it.id + ' ' + it.title), badge(BUG_STATUS[it.status] || it.status, BUG_BADGE[it.status]),
+            h('span', { class: 'lnk-by' }, btn('Verknüpfen', async () => { if (await run(() => api('POST', 'links', { a_kind: 'bug', a_id: self.id, b_kind: 'bug', b_id: it.id, note: '' }), 'Querverweis gesetzt.')) load(); }, 'ghost'),
+              mergeButtons('bug', self, it, '#/bugs/' + it.id))))));
+      }
+    }
+    load().catch((e) => clear(box).append(h('div', { class: 'error' }, e.message)));
+    return box;
+  }
+
+  function logo() {
+    return h('div', { class: 'brand' }, h('img', { src: brand.logo ? 'api/logo?v=' + encodeURIComponent(brand.logo) : 'favicon.svg', alt: '' }),
+      h('div', {}, h('b', brand.name.length > 9 ? { style: 'font-size:' + (brand.name.length > 16 ? 12 : brand.name.length > 12 ? 14 : 17) + 'px;letter-spacing:.08em' } : {}, brand.name.toUpperCase()), h('span', {}, brand.subtitle)));
+  }
+  // Fester Herkunfts- und Lizenzhinweis (AGPL 3.0). Nicht einstellbar.
+  function credit() {
+    return h('div', { class: 'credit' }, h('a', { href: 'https://zerokool.ch', target: '_blank', rel: 'noopener' }, 'made by zerokool.ch'),
+      ' · ', h('a', { href: 'https://www.gnu.org/licenses/agpl-3.0.html', target: '_blank', rel: 'noopener' }, 'AGPL 3.0'),
+      ' · ', h('a', { href: 'api/source' }, 'Quellcode'));
+  }
+  function applyBrand(b) {
+    if (b) Object.assign(brand, b);
+    document.title = brand.name + ' – ' + brand.subtitle;
+    if (brand.accent) document.documentElement.style.setProperty('--accent', brand.accent);
+    else document.documentElement.style.removeProperty('--accent');
+    const icon = document.querySelector('link[rel="icon"]');
+    if (icon) {
+      icon.href = brand.logo ? 'api/logo?v=' + encodeURIComponent(brand.logo) : 'favicon.svg';
+      if (brand.logo) icon.removeAttribute('type'); else icon.type = 'image/svg+xml';
+    }
+  }
+  // Einstellungen zum Erscheinungsbild: im Einrichtungsassistenten und für Admins auf der Seite «Team».
+  function brandForm(onSaved, saveLabel) {
+    const name = h('input', { type: 'text', maxlength: 40, required: true, value: brand.name });
+    const sub = h('input', { type: 'text', maxlength: 40, value: brand.subtitle });
+    const accent = h('input', { type: 'color', value: brand.accent || '#ff8a1e' });
+    let accentSet = !!brand.accent;
+    accent.oninput = () => { accentSet = true; };
+    const text = h('textarea', { rows: 2, maxlength: 300, value: brand.login_text, placeholder: 'z. B. Zugang nur für das Testteam.' });
+    const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+    const preview = h('div', { class: 'brandpreview' }, logo());
+    const redraw = () => clear(preview).append(logo());
+    const save = async () => {
+      if (!name.value.trim()) { toast('Bitte einen Namen eingeben.', true); return; }
+      const ok = await run(async () => {
+        applyBrand(await api('PATCH', 'settings', { name: name.value.trim(), subtitle: sub.value.trim() || 'Entwicklerportal', accent: accentSet ? accent.value : '', login_text: text.value.trim() }));
+        const f = fileIn.files[0];
+        if (f) { applyBrand(await api('PUT', 'settings/logo', undefined, { body: f, type: f.type })); fileIn.value = ''; }
+      }, 'Gespeichert.');
+      redraw();
+      if (ok && onSaved) onSaved();
+    };
+    return h('div', { class: 'form' }, preview,
+      field('Name des Portals', name, 'Steht gross im Seitenkopf, im Titel und in Einladungen.'),
+      field('Untertitel', sub, 'Kleine Zeile unter dem Namen. Vorgabe: Entwicklerportal.'),
+      field('Logo', fileIn, 'PNG, JPG oder WEBP, höchstens 1 MB, am besten quadratisch. Leer = bisheriges Logo behalten.'),
+      field('Akzentfarbe', accent, 'Farbe für Hervorhebungen.'),
+      field('Text auf der Anmeldeseite', text, 'Freiwillig.'),
+      h('div', { class: 'row' }, btn(saveLabel || 'Speichern', save, 'primary'),
+        brand.logo ? btn('Logo entfernen', async () => { if (await run(async () => applyBrand(await api('DELETE', 'settings/logo')), 'Logo entfernt.')) redraw(); }) : null,
+        brand.accent ? btn('Standardfarbe', async () => { if (await run(async () => applyBrand(await api('PATCH', 'settings', { accent: '' })), 'Standardfarbe gesetzt.')) accentSet = false; }) : null));
+  }
+  // Einrichtungsassistent: erscheint, solange es keinen Admin gibt. Schritt 1 Code, 2 Admin-Konto, 3 Erscheinungsbild, 4 fertig.
+  function setupView(token) {
+    const steps = ['Code', 'Admin-Konto', 'Erscheinungsbild', 'Fertig'];
+    const box = h('div', { class: 'card wizard' });
+    const head = (n) => h('div', { class: 'steps' }, steps.map((t, i) => h('span', { class: i === n ? 'on' : (i < n ? 'done' : '') }, (i + 1) + ' ' + t)));
+    $app.append(h('div', { class: 'gate' }, box, themeSwitch(), credit()));
+    if (wizard.step >= 3) {
+      box.append(logo(), head(3), h('h2', {}, 'Das Portal ist eingerichtet'),
+        h('p', {}, 'Als Nächstes lädst du unter ', h('b', {}, 'Team'), ' deine Leute ein. Name, Logo und Farbe änderst du dort jederzeit unter «Erscheinungsbild».'),
+        h('p', { class: 'muted small' }, 'Einladungslinks benutzen die Adresse aus der Einstellung K9_URL. Stimmt sie nicht mit der Adresse überein, unter der deine Leute das Portal erreichen, dort anpassen und neu starten.'),
+        h('div', { class: 'row' }, btn('Zum Portal', () => { wizard.step = 0; go('#/'); }, 'primary'), btn('Team einladen', () => { wizard.step = 0; go('#/team'); })));
+      return;
+    }
+    if (wizard.step === 2) {
+      box.append(head(2), h('h2', {}, 'Erscheinungsbild'), h('p', { class: 'muted' }, 'So heisst und so sieht dein Portal aus. Alles lässt sich später ändern.'),
+        brandForm(() => { wizard.step = 3; render(); }, 'Speichern und weiter'),
+        h('p', {}, h('a', { href: '#/', onclick: (e) => { e.preventDefault(); wizard.step = 3; render(); } }, 'Überspringen')));
+      return;
+    }
+    if (!token) {
+      const code = h('input', { type: 'text', required: true, autofocus: true, placeholder: 'Einrichtungscode' });
+      box.append(logo(), head(0), h('h2', {}, 'Willkommen – Portal einrichten'),
+        h('p', {}, 'Dieses Portal hat noch keinen Admin. Damit nur du es einrichten kannst, brauchst du den Einrichtungscode.'),
+        h('p', { class: 'muted small' }, 'Er steht im Protokoll des Programms bzw. des Containers (Zeile «EINRICHTUNG») und in der Datei ERSTER-ADMIN.txt im Datenordner.'),
+        h('form', { class: 'form', onsubmit: (e) => { e.preventDefault(); const v = code.value.trim().split('/').pop(); if (v) go('#/einladung/' + encodeURIComponent(v)); } },
+          field('Einrichtungscode oder Einrichtungslink', code), h('button', { type: 'submit', class: 'primary' }, 'Weiter')));
+      return;
+    }
+    const name = h('input', { type: 'text', autocomplete: 'username', required: true, minlength: 3, maxlength: 24, autofocus: true });
+    const display = h('input', { type: 'text', maxlength: 40 });
+    const pw = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
+    const pw2 = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
+    const err = h('div', {});
+    box.append(logo(), head(1), h('h2', {}, 'Dein Admin-Konto'),
+      h('form', { class: 'form', onsubmit: async (e) => {
+        e.preventDefault();
+        clear(err);
+        if (pw.value !== pw2.value) { err.append(h('div', { class: 'error' }, 'Die beiden Passwörter sind nicht gleich.')); return; }
+        try {
+          const r = await api('POST', 'register', { token, username: name.value, display_name: display.value, password: pw.value });
+          state.user = r.user; brand.setup = false; wizard.step = 2; go('#/');
+        } catch (ex) { err.append(h('div', { class: 'error' }, ex.message === 'Diese Einladung ist nicht mehr gültig.' ? 'Der Einrichtungscode stimmt nicht.' : ex.message), h('p', {}, h('a', { href: '#/' }, 'Code neu eingeben'))); }
+      } },
+        field('Benutzername', name, '3 bis 24 Zeichen: Buchstaben, Ziffern, Punkt, Strich'),
+        field('Anzeigename', display, 'So sehen dich die anderen. Leer = Benutzername.'),
+        field('Passwort', pw, 'Mindestens 8 Zeichen'), field('Passwort wiederholen', pw2), err,
+        h('button', { type: 'submit', class: 'primary' }, 'Konto anlegen und weiter')));
+  }
+
+  // ------------------------------------------------------------ Text: einfache Auszeichnung und Vergleich
+
+  function inline(text) {
+    const out = [];
+    const re = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push(text.slice(last, m.index));
+      const tok = m[0];
+      if (tok.startsWith('[')) {
+        const cut = tok.lastIndexOf('](');
+        out.push(h('a', { href: tok.slice(cut + 2, -1), target: '_blank', rel: 'noopener noreferrer' }, inline(tok.slice(1, cut))));
+      } else if (tok.startsWith('**')) out.push(h('strong', {}, tok.slice(2, -2)));
+      else if (tok.startsWith('`')) out.push(h('code', {}, tok.slice(1, -1)));
+      else out.push(h('em', {}, tok.slice(1, -1)));
+      last = m.index + tok.length;
+    }
+    if (last < text.length) out.push(text.slice(last));
+    return out;
+  }
+  // Listen, auch verschachtelt: zwei Leerzeichen Einzug pro Stufe, «-» oder «1.» als Zeichen.
+  const LIST_RE = /^(\s*)([-*]|\d+[.)])\s+(.*)$/;
+  function listNode(lines) {
+    const items = lines.map((l) => {
+      const m = LIST_RE.exec(l);
+      return { depth: Math.floor(m[1].replace(/\t/g, '  ').length / 2), ol: /\d/.test(m[2]), text: m[3] };
+    });
+    const min = Math.min(...items.map((it) => it.depth));
+    items.forEach((it) => { it.depth -= min; });
+    let i = 0;
+    const build = (depth) => {
+      const list = h(items[i].depth === depth && items[i].ol ? 'ol' : 'ul', {});
+      let li = null;
+      while (i < items.length && items[i].depth >= depth) {
+        if (items[i].depth > depth) (li || list).append(build(depth + 1));
+        else { li = h('li', {}, inline(items[i].text)); list.append(li); i++; }
+      }
+      return list;
+    };
+    return build(0);
+  }
+  window.k9Render = (text) => renderBlock(text);
+
+  function renderBlock(text) {
+    const lines = text.split('\n');
+    const head = /^(#{1,6})\s+(.*)$/.exec(lines[0]);
+    if (head && lines.length === 1) return h(head[1].length <= 3 ? 'h3' : 'h4', {}, inline(head[2]));
+    if (lines.length === 1 && /^-{3,}$/.test(lines[0].trim())) return h('hr');
+    if (lines.every((l) => /^\s*\|/.test(l))) {
+      const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      const body = lines.filter((l) => !/^[\s|:\-]+$/.test(l));
+      return h('table', {}, body.map((l, i) => h('tr', {}, cells(l).map((c) => h(i === 0 ? 'th' : 'td', {}, inline(c))))));
+    }
+    if (lines.every((l) => LIST_RE.test(l))) return listNode(lines);
+    if (lines.every((l) => /^>/.test(l))) return h('blockquote', {}, lines.map((l, i) => [i ? h('br') : null, inline(l.replace(/^>\s?/, ''))]));
+    const kids = [];
+    lines.forEach((l, i) => {
+      if (i) kids.push(h('br'));
+      const hd = /^(#{1,6})\s+(.*)$/.exec(l);
+      kids.push(hd ? h('strong', {}, inline(hd[2])) : inline(l));
+    });
+    return h('p', {}, kids);
+  }
+
+  function diffWords(a, b) {
+    const A = a.split(/(\s+)/).filter((s) => s !== ''), B = b.split(/(\s+)/).filter((s) => s !== '');
+    const n = A.length, m = B.length;
+    if (n * m > 6e6) return [['del', a], ['ins', b]];
+    const dp = [];
+    for (let i = 0; i <= n; i++) dp.push(new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    const ops = [];
+    const push = (t, s) => { const l = ops[ops.length - 1]; if (l && l[0] === t) l[1] += s; else ops.push([t, s]); };
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (A[i] === B[j]) { push('eq', A[i]); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) push('del', A[i++]);
+      else push('ins', B[j++]);
+    }
+    while (i < n) push('del', A[i++]);
+    while (j < m) push('ins', B[j++]);
+    return ops;
+  }
+  function diffNode(a, b) {
+    return h('div', { class: 'diff' }, diffWords(a, b).map(([t, s]) => (t === 'eq' ? s : h(t, {}, s))));
+  }
+
+  // ------------------------------------------------------------ Rahmen
+
+  // Hauptmenü in Gruppen. Symbole: schlichte Linien (24er-Raster), Farbe vom Text.
+  const ICONS = {
+    home: 'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10',
+    gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6M7.5 13.5l-1-1M12 10V9M16.5 13.5l1-1',
+    bug: 'M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0zM12 10v10M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2',
+    bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z',
+    book: 'M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 1h13v-3',
+    spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
+    globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.5 5.6 3.5 9s-1 6.4-3.5 9c-2.5-2.6-3.5-5.6-3.5-9s1-6.4 3.5-9z',
+    box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+    cube: 'M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z',
+    log: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+    chat: 'M4 5h16v11H9l-5 4z',
+    clip: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.8 17.1a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6',
+    cols: 'M4 5h16v14H4zM9.5 5v14M14.5 5v14',
+    check: 'M5 12.5l4.5 4.5L19 7.5',
+    hand: 'M4 7h12l-3-3M20 17H8l3 3',
+    team: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.2 2.5 3.5 5.2',
+    user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.7-4 3.8-6.5 8-6.5s7.3 2.5 8 6.5',
+    search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+    bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4',
+    flask: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9',
+  };
+  const icon = (name) => { const s = sv('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }); s.append(sv('path', { d: ICONS[name] })); return s; };
+  const NAV = [
+    ['Projekt', [['', 'Übersicht', 'home'], ['cockpit', 'Cockpit', 'gauge'], ['leistungsheft', 'Leistungsheft', 'book'], ['aufgaben', 'Aufgaben', 'check']]],
+    ['Rückmeldungen', [['bugs', 'Bugs', 'bug'], ['ideen', 'Spielideen', 'bulb']]],
+    ['Geschichte', [['story', 'Story-Entwurf', 'book'], ['story/ideen', 'Story-Ideen', 'spark'], ['welt', 'Weltdossier', 'globe']]],
+    ['Entwicklung', [['builds', 'Builds', 'box'], ['assets', 'Assets', 'cube'], ['test', 'Testplan', 'flask'], ['changelog', 'Changelog', 'log'], ['uebergaben', 'Übergaben', 'hand']]],
+    ['Leute', [['chat', 'Chat', 'chat'], ['team', 'Team', 'team'], ['konto', 'Konto', 'user']]],
+  ];
+
+  // Seitenrechte: Admins sehen alles; bei Mitarbeitern kann ein Admin einzelne Seiten freigeben (Übersicht, Team, Konto immer).
+  const PAGES = [['cockpit', 'Cockpit'], ['leistungsheft', 'Leistungsheft'], ['bugs', 'Bugs'], ['ideen', 'Spielideen'], ['story', 'Story-Entwurf'], ['story/ideen', 'Story-Ideen'],
+    ['welt', 'Weltdossier'], ['builds', 'Builds'], ['assets', 'Assets'], ['changelog', 'Changelog'], ['uebergaben', 'Übergaben'], ['chat', 'Chat']];
+  const can = (key) => key === 'aufgaben' ? !!(state.user && state.user.role === 'admin') : !key || key === 'team' || key === 'konto' || key === 'verbinden' || !state.user || !state.user.pages || state.user.pages.includes(key)
+    || (key === 'test' && (state.user.pages.includes('builds') || state.user.pages.includes('bugs')));
+  // Kästchen zum Auswählen der Seiten. value() gibt null zurück, wenn alle angehakt sind.
+  // Auf diesen Seiten können Mitarbeiter etwas schreiben; nur hier ergibt «nur lesen» einen Unterschied.
+  const WRITABLE = ['bugs', 'ideen', 'story', 'story/ideen', 'welt', 'chat'];
+  const canWrite = (key) => can(key) && !(state.user && (state.user.readonly || []).includes(key));
+  // Auswahl je Seite: nicht sichtbar, nur lesen oder lesen und schreiben. current: Liste wie ['bugs', 'ideen:r'], null = alles.
+  function pagesPicker(current) {
+    const rowsOf = PAGES.map(([key, label]) => {
+      const opts = [['', 'nicht sichtbar'], ...(WRITABLE.includes(key) ? [[key + ':r', 'nur lesen'], [key, 'lesen und schreiben']] : [[key, 'sichtbar']])];
+      const value = !current || current.includes(key) ? key : current.includes(key + ':r') ? (WRITABLE.includes(key) ? key + ':r' : key) : '';
+      return [key, label, select(opts, value)];
+    });
+    const el = h('div', { class: 'pagepick' }, rowsOf.map(([, label, sel]) => h('label', { class: 'pagerow' }, h('span', {}, label), sel)));
+    return { el, value: () => { const v = rowsOf.map(([, , sel]) => sel.value).filter(Boolean); return v.length === PAGES.length && !v.some((x) => x.endsWith(':r')) ? null : v; } };
+  }
+
+  function shell(path) {
+    // Der längste passende Eintrag ist aktiv: «story/ideen/3» gehört zu Story-Ideen, «story/3» zum Entwurf.
+    let active = '';
+    for (const [, items] of NAV) for (const [key] of items) if (key && (path === key || path.startsWith(key + '/')) && key.length > active.length) active = key;
+    return h('aside', { class: 'side' },
+      logo(),
+      h('nav', { class: 'nav' }, NAV.map(([group, items]) => [group, items.filter(([key]) => can(key))]).filter(([, items]) => items.length).map(([group, items]) => h('div', { class: 'navgrp' }, h('div', { class: 'navlbl' }, group),
+        items.map(([key, label, ic]) => h('a', { href: '#/' + key, class: key === active ? 'on' : '' }, icon(ic), h('span', {}, label), key === 'chat' ? h('em', { class: 'navcount', id: 'chatcount' }, chat.unread || '') : key === 'aufgaben' ? h('em', { class: 'navcount', id: 'taskcount' }, bell.tasks || '') : null))))),
+      onlineBox(),
+      h('div', { class: 'who' },
+        h('a', { href: '#/konto', class: 'who-me', title: 'Konto und Profilbild' }, ava(state.user, 36),
+          h('span', { class: 'who-txt' }, h('b', {}, state.user.display_name), h('span', { class: 'muted' }, ROLES[state.user.role] || state.user.role))),
+        h('div', { class: 'who-act' },
+          h('a', { href: '#', onclick: (e) => { e.preventDefault(); logout(); } }, 'Abmelden'),
+          themeSwitch(), credit())));
+  }
+
+  // Kopfzeile über jeder Seite: Titel, Suche über alles, Glocke, eigenes Bild
+  const bell = { unread: 0, items: [], open: false, tasks: 0, story: 0 };
+  async function loadBell() {
+    if (!state.user) return;
+    try { const r = await api('GET', 'notifications'); bell.unread = r.unread; bell.items = r.items; bell.tasks = r.tasks || 0; bell.story = r.tasks_story || 0; } catch (e) { return; }
+    const sh = document.getElementById('storyhint');
+    if (sh) { sh.style.display = bell.story ? '' : 'none'; sh.querySelector('b').textContent = storyHintText(); }
+    const tc = document.getElementById('taskcount');
+    if (tc) tc.textContent = bell.tasks || '';
+    const hint = document.getElementById('taskhint');
+    if (hint) { hint.style.display = bell.tasks ? '' : 'none'; hint.querySelector('b').textContent = bell.tasks === 1 ? '1 Aufgabe wartet auf dich' : bell.tasks + ' Aufgaben warten auf dich'; }
+    const n = document.getElementById('bellcount');
+    if (n) { n.textContent = bell.unread > 9 ? '9+' : bell.unread || ''; n.style.display = bell.unread ? '' : 'none'; }
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') loadBell(); }, 60000);
+  function bellPanel(anchor) {
+    const old = document.getElementById('bellpop');
+    if (old) { old.remove(); return; }
+    const pop = h('div', { class: 'pop', id: 'bellpop' });
+    const draw = () => add(clear(pop), [
+      h('div', { class: 'pop-h' }, h('b', {}, 'Mitteilungen'), bell.unread ? btn('Alle gelesen', async () => { await api('POST', 'notifications/read', {}); await loadBell(); draw(); }, 'ghost small') : null),
+      bell.items.length ? h('ul', { class: 'pop-l' }, bell.items.map((n) => h('li', { class: n.read_at ? '' : 'new' },
+        h('a', { href: n.link || '#/', onclick: () => { pop.remove(); if (!n.read_at) api('POST', 'notifications/read', { id: n.id }).then(loadBell); } }, h('span', {}, n.text), h('time', {}, ago(n.created_at))))))
+        : h('p', { class: 'muted', style: 'padding:14px' }, 'Noch keine Mitteilungen. Hier erfährst du, wenn sich bei deinen Bugs und Ideen etwas tut.')]);
+    draw();
+    anchor.parentNode.append(pop);
+    const off = (e) => { if (!pop.contains(e.target) && !anchor.contains(e.target)) { pop.remove(); document.removeEventListener('pointerdown', off); } };
+    document.addEventListener('pointerdown', off);
+  }
+  function searchDialog() {
+    if (document.querySelector('dialog.search')) return;
+    const input = h('input', { type: 'search', placeholder: 'Bugs, Ideen, Story, Weltdossier, Changelog, Builds … (auch #Nummer)', autocomplete: 'off' });
+    const list = h('div', { class: 'sr-list' }, h('p', { class: 'muted' }, 'Mindestens zwei Zeichen eingeben.'));
+    const dlg = h('dialog', { class: 'dlg search' }, h('div', { class: 'sr-top' }, icon('search'), input, btn('Esc', () => dlg.close(), 'ghost small')), list);
+    let timer = null, seq = 0, first = null;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const q = input.value.trim(), mine = ++seq;
+        if (q.length < 2) { first = null; add(clear(list), [h('p', { class: 'muted' }, 'Mindestens zwei Zeichen eingeben.')]); return; }
+        let r; try { r = await api('GET', 'search?q=' + encodeURIComponent(q)); } catch (e) { return; }
+        if (mine !== seq) return;
+        first = r.results[0] || null;
+        add(clear(list), r.results.length ? r.results.map((x) => h('a', { class: 'sr', href: x.href, onclick: () => dlg.close() },
+          h('span', { class: 'badge ' + ({ bug: 'hot', idea: 'warn', chapter: 'cy' }[x.kind] || '') }, x.label), h('span', { class: 'sr-t' }, h('b', {}, x.title), x.snippet ? h('small', {}, '… ' + x.snippet + ' …') : null),
+          x.extra ? h('span', { class: 'sr-x' }, BUG_STATUS[x.extra] || x.extra) : null)) : [h('p', { class: 'muted' }, 'Nichts gefunden.')]);
+      }, 180);
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && first) { dlg.close(); go(first.href); } });
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    document.body.append(dlg); dlg.showModal(); input.focus();
+  }
+  document.addEventListener('keydown', (e) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '') || (e.target && e.target.isContentEditable);
+    if (state.user && ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing))) { e.preventDefault(); searchDialog(); }
+  });
+  function topbar(path) {
+    let label = '';
+    for (const [, items] of NAV) for (const [key, name] of items) if (key && (path === key || path.startsWith(key + '/')) ) label = name;
+    const bellBtn = h('button', { type: 'button', class: 'tb-ic', title: 'Mitteilungen', 'aria-label': 'Mitteilungen', onclick: () => bellPanel(bellBtn) }, icon('bell'),
+      h('em', { id: 'bellcount', style: bell.unread ? '' : 'display:none' }, bell.unread > 9 ? '9+' : bell.unread || ''));
+    return h('header', { class: 'topbar' },
+      h('h1', { id: 'toptitle' }, label),
+      h('div', { class: 'tb-r' },
+        canWrite('bugs') ? h('a', { class: 'btn primary small', href: '#/bugs/neu' }, 'Bug melden') : null,
+        h('button', { type: 'button', class: 'tb-ic', title: 'Suchen (Strg+K)', 'aria-label': 'Suchen', onclick: searchDialog }, icon('search')),
+        h('span', { class: 'tb-bell' }, bellBtn),
+        h('a', { href: '#/konto', class: 'tb-me', title: state.user.display_name }, ava(state.user, 32))));
+  }
+
+  // Wer ist gerade da? Aktualisiert sich mit dem Lebenszeichen jede Minute.
+  function onlineBox() {
+    const box = h('div', { class: 'online' });
+    const draw = () => {
+      const on = [...people.byId.values()].filter((p) => p.id !== state.user.id && seen(p).online);
+      add(clear(box), [h('div', { class: 'navlbl' }, 'Auch online', h('em', {}, on.length || '')),
+        on.length ? null : h('div', { class: 'muted small' }, 'Sonst niemand. ', h('a', { href: '#/team' }, 'Wer war zuletzt da?')),
+        h('div', { class: 'online-list' }, on.map((p) => h('span', { class: 'online-p', title: p.display_name }, avaImg(p, 26), h('i', { class: 'ava-on' }))))]);
+    };
+    draw();
+    onlineBox.draw = draw;
+    return box;
+  }
+  // Lebenszeichen: solange die Seite sichtbar ist, jede Minute melden und die Liste auffrischen.
+  setInterval(async () => {
+    if (!state.user || document.visibilityState !== 'visible') return;
+    await loadPeople();
+    if (onlineBox.draw && document.querySelector('.side .online')) onlineBox.draw();
+  }, 60000);
+  document.addEventListener('visibilitychange', () => { if (state.user && document.visibilityState === 'visible') loadPeople().then(() => onlineBox.draw && onlineBox.draw()); });
+
+  // Umschalter hell/dunkel; die Wahl merkt sich der Browser (theme.js).
+  function themeSwitch() {
+    const label = () => (window.k9Theme.current() === 'light' ? '☾ Dunkel' : '☀ Hell');
+    const b = h('button', { class: 'ghost theme', type: 'button', title: 'Helles oder dunkles Design' }, label());
+    b.onclick = () => { window.k9Theme.toggle(); document.querySelectorAll('button.theme').forEach((x) => { x.textContent = label(); }); };
+    return b;
+  }
+  async function logout() {
+    await run(() => api('POST', 'logout', {}));
+    state.user = null;
+    people.loaded = false;
+    go('#/');
+  }
+
+  // ------------------------------------------------------------ Chat
+  // Kein Dauerprozess auf dem Server: Die offene Chat-Seite fragt alle paar Sekunden nach Neuem, das Menü jede Minute.
+  const chat = { unread: 0, timer: null };
+  async function chatCount() {
+    if (!state.user || !can('chat')) return;
+    try {
+      const { channels } = await api('GET', 'chat');
+      chat.unread = channels.reduce((n, c) => n + c.unread, 0);
+      const el = document.getElementById('chatcount');
+      if (el) el.textContent = chat.unread || '';
+      return channels;
+    } catch (e) { return null; }
+  }
+  setInterval(() => { if (document.visibilityState === 'visible' && !chat.timer) chatCount(); }, 60000);
+
+  // Text mit anklickbaren Adressen; alles andere bleibt reiner Text.
+  function chatText(body) {
+    const out = [];
+    body.split(/(https?:\/\/[^\s<>"]+)/g).forEach((part, i) => out.push(i % 2 ? h('a', { href: part, target: '_blank', rel: 'noopener noreferrer' }, part) : part));
+    return out;
+  }
+
+  async function chatView(main, parts) {
+    let channels = (await chatCount()) || [];
+    if (!channels.length) { clear(main).append(header('Chat'), h('div', { class: 'empty' }, 'Noch kein Kanal.')); return; }
+    if (parts[0] === 'neu') return chatChannelForm(main, null);
+    const current = channels.find((c) => String(c.id) === parts[0]) || channels[0];
+    if (parts[1] === 'bearbeiten') return chatChannelForm(main, current);
+    const mine = isAdmin() || current.created_by === state.user.id;
+    const list = h('div', { class: 'chat-list' });
+    const log = h('div', { class: 'chat-log' });
+    const input = h('textarea', { rows: 1, maxlength: 4000, placeholder: 'Nachricht an #' + current.name + ' …  (Enter sendet, Umschalt+Enter neue Zeile)' });
+    if (!canWrite('chat')) { input.disabled = true; input.placeholder = 'Du darfst im Chat nur lesen.'; }
+    let lastId = 0, firstId = 0, lastDay = '', lastAuthor = 0, lastTime = 0;
+    const drawList = () => add(clear(list), [
+      channels.map((c) => h('a', { href: '#/chat/' + c.id, class: 'chat-ch' + (c.id === current.id ? ' on' : '') },
+        h('span', {}, (c.private ? '🔒 ' : '# ') + c.name), c.unread && c.id !== current.id ? h('em', {}, c.unread) : null)),
+      canWrite('chat') ? h('a', { href: '#/chat/neu', class: 'chat-ch chat-new' }, '+ Neuer Kanal') : null]);
+    const row = (m) => {
+      const day = m.created_at.slice(0, 10), when = Date.parse(m.created_at);
+      const out = [];
+      if (day !== lastDay) { out.push(h('div', { class: 'chat-day' }, fmtDate(m.created_at, true))); lastAuthor = 0; }
+      const grouped = m.user_id === lastAuthor && when - lastTime < 5 * 60000;
+      lastDay = day; lastAuthor = m.user_id; lastTime = when;
+      const del = (isAdmin() || m.user_id === state.user.id) ? h('button', { class: 'ghost chat-del', type: 'button', title: 'Nachricht löschen', onclick: async () => {
+        if (confirm('Diese Nachricht löschen?') && await run(() => api('DELETE', 'chat/messages/' + m.id))) el.remove();
+      } }, '×') : null;
+      const el = h('div', { class: 'chat-msg' + (grouped ? ' grouped' : '') },
+        grouped ? h('span', { class: 'chat-gap' }) : ava(people.byId.get(m.user_id) || m.author || '?', 30),
+        h('div', { class: 'chat-body' },
+          grouped ? null : h('div', { class: 'chat-head' }, h('b', {}, m.author || 'Unbekannt'), h('time', {}, new Date(m.created_at).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }))),
+          h('div', { class: 'chat-text' }, chatText(m.body))), del);
+      out.push(el);
+      return out;
+    };
+    const append = (msgs) => {
+      const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      msgs.forEach((m) => { if (m.id > lastId) { add(log, row(m)); lastId = m.id; } });
+      if (stick) log.scrollTop = log.scrollHeight;
+    };
+    const send = async () => {
+      const body = input.value.trim();
+      if (!body) return;
+      input.value = '';
+      if (!await run(() => api('POST', 'chat/channels/' + current.id + '/messages', { body }))) { input.value = body; return; }
+      await poll();
+      log.scrollTop = log.scrollHeight;
+    };
+    const poll = async () => {
+      try {
+        append((await api('GET', 'chat/channels/' + current.id + '/messages?after=' + lastId)).messages);
+        const fresh = await chatCount();
+        if (fresh) { channels = fresh; drawList(); }
+      } catch (e) { /* nächster Versuch beim nächsten Takt */ }
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+    clear(main).append(
+      header('Chat', current.topic || (current.private ? 'Privater Kanal' : 'Offener Kanal für alle'),
+        mine ? h('a', { class: 'btn', href: '#/chat/' + current.id + '/bearbeiten' }, 'Kanal bearbeiten') : null),
+      h('div', { class: 'chat' }, list,
+        h('div', { class: 'chat-main card flat' }, log, h('div', { class: 'chat-send' }, input, btn('Senden', send, 'primary')))));
+    drawList();
+    const first = await api('GET', 'chat/channels/' + current.id + '/messages');
+    if (first.messages.length) firstId = first.messages[0].id;
+    if (first.messages.length >= first.page) {
+      log.append(h('div', { class: 'chat-more' }, btn('Ältere Nachrichten laden', async (e) => {
+        const older = (await api('GET', 'chat/channels/' + current.id + '/messages?before=' + firstId)).messages;
+        if (!older.length) { e.target.remove(); return; }
+        firstId = older[0].id;
+        const keep = [lastDay, lastAuthor, lastTime, log.scrollHeight];
+        lastDay = ''; lastAuthor = 0;
+        const frag = document.createDocumentFragment();
+        older.forEach((m) => add(frag, row(m)));
+        e.target.parentNode.after(frag);
+        [lastDay, lastAuthor, lastTime] = keep;
+        log.scrollTop = log.scrollHeight - keep[3];
+      }, 'ghost')));
+    }
+    if (!first.messages.length) log.append(h('div', { class: 'empty chat-empty' }, 'Noch keine Nachrichten in #' + current.name + '. Schreib die erste.'));
+    first.messages.forEach((m) => { add(log, row(m)); lastId = m.id; });
+    log.scrollTop = log.scrollHeight;
+    chatCount();
+    input.focus();
+    clearInterval(chat.timer);
+    chat.timer = setInterval(() => {
+      if (!log.isConnected) { clearInterval(chat.timer); chat.timer = null; return; }
+      if (document.visibilityState === 'visible') { const e = log.querySelector('.chat-empty'); if (e && lastId) e.remove(); poll(); }
+    }, 4000);
+  }
+
+  async function chatChannelForm(main, ch) {
+    const name = h('input', { type: 'text', maxlength: 30, placeholder: 'z. B. grafik', value: ch ? ch.name : '' });
+    if (ch) name.disabled = true;
+    const topic = h('input', { type: 'text', maxlength: 120, placeholder: 'Worum geht es hier?', value: ch ? ch.topic : '' });
+    const priv = h('input', { type: 'checkbox' });
+    priv.checked = ch ? !!ch.private : false;
+    if (ch) priv.disabled = true;
+    const members = ch && ch.private ? (await api('GET', 'chat/channels/' + ch.id)).members : [];
+    const boxes = [...people.byId.values()].filter((p) => p.id !== state.user.id).map((p) => { const b = h('input', { type: 'checkbox' }); b.checked = members.includes(p.id); return [p, b]; });
+    const who = h('div', { class: 'pagepick' }, boxes.map(([p, b]) => h('label', { class: 'check' }, b, ' ' + p.display_name)));
+    const whoBox = h('div', {}, h('p', { class: 'muted small csub' }, 'Wer darf den privaten Kanal sehen? Du selbst bist immer dabei.'), who);
+    const sync = () => { whoBox.style.display = priv.checked ? '' : 'none'; };
+    priv.onchange = sync; sync();
+    const picked = () => boxes.filter(([, b]) => b.checked).map(([p]) => p.id);
+    clear(main).append(header(ch ? 'Kanal #' + ch.name : 'Neuer Kanal', ch ? 'Thema und Mitglieder ändern.' : 'Ein Kanal bündelt ein Thema, z. B. Grafik, Story oder Balance.'),
+      h('div', { class: 'card form' },
+        field('Name', name, 'Kleinbuchstaben, Ziffern, Strich.'), field('Thema', topic),
+        h('label', { class: 'check', style: 'display:flex;gap:8px;align-items:center;margin:10px 0' }, priv, ' Privat: nur für ausgewählte Leute sichtbar'),
+        whoBox,
+        h('div', { class: 'row', style: 'margin-top:14px' },
+          btn(ch ? 'Speichern' : 'Kanal erstellen', async () => {
+            await run(async () => {
+              if (ch) { await api('PATCH', 'chat/channels/' + ch.id, { topic: topic.value, members: picked() }); go('#/chat/' + ch.id); }
+              else { const r = await api('POST', 'chat/channels', { name: name.value, topic: topic.value, private: priv.checked, members: picked() }); go('#/chat/' + r.id); }
+            });
+          }, 'primary'),
+          h('a', { class: 'btn ghost', href: '#/chat' + (ch ? '/' + ch.id : '') }, 'Abbrechen'),
+          ch && ch.name !== 'allgemein' ? btn('Kanal löschen', async () => {
+            if (confirm('Kanal #' + ch.name + ' mit allen Nachrichten löschen? Das lässt sich nicht rückgängig machen.') && await run(() => api('DELETE', 'chat/channels/' + ch.id), 'Kanal gelöscht.')) go('#/chat');
+          }, 'danger') : null)));
+  }
+
+  let renderSeq = 0;
+  async function render() {
+    const seq = ++renderSeq;
+    clearInterval(chat.timer); chat.timer = null;
+    let parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch (e) { return p; } });
+    document.getElementById('toasts').className = '';
+    if (wizard.step >= 2 && state.user) { clear($app); return setupView(); }
+    if (!state.user) {
+      clear($app);
+      if (brand.setup) return setupView(parts[0] === 'einladung' ? parts[1] : '');
+      if (parts[0] === 'einladung' && parts[1]) return inviteView(parts[1]);
+      return loginView();
+    }
+    if (parts[0] === 'einladung') { toast('Du bist bereits angemeldet. Zum Einlösen bitte zuerst abmelden.', true); parts = []; }
+    if (!people.loaded) await loadPeople();
+    const main = h('main', { class: 'main' }, h('p', { class: 'loading' }, 'Lädt …'));
+    clear($app).append(h('div', { class: 'layout' }, shell(parts.join('/')), h('div', { class: 'col' }, topbar(parts.join('/')), main)));
+    loadBell();
+    const pageKey = parts[0] === 'story' && parts[1] === 'ideen' ? 'story/ideen' : (parts[0] || '');
+    if (!canWrite(pageKey) && can(pageKey) && (parts.includes('neu') || parts.includes('bearbeiten'))) { clear(main).append(h('div', { class: 'empty' }, 'Diese Seite darfst du nur lesen. Frag einen Admin, wenn du hier schreiben möchtest.')); return; }
+    if (!can(pageKey)) { clear(main).append(h('div', { class: 'empty' }, 'Diese Seite ist für dein Konto nicht freigegeben. Frag einen Admin, wenn du sie brauchst.')); return; }
+    const view = VIEWS[parts[0] || ''] || (async (m) => { clear(m).append(h('div', { class: 'empty' }, 'Diese Seite gibt es nicht.')); });
+    try { await view(main, parts.slice(1)); }
+    catch (e) { if (seq === renderSeq && state.user) clear(main).append(h('div', { class: 'error' }, e.message)); }
+    window.scrollTo(0, 0);
+  }
+
+  // ------------------------------------------------------------ Anmeldung und Einladung
+
+  function loginView() {
+    const name = h('input', { type: 'text', autocomplete: 'username', required: true, autofocus: true });
+    const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true });
+    const err = h('div', {});
+    const form = h('form', { class: 'form', onsubmit: async (e) => {
+      e.preventDefault();
+      clear(err);
+      try { const r = await api('POST', 'login', { username: name.value, password: pw.value }); state.user = r.user; render(); }
+      catch (ex) { err.append(h('div', { class: 'error' }, ex.message)); }
+    } },
+      field('Benutzername', name), field('Passwort', pw), err,
+      h('button', { type: 'submit', class: 'primary' }, 'Anmelden'),
+      h('p', { class: 'muted small' }, 'Zugang gibt es nur per Einladung. Passwort vergessen? Ein Admin kann dir einen Link zum Zurücksetzen schicken.'));
+    $app.append(h('div', { class: 'gate' }, h('div', { class: 'card' }, logo(), brand.login_text ? h('p', { class: 'muted' }, brand.login_text) : null, form), themeSwitch(), credit()));
+  }
+
+  async function inviteView(token) {
+    const box = h('div', { class: 'card' }, logo(), h('p', { class: 'loading' }, 'Einladung wird geprüft …'));
+    $app.append(h('div', { class: 'gate' }, box, themeSwitch(), credit()));
+    let inv;
+    try { inv = await api('GET', 'invite/' + encodeURIComponent(token)); } catch (e) { inv = { valid: false }; }
+    clear(box).append(logo());
+    if (!inv.valid) {
+      box.append(h('div', { class: 'error' }, 'Diese Einladung ist nicht mehr gültig. Bitte einen Admin um einen neuen Link.'), h('p', {}, h('a', { href: '#/' }, 'Zur Anmeldung')));
+      return;
+    }
+    const name = h('input', { type: 'text', autocomplete: 'username', required: true, minlength: 3, maxlength: 24 });
+    const display = h('input', { type: 'text', maxlength: 40 });
+    // Kommt die Einladung mit Namen, sind Anzeigename und Benutzername schon ausgefüllt: es fehlt nur noch das Passwort.
+    if (inv.name) {
+      display.value = inv.name;
+      name.value = inv.name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+        .normalize('NFD').replace(/[^a-z0-9_.-]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 24);
+    }
+    const pw = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
+    const pw2 = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
+    const err = h('div', {});
+    box.append(h('form', { class: 'form', onsubmit: async (e) => {
+      e.preventDefault();
+      clear(err);
+      if (pw.value !== pw2.value) { err.append(h('div', { class: 'error' }, 'Die beiden Passwörter sind nicht gleich.')); return; }
+      try {
+        const r = await api('POST', 'register', { token, username: name.value, display_name: display.value, password: pw.value });
+        state.user = r.user; toast('Willkommen, ' + r.user.display_name + '!'); go('#/');
+      } catch (ex) { err.append(h('div', { class: 'error' }, ex.message)); }
+    } },
+      inv.reset
+        ? h('p', {}, 'Neues Passwort für das Konto ', h('b', {}, inv.username), ' festlegen.')
+        : h('p', {}, inv.name ? 'Hallo ' + inv.name + '! ' : '', 'Du wurdest als ', h('b', {}, ROLES[inv.role]), ' eingeladen.', inv.name ? ' Wähle nur noch ein Passwort.' : ' Lege dein Konto an.'),
+      inv.reset ? null : field('Benutzername', name, '3 bis 24 Zeichen: Buchstaben, Ziffern, Punkt, Strich'),
+      inv.reset ? null : field('Anzeigename', display, 'So sehen dich die anderen. Leer = Benutzername.'),
+      field('Passwort', pw, 'Mindestens 8 Zeichen'), field('Passwort wiederholen', pw2), err,
+      h('button', { type: 'submit', class: 'primary' }, inv.reset ? 'Passwort speichern' : 'Konto anlegen')));
+  }
+
+  // ------------------------------------------------------------ Übersicht
+
+  const ago = (iso) => {
+    const ms = Date.now() + people.skew - Date.parse(iso), min = Math.floor(ms / 60000), hrs = Math.floor(min / 60), days = Math.floor(hrs / 24);
+    return isNaN(ms) ? '' : min < 1 ? 'gerade eben' : min < 60 ? 'vor ' + min + ' Min.' : hrs < 24 ? 'vor ' + hrs + ' Std.' : days === 1 ? 'gestern' : days < 30 ? 'vor ' + days + ' Tagen' : fmtDate(iso, true);
+  };
+  const dashHead = (title, sub, action) => h('div', { class: 'dash-h' }, h('div', {}, h('h2', {}, title), sub ? h('p', {}, sub) : null), action || null);
+  function feedCard(d) {
+    const box = h('div', { class: 'sc' });
+    const draw = (data, page) => add(clear(box), [h('div', { class: 'sc-h' }, h('div', {}, h('h3', {}, 'Letzte Aktivität'), h('p', {}, 'Was im Team zuletzt passiert ist'))),
+      data.activity.length
+        ? h('ul', { class: 'act' }, data.activity.map((a) => h('li', {}, a.author ? ava(a.author, 32) : h('span', { class: 'ava ini', style: 'width:32px;height:32px;--h:210' }, '·'),
+          h('div', { class: 'act-t' }, h('p', {}, a.author ? h('b', {}, a.author + ' ') : null, a.link ? h('a', { href: a.link }, a.text) : a.text),
+            h('time', { title: fmtDate(a.created_at) }, ago(a.created_at))))))
+        : h('p', { class: 'muted' }, 'Noch nichts passiert.'),
+      pager(page, data.activity_total || 0, async (p) => { const nd = await api('GET', 'dashboard?page=' + p); draw(nd, p); }, data.page_size)]);
+    draw(d, 1);
+    return box;
+  }
+  // Verlauf über 8 Wochen: gemeldet (gestrichelt) gegen erledigt (gefüllt)
+  function flowChart(weeks) {
+    const W = 720, H = 250, L = 34, R = 14, T = 14, B = 30;
+    const top = Math.max(4, Math.ceil(Math.max(...weeks.map((w) => Math.max(w.neu, w.fertig))) / 4) * 4);
+    const x = (i) => L + (i / (weeks.length - 1)) * (W - L - R), y = (v) => T + (1 - v / top) * (H - T - B);
+    const line = (key) => weeks.reduce((path, w, i) => {
+      const X = x(i), Y = y(w[key]);
+      if (!i) return 'M' + X + ' ' + Y;
+      const px = x(i - 1), py = y(weeks[i - 1][key]), m = (px + X) / 2;
+      return path + ' C' + m + ' ' + py + ' ' + m + ' ' + Y + ' ' + X + ' ' + Y;
+    }, '');
+    const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'flow', role: 'img', 'aria-label': 'Gemeldet und erledigt pro Woche, letzte 8 Wochen' });
+    const grad = sv('linearGradient', { id: 'flowfill', x1: 0, y1: 0, x2: 0, y2: 1 });
+    grad.append(sv('stop', { offset: '5%', style: 'stop-color:var(--accent);stop-opacity:.42' }), sv('stop', { offset: '95%', style: 'stop-color:var(--accent);stop-opacity:.02' }));
+    const defs = sv('defs'); defs.append(grad); svg.append(defs);
+    for (let k = 0; k <= 4; k++) {
+      const v = (top / 4) * k;
+      svg.append(sv('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'flow-grid' }), sv('text', { x: L - 8, y: y(v) + 4, class: 'flow-ax', 'text-anchor': 'end' }, String(v)));
+    }
+    weeks.forEach((w, i) => svg.append(sv('text', { x: x(i), y: H - 8, class: 'flow-ax', 'text-anchor': i === 0 ? 'start' : i === weeks.length - 1 ? 'end' : 'middle' }, w.label)));
+    svg.append(sv('path', { d: line('fertig') + ' L' + x(weeks.length - 1) + ' ' + y(0) + ' L' + x(0) + ' ' + y(0) + ' Z', fill: 'url(#flowfill)' }),
+      sv('path', { d: line('neu'), class: 'flow-new' }), sv('path', { d: line('fertig'), class: 'flow-done' }));
+    const tipBox = h('div', { class: 'flow-tip' });
+    const guide = sv('line', { y1: T, y2: H - B, class: 'flow-guide', visibility: 'hidden' });
+    svg.append(guide);
+    const dots = weeks.map((w, i) => { const g = sv('g', { visibility: 'hidden' }); g.append(sv('circle', { cx: x(i), cy: y(w.neu), r: 4, class: 'flow-dot new' }), sv('circle', { cx: x(i), cy: y(w.fertig), r: 4, class: 'flow-dot done' })); svg.append(g); return g; });
+    const wrap = h('div', { class: 'flow-wrap' }, svg, tipBox);
+    const show = (i) => {
+      dots.forEach((g, k) => g.setAttribute('visibility', k === i ? 'visible' : 'hidden'));
+      guide.setAttribute('visibility', i < 0 ? 'hidden' : 'visible');
+      tipBox.style.opacity = i < 0 ? 0 : 1;
+      if (i < 0) return;
+      guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i));
+      const w = weeks[i];
+      add(clear(tipBox), [h('b', {}, 'Woche ab ' + w.label), h('span', {}, h('i', { class: 'lg new' }), 'Gemeldet: ' + w.neu), h('span', {}, h('i', { class: 'lg done' }), 'Erledigt: ' + w.fertig)]);
+      tipBox.style.left = Math.min(78, Math.max(4, (x(i) / W) * 100 - 9)) + '%';
+    };
+    svg.addEventListener('pointermove', (e) => { const r = svg.getBoundingClientRect(); const fx = ((e.clientX - r.left) / r.width) * W; show(Math.max(0, Math.min(weeks.length - 1, Math.round(((fx - L) / (W - L - R)) * (weeks.length - 1))))); });
+    svg.addEventListener('pointerleave', () => show(-1));
+    return wrap;
+  }
+
+  async function dashboardView(main) {
+    const d = await api('GET', 'dashboard');
+    const b = d.latest_build, c = d.counts, wk = d.week || {}, flow = d.flow || {}, days = d.days || {};
+    const today = new Date((d.now || new Date().toISOString()).slice(0, 10) + 'T12:00:00Z');
+    const key = (dt) => dt.toISOString().slice(0, 10);
+    const shift = (dt, n) => { const x = new Date(dt); x.setUTCDate(x.getUTCDate() + n); return x; };
+    const sum = (map, from, n) => { let t = 0; for (let i = 0; i < n; i++) t += (map || {})[key(shift(from, i))] || 0; return t; };
+    const monday = shift(today, -((today.getUTCDay() + 6) % 7));
+    const weeks = [];
+    for (let i = 7; i >= 0; i--) {
+      const from = shift(monday, -7 * i);
+      weeks.push({ label: dayLabel(key(from)), neu: sum(flow.bugs_new, from, 7) + sum(flow.ideas_new, from, 7), fertig: sum(flow.bugs_done, from, 7) + sum(flow.ideas_done, from, 7) });
+    }
+    // Peak-Karte: Aktivität im Portal je Zeitraum
+    const span = (n) => { const data = [], labels = []; for (let i = n - 1; i >= 0; i--) { const k = key(shift(today, -i)); data.push(days[k] || 0); labels.push(dayLabel(k, true)); } return { data, labels }; };
+    const total = (a) => a.reduce((x, y) => x + y, 0);
+    const w7 = span(7), m30 = span(30), yr = { data: [], labels: [] };
+    for (let i = 11; i >= 0; i--) {
+      const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1)), ym = key(first).slice(0, 7);
+      yr.data.push(Object.entries(days).reduce((t, [k, v]) => t + (k.startsWith(ym) ? v : 0), 0));
+      yr.labels.push(first.toLocaleDateString('de-CH', { month: 'long', year: 'numeric', timeZone: 'UTC' }));
+    }
+    const prev7 = sum(days, shift(today, -13), 7), now7 = total(w7.data);
+    const peak = window.k9Peak ? window.k9Peak({
+      width: 300, accent: '#ff8a1e', title: 'Aktivität im Portal', updatedText: 'Stand ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }),
+      period: localStorage.getItem('dom-peak') || 'Woche', trend: now7 > prev7 ? 'up' : now7 < prev7 ? 'down' : 'none',
+      formatValue: (v) => Math.round(v) + (Math.round(v) === 1 ? ' Aktion' : ' Aktionen'),
+      series: {
+        Woche: { data: w7.data, labels: w7.labels, value: now7, caption: 'Aktionen in 7 Tagen · davor ' + prev7 },
+        Monat: { data: m30.data, labels: m30.labels, value: total(m30.data), caption: 'Aktionen in 30 Tagen' },
+        Jahr: { data: yr.data, labels: yr.labels, value: total(yr.data), caption: 'Aktionen in 12 Monaten' },
+      },
+    }) : null;
+    const sky = window.k9Skyline ? window.k9Skyline({
+      data: Object.entries(days).map(([date, count]) => ({ date, count })), endDate: key(today), palette: 'dominion', unit: 'Aktion', unitPlural: 'Aktionen',
+      view: localStorage.getItem('dom-sky') || '3d', onView: (v) => localStorage.setItem('dom-sky', v),
+      title: [h('b', {}, nf(total(Object.values(days)))), ' Aktionen im Portal im letzten Jahr'],
+    }) : null;
+    const stat = (href, ic, label, value, hint) => h('a', { class: 'sc stat', href },
+      h('div', { class: 'stat-top' }, h('span', {}, label), h('i', {}, icon(ic))), h('b', {}, nf(value)), h('small', {}, hint));
+    const ms = (d.milestones || []).filter((m) => m.status !== 'erledigt').slice(0, 5);
+    const urgent = d.open_bugs || [];
+    const tt = document.getElementById('toptitle');
+    if (tt) tt.textContent = 'Willkommen zurück, ' + state.user.display_name.split(' ')[0];
+    const cardHead = (title, sub, action) => h('div', { class: 'sc-h' }, h('div', {}, h('h3', {}, title), sub ? h('p', {}, sub) : null), action || null);
+    clear(main).append(h('div', { class: 'dash' },
+      add(statsBand([
+        can('bugs') ? { label: 'Offene Bugs', value: c.bugs_open, href: '#/bugs', detail: wk.bugs ? '+' + wk.bugs + ' neu in 7 Tagen' : 'Keine neuen in 7 Tagen', context: nf(c.bugs_total) + ' gemeldet insgesamt',
+          visual: { kind: 'trend', values: weeks.map((w) => w.neu) } } : null,
+        can('ideen') ? { label: 'Offene Ideen', value: c.ideas_open, href: '#/ideen', detail: wk.ideas ? '+' + wk.ideas + ' neu in 7 Tagen' : 'Keine neuen in 7 Tagen' } : null,
+        { label: 'Im Team', value: c.members, href: '#/team', detail: 'Mitglieder mit Zugang' },
+        can('bugs') ? { label: 'Erledigt', value: c.bugs_total ? Math.round((c.bugs_done / c.bugs_total) * 100) : 0, suffix: ' %', href: '#/bugs', detail: c.bugs_done + ' von ' + c.bugs_total + ' Bugs', context: (wk.done || 0) + ' erledigt in 7 Tagen',
+          visual: { kind: 'bars', values: weeks.map((w) => w.fertig) } } : null,
+      ].filter(Boolean)), []),
+      h('div', { class: 'sc' }, cardHead('Durchsatz', 'Gemeldet gegen erledigt (Bugs und Ideen) in den letzten acht Wochen'), flowChart(weeks),
+        h('div', { class: 'flow-lg' }, h('span', {}, h('i', { class: 'lg new' }), 'Gemeldet'), h('span', {}, h('i', { class: 'lg done' }), 'Erledigt'))),
+      h('div', { class: 'sc-2' },
+        h('div', { class: 'sc' }, cardHead('Aktive Meilensteine', 'Fortschritt des Projekts', can('cockpit') ? h('a', { class: 'btn ghost small', href: '#/cockpit' }, 'Cockpit') : null),
+          ms.length ? h('div', { class: 'projs' }, ms.map((m) => h('div', { class: 'proj' },
+            h('div', { class: 'proj-h' }, h('b', {}, m.title), h('span', { class: 'sc-badge ' + (m.status === 'in_arbeit' ? 'on' : '') }, MS_STATUS[m.status] || m.status)),
+            m.body ? h('p', {}, m.body.length > 130 ? m.body.slice(0, 130) + ' …' : m.body) : null,
+            h('div', { class: 'proj-p' }, h('div', { class: 'proj-bar' }, h('i', { style: 'width:' + Math.max(0, Math.min(100, m.progress)) + '%' })), h('em', {}, m.progress + ' %')),
+            h('div', { class: 'proj-f' }, h('span', {}), h('span', {}, m.target ? 'Fällig ' + m.target : 'Ohne Termin'))))) : h('p', { class: 'muted' }, 'Keine offenen Meilensteine.')),
+        feedCard(d)),
+      h('div', { class: 'sc-peak' },
+        peak ? h('div', { class: 'sc peak-wrap' }, peak) : null,
+        sky ? h('div', { class: 'sc' }, sky) : null),
+      h('div', { class: 'sc-2' },
+        urgent.length ? h('div', { class: 'sc' }, cardHead('Dringendste offene Bugs', 'Nach Schweregrad', h('a', { class: 'btn ghost small', href: '#/bugs' }, 'Alle Bugs')),
+          h('ul', { class: 'act' }, urgent.map((x) => h('li', {}, h('span', { class: 'sev ' + x.severity, title: SEVERITY[x.severity] }),
+            h('div', { class: 'act-t' }, h('a', { href: '#/bugs/' + x.id }, '#' + x.id + ' ' + x.title), x.merged ? [' ', mergedTag(x)] : null),
+            pill(BUG_STATUS[x.status] || x.status, BUG_BADGE[x.status]))))) : null,
+        !can('builds') ? null : h('div', { class: 'sc' }, cardHead('Aktueller Build', b ? fmtDate(b.created_at) + (b.commit_hash ? ' · ' + b.commit_hash : '') + ' · ' + fmtSize(b.size) : null),
+          b ? h('div', { class: 'stack' }, h('b', { style: 'font-size:17px' }, b.label),
+            b.notes ? clip(rich(b.notes), 170) : null,
+            h('div', { class: 'row' },
+              b.downloadable ? h('a', { class: 'btn primary small', href: 'api/builds/' + b.id + '/download' }, 'Herunterladen') : badge('Kein Download'),
+              h('a', { class: 'btn small', href: '#/test' }, 'Testplan'), h('a', { class: 'btn small', href: '#/builds' }, 'Alle Builds')))
+            : h('p', { class: 'muted' }, 'Es ist noch kein Build eingetragen.')))));
+  }
+
+  // ------------------------------------------------------------ Kommentare
+
+  function commentsBlock(path, list, reload) {
+    const text = richArea('', 90, 'Kommentar schreiben …');
+    const items = h('div', {});
+    let all = list.length <= 8;
+    const drawItems = () => add(clear(items), [all ? null : h('div', { class: 'more-row' }, btn((list.length - 5) + ' ältere Kommentare anzeigen', () => { all = true; drawItems(); }, 'ghost')),
+      (all ? list : list.slice(-5)).map((c) => h('div', { class: 'comment' },
+        h('div', { class: 'by' }, ava(c.author, 22), h('b', {}, c.author), ' · ', fmtDate(c.created_at),
+          isAdmin() ? btn('Löschen', async () => { if (confirm('Kommentar löschen?') && await run(() => api('DELETE', 'comments/' + c.id))) reload(); }, 'ghost') : null),
+        clip(rich(c.body), 300)))]);
+    drawItems();
+    return h('div', { class: 'card' }, h('h2', {}, 'Kommentare (' + list.length + ')'), items,
+      !canWrite(path.startsWith('bugs') ? 'bugs' : location.hash.startsWith('#/story') ? 'story/ideen' : 'ideen') ? h('p', { class: 'muted small' }, 'Du darfst hier nur lesen.') : h('div', { class: 'form' }, text,
+        h('div', {}, btn('Kommentar senden', async () => {
+          if (!text.value.trim()) return;
+          if (await run(() => api('POST', path + '/comments', { body: text.value }))) reload();
+        }, 'primary'))));
+  }
+
+  // ------------------------------------------------------------ Bugs
+
+  const bugFilter = { scope: 'offen', build: '', text: '', special: '' };
+  const PRIO = { dringend: 'Dringend', hoch: 'Hoch', normal: 'Normal', tief: 'Tief' };
+  const PRIO_BADGE = { dringend: 'hot', hoch: 'warn', normal: '', tief: '' };
+  const SOURCE = { spiel: 'Aus dem Spiel', absturz: 'Absturz (automatisch)' };
+  const savedFilters = () => { try { return JSON.parse(localStorage.getItem('dom-bugfilters') || '[]'); } catch (e) { return []; } };
+
+  async function bugsView(main, parts) {
+    if (parts[0] === 'neu') return bugForm(main, null);
+    if (parts[0]) return bugDetail(main, parts[0], parts[1] === 'bearbeiten');
+    const [{ bugs }, { builds }] = await Promise.all([api('GET', 'bugs'), api('GET', 'builds')]);
+    const listBox = h('div', {});
+    const board = viewPref('bugs') === 'kanban';
+    const draw = () => {
+      const q = bugFilter.text.trim().toLowerCase();
+      const kan = viewPref('bugs') === 'kanban';
+      seg.style.display = kan ? 'none' : '';
+      menu.style.display = kan ? 'none' : '';
+      const shown = bugs.filter((b) => {
+        const open = BUG_OPEN.includes(b.status);
+        if (!kan && bugFilter.scope === 'offen' && !open) return false;
+        if (!kan && bugFilter.scope === 'erledigt' && open) return false;
+        if (bugFilter.build && String(b.build_id) !== bugFilter.build) return false;
+        if (bugFilter.special === 'mir' && b.assignee_id !== state.user.id) return false;
+        if (bugFilter.special === 'spiel' && !b.source) return false;
+        if (bugFilter.special === 'absturz' && b.source !== 'absturz') return false;
+        if (bugFilter.special === 'dringend' && !['dringend', 'hoch'].includes(b.priority)) return false;
+        return !q || (b.title + ' ' + b.description + ' #' + b.id + ' ' + b.reporter + ' ' + b.area + ' ' + (b.plan || '') + ' ' + (BUG_STATUS[b.status] || '')).toLowerCase().includes(q);
+      });
+      const DONE = ['geschlossen', 'nicht_reproduzierbar', 'duplikat'];
+      if (kan) {
+        clear(listBox).append(kanban(shown, [['neu', 'Neu'], ['bestaetigt', 'Bestätigt'], ['in_arbeit', 'In Arbeit'], ['behoben', 'Behoben'], ['zu', 'Abgeschlossen']], {
+          status: (b) => (DONE.includes(b.status) ? 'zu' : b.status), canMove: isAdmin(),
+          move: async (b, k) => { const st = k === 'zu' ? 'geschlossen' : k; if (await run(() => api('PATCH', 'bugs/' + b.id, { status: st }), 'Status geändert.')) { b.status = st; draw(); } },
+          card: (b) => h('div', { class: 'kcard', onclick: () => go('#/bugs/' + b.id) },
+            h('div', { class: 'kid' }, h('span', { class: 'sev ' + b.severity, title: SEVERITY[b.severity] }), '#' + b.id, b.area ? ' · ' + b.area : ''),
+            h('b', {}, b.title),
+            h('div', { class: 'kmeta' }, ava(b.assignee || b.reporter, 18), b.build_label ? h('span', {}, b.build_label) : null, b.comments ? h('span', {}, b.comments + ' 💬') : null,
+              b.metoo ? h('span', { title: 'Ich auch' }, '+' + b.metoo) : null, ['dringend', 'hoch'].includes(b.priority) ? badge(PRIO[b.priority], PRIO_BADGE[b.priority]) : null)),
+        }));
+        return;
+      }
+      const pg = paged(shown, 'bugs', draw);
+      clear(listBox).append(shown.length
+        ? listTable('bugs', bugCols, pg.items, (b) => '#/bugs/' + b.id)
+        : h('div', { class: 'empty' }, bugs.length ? 'Kein Bug passt zu diesem Filter.' : 'Noch keine Bugs gemeldet.'), pg.nav);
+    };
+    const bugCols = [
+      { id: 'nr', label: 'Nr.', fixed: true, cell: (b) => '#' + b.id },
+      { id: 'title', label: 'Titel', fixed: true, cell: (b) => h('div', { class: 'tcell' },
+        b.thumb ? h('img', { class: 'dthumb', src: 'api/files/' + b.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'dthumb none' }, icon('bug')),
+        h('div', {}, h('b', {}, b.title, b.merged ? [' ', mergedTag(b)] : null), h('small', {}, h('span', { class: 'sev ' + b.severity }), SEVERITY[b.severity] + (b.area ? ' · ' + b.area : '') + (b.source ? ' · ' + (b.source === 'absturz' ? 'Absturz' : 'aus dem Spiel') : '') + (b.metoo ? ' · +' + b.metoo + ' auch' : '')))) },
+      { id: 'prio', label: 'Priorität', cell: (b) => (b.priority && b.priority !== 'normal' ? badge(PRIO[b.priority], PRIO_BADGE[b.priority]) : h('span', { class: 'nil' }, 'Normal')) },
+      { id: 'assignee', label: 'Zuständig', cell: (b) => (b.assignee ? h('span', { title: b.assignee }, ava(b.assignee, 24)) : h('span', { class: 'nil' }, '–')) },
+      { id: 'build', label: 'Build', cell: (b) => (b.build_label ? h('span', { class: 'tag' }, b.build_label) : h('span', { class: 'nil' }, '–')) },
+      { id: 'status', label: 'Status', cell: (b) => pill(BUG_STATUS[b.status] || b.status, BUG_BADGE[b.status]) },
+      { id: 'plan', label: 'Vermerk', cell: (b) => planNote(b) },
+      { id: 'who', label: 'Gemeldet', cell: (b) => person(b.reporter, b.created_at) },
+      { id: 'act', label: 'Aktivität', cell: (b) => counts(b.comments, b.attachments) },
+    ];
+    const menu = colMenu('bugs', bugCols, () => draw());
+    const seg = h('div', { class: 'seg' });
+    const drawSeg = () => add(clear(seg), [['offen', 'Offen'], ['alle', 'Alle'], ['erledigt', 'Erledigt']].map(([k, l]) =>
+      btn(l, () => { bugFilter.scope = k; pageOf.bugs = 1; drawSeg(); draw(); }, bugFilter.scope === k ? 'on' : '')));
+    drawSeg();
+    // Feste und selbst gespeicherte Filter
+    const applyFilter = (f) => { Object.assign(bugFilter, { scope: 'offen', build: '', text: '', special: '' }, f); pageOf.bugs = 1; bugsView(main, []); };
+    const filterSel = () => select([['', 'Filter …'], ['s:mir', 'Mir zugewiesen'], ['s:dringend', 'Dringend und hoch'], ['s:spiel', 'Aus dem Spiel gemeldet'], ['s:absturz', 'Abstürze'],
+      ...savedFilters().map((f, i) => ['u:' + i, '★ ' + f.name]), ['save', '＋ Aktuellen Filter speichern …'], ...(savedFilters().length ? [['del', '✕ Gespeicherten Filter löschen …']] : []), ['reset', 'Filter zurücksetzen']],
+      bugFilter.special ? 's:' + bugFilter.special : '', { title: 'Feste und gespeicherte Filter', onchange: (e) => {
+        const v = e.target.value, list = savedFilters();
+        if (v.startsWith('s:')) applyFilter({ special: v.slice(2) });
+        else if (v.startsWith('u:')) applyFilter(list[Number(v.slice(2))].f);
+        else if (v === 'reset') applyFilter({});
+        else if (v === 'save') {
+          const name = (prompt('Name für diesen Filter:') || '').trim();
+          if (name) { list.push({ name: name.slice(0, 40), f: Object.assign({}, bugFilter) }); localStorage.setItem('dom-bugfilters', JSON.stringify(list)); toast('Filter gespeichert.'); }
+          bugsView(main, []);
+        } else if (v === 'del') {
+          const name = (prompt('Welchen Filter löschen?\n' + list.map((f) => '– ' + f.name).join('\n')) || '').trim();
+          localStorage.setItem('dom-bugfilters', JSON.stringify(list.filter((f) => f.name !== name)));
+          bugsView(main, []);
+        }
+      } });
+    clear(main).append(
+      header('Bugs', 'Jede Meldung gehört zu einem Build.', h('a', { class: 'btn primary', href: '#/bugs/neu' }, 'Bug melden')),
+      h('div', { class: 'toolbar' }, viewSeg('bugs', () => { listBox.parentNode.className = viewPref('bugs') === 'kanban' ? '' : 'card flat dt-card'; draw(); }), seg,
+        select([['', 'Alle Builds'], ...builds.map((b) => [b.id, b.label])], bugFilter.build, { onchange: (e) => { bugFilter.build = e.target.value; pageOf.bugs = 1; draw(); } }),
+        h('input', { type: 'search', placeholder: 'Suchen …', value: bugFilter.text, oninput: (e) => { bugFilter.text = e.target.value; pageOf.bugs = 1; draw(); } }),
+        filterSel(),
+        h('span', { class: 'tb-right' }, autoMatchButton('bug', () => bugs, bugText, (b) => '#/bugs/' + b.id, (b) => pill(BUG_STATUS[b.status] || b.status, BUG_BADGE[b.status]), () => bugsView(main, [])), menu)),
+      h('div', { class: board ? '' : 'card flat dt-card' }, listBox));
+    draw();
+  }
+
+  async function uploadFiles(bugId, files) {
+    for (const f of files) {
+      const type = f.type || (/\.(txt|log)$/i.test(f.name) ? 'text/plain' : '');
+      await api('PUT', 'bugs/' + bugId + '/files?name=' + encodeURIComponent(f.name || 'bild.png'), undefined, { body: f, type: type || 'application/octet-stream' });
+    }
+  }
+
+  async function bugForm(main, bug) {
+    const { builds } = await api('GET', 'builds');
+    if (!builds.length) {
+      clear(main).append(header('Bug melden'), h('div', { class: 'empty' }, 'Es ist noch kein Build eingetragen. ', isAdmin() ? h('a', { href: '#/builds' }, 'Build eintragen') : 'Bitte einen Admin darum.'));
+      return;
+    }
+    const v = bug || { title: '', description: '', steps: '', expected: '', build_id: builds[0].id, severity: 'mittel', area: '' };
+    const title = h('input', { type: 'text', value: v.title, maxlength: 160, required: true, placeholder: 'Kurz: Was geht schief?' });
+    const build = select(builds.map((b) => [b.id, b.label + ' (' + fmtDate(b.created_at, true) + ')']), v.build_id, { required: true });
+    const sev = select(Object.entries(SEVERITY), v.severity);
+    const area = select([['', '– wählen –'], ...AREAS.map((a) => [a, a])], v.area);
+    const desc = richArea(v.description, 150, 'Was ist passiert?');
+    const steps = richArea(v.steps, 110, 'Schritt für Schritt, am besten als nummerierte Liste');
+    const expected = richArea(v.expected, 70, 'Was hättest du erwartet? Wie wäre es richtig?');
+    // Art und Häufigkeit: nur bei neuen Meldungen, sie stehen danach als erste Zeile in der Beschreibung.
+    const kind = select([['Fehler', 'Fehler'], ['Wunsch', 'Wunsch'], ['Grundsatz', 'Grundsatz (gilt für alles Ähnliche)']], 'Fehler');
+    const often = select([['jedes Mal', 'jedes Mal'], ['manchmal', 'manchmal'], ['einmal', 'einmal']], 'jedes Mal');
+    const pending = [];
+    const pendBox = h('div', {});
+    // Gewählte Dateien als Vorschaubilder, jedes lässt sich vor dem Absenden wieder entfernen.
+    const drawPending = () => {
+      pendBox.querySelectorAll('img').forEach((img) => URL.revokeObjectURL(img.src));
+      clear(pendBox).append(pending.length
+        ? h('div', { class: 'thumbs pend' }, pending.map((f, n) => {
+          const name = f.name || 'Bild aus der Zwischenablage';
+          const drop = h('button', { type: 'button', class: 'tdrop', title: 'Entfernen', 'aria-label': name + ' entfernen', onclick: () => { pending.splice(n, 1); drawPending(); } }, '×');
+          return (f.type || '').startsWith('image/')
+            ? h('figure', { title: name }, h('img', { src: URL.createObjectURL(f), alt: name }), drop)
+            : h('figure', { class: 'file', title: name }, '📄 ' + name, drop);
+        }))
+        : h('div', { class: 'small muted' }, 'Keine Dateien gewählt. Bildschirmfotos lassen sich auch mit Strg+V einfügen.'));
+    };
+    const fileIn = h('input', { type: 'file', multiple: true, accept: 'image/png,image/jpeg,image/webp,image/gif,.txt,.log', onchange: () => { pending.push(...fileIn.files); fileIn.value = ''; drawPending(); } });
+    drawPending();
+    const err = h('div', {});
+    const form = h('form', { class: 'card form', onpaste: (e) => {
+      for (const item of (e.clipboardData || {}).items || []) if (item.kind === 'file' && item.type.startsWith('image/')) { pending.push(item.getAsFile()); drawPending(); }
+    }, onsubmit: async (e) => {
+      e.preventDefault();
+      clear(err);
+      const head = bug ? '' : '**Art:** ' + kind.value + ' · **Wie oft:** ' + often.value + '\n\n';
+      const body = { title: title.value, build_id: Number(build.value), severity: sev.value, area: area.value, description: head + desc.value, steps: steps.value, expected: expected.value };
+      try {
+        let id = bug && bug.id;
+        if (bug) await api('PATCH', 'bugs/' + id, body); else id = (await api('POST', 'bugs', body)).id;
+        try { await uploadFiles(id, pending); } catch (ex) { toast('Meldung gespeichert, aber eine Datei wurde abgelehnt: ' + ex.message, true); }
+        toast(bug ? 'Gespeichert.' : 'Danke, Bug #' + id + ' ist gemeldet.');
+        go('#/bugs/' + id);
+      } catch (ex) { err.append(h('div', { class: 'error' }, ex.message)); }
+    } },
+      field('Titel', title),
+      h('div', { class: 'cols' }, field('Build', build, 'In welcher Version tritt es auf?'), field('Schweregrad', sev), field('Bereich', area)),
+      bug ? null : h('div', { class: 'cols' }, field('Art', kind, 'Fehler, Wunsch oder eine Regel für alles Ähnliche?'), field('Wie oft', often, 'Tritt es immer auf?')),
+      bug ? null : h('p', { class: 'small muted' }, 'Bitte ein Thema pro Meldung. Auf Bildern einkreisen, worum es geht.'),
+      fieldBox('Beschreibung', desc), fieldBox('Schritte zum Nachstellen', steps), fieldBox('Erwartetes Verhalten', expected),
+      field('Bildschirmfotos / Protokoll', fileIn, 'PNG, JPG, WEBP, GIF, .txt, .log – je höchstens 12 MB'), pendBox, err,
+      h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary' }, bug ? 'Speichern' : 'Bug melden'), h('a', { class: 'btn', href: bug ? '#/bugs/' + bug.id : '#/bugs' }, 'Abbrechen')));
+    // Rechte Spalte: beim Tippen ähnliche Bugs zeigen, damit nichts doppelt gemeldet wird.
+    const simList = h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'Schreib einen Titel – dann zeigt das Portal hier ähnliche Meldungen.'));
+    const all = (await api('GET', 'bugs')).bugs.filter((b) => !b.dup_of);
+    const idx = dupIndex(all, bugText);
+    let timer = 0;
+    const drawSim = () => {
+      const found = idx.match(title.value + ' ' + title.value + ' ' + title.value + ' ' + desc.value, bug ? bug.id : null);
+      add(clear(simList), [found.length ? [h('p', { class: 'small muted' }, 'Ist einer davon dein Problem? Dann ergänze lieber dort – mit Kommentar oder Bildschirmfoto.'),
+        found.map(({ it, score }) => h('div', { class: 'sim' },
+          h('div', { class: 'row' }, h('span', { class: 'simscore', title: 'Ähnlichkeit' }, Math.round(score * 100) + ' %'),
+            h('div', { class: 'grow' }, h('a', { href: '#/bugs/' + it.id, target: '_blank' }, h('b', {}, '#' + it.id + ' ' + it.title)), ' ', badge(BUG_STATUS[it.status] || it.status, BUG_BADGE[it.status])),
+            bug ? null : h('a', { class: 'btn ghost', href: '#/bugs/' + it.id }, 'Dort ergänzen')),
+          it.description ? h('div', { class: 'small muted sim-snip' }, it.description.length > 200 ? it.description.slice(0, 200) + ' …' : it.description) : null))]
+        : h('p', { class: 'muted small' }, title.value.trim().length < 4 ? 'Schreib einen Titel – dann zeigt das Portal hier ähnliche Meldungen.' : 'Nichts Ähnliches gefunden. Danke für die neue Meldung!')]);
+    };
+    const refresh = () => { clearTimeout(timer); timer = setTimeout(drawSim, 300); };
+    title.addEventListener('input', refresh);
+    desc.addEventListener('input', refresh);
+    if (bug) drawSim();
+    clear(main).append(header(bug ? 'Bug #' + bug.id + ' bearbeiten' : 'Bug melden'),
+      h('div', { class: 'simgrid' }, form, h('div', { class: 'card flat simpanel' }, h('h2', {}, 'Gibt es das schon?'), simList)));
+  }
+
+  async function bugDetail(main, id, edit) {
+    const { bug } = await api('GET', 'bugs/' + encodeURIComponent(id));
+    if (edit) return bugForm(main, bug);
+    const reload = () => bugDetail(main, id);
+    const mine = bug.user_id === state.user.id;
+    const text = (label, value) => (value ? h('div', {}, h('h2', {}, label), rich(value)) : null);
+    let adminBox = null;
+    if (isAdmin()) {
+      const { builds } = await api('GET', 'builds');
+      const patch = (body, ok) => run(() => api('PATCH', 'bugs/' + bug.id, body), ok).then((done) => done && reload());
+      adminBox = h('div', { class: 'card' }, h('h2', {}, 'Bearbeitung (Admin)'),
+        h('div', { class: 'cols' },
+          field('Status', select(Object.entries(BUG_STATUS), bug.status, { onchange: (e) => patch({ status: e.target.value }, 'Status geändert.') })),
+          field('Schweregrad', select(Object.entries(SEVERITY), bug.severity, { onchange: (e) => patch({ severity: e.target.value }, 'Gespeichert.') }), 'Wie schlimm ist der Fehler?'),
+          field('Priorität', select(Object.entries(PRIO), bug.priority || 'normal', { onchange: (e) => patch({ priority: e.target.value }, 'Gespeichert.') }), 'Wie bald kommt er dran?'),
+          field('Zuständig', select([['', '– niemand –'], ...[...people.byId.values()].map((u) => [u.id, u.display_name])], bug.assignee_id || '', { onchange: (e) => patch({ assignee_id: e.target.value ? Number(e.target.value) : null }, 'Gespeichert.') })),
+          field('Vermerk (gelesen, geplant in …)', h('input', { type: 'text', value: bug.plan || '', maxlength: 200, onchange: (e) => patch({ plan: e.target.value }, 'Gespeichert.') })),
+          field('Behoben in Build', select([['', '–'], ...builds.map((b) => [b.id, b.label])], bug.fixed_build_id || '', { onchange: (e) => patch({ fixed_build_id: e.target.value ? Number(e.target.value) : null }, 'Gespeichert.') }))),
+        h('div', { style: 'margin-top:12px' }, btn('Bug löschen', async () => { if (confirm('Bug #' + bug.id + ' endgültig löschen?') && await run(() => api('DELETE', 'bugs/' + bug.id), 'Gelöscht.')) go('#/bugs'); }, 'danger')));
+    }
+    const fileIn = h('input', { type: 'file', multiple: true, style: 'display:none', accept: 'image/png,image/jpeg,image/webp,image/gif,.txt,.log', onchange: async () => { if (await run(() => uploadFiles(bug.id, [...fileIn.files]), 'Hochgeladen.')) reload(); } });
+    clear(main).append(
+      header('#' + bug.id + ' ' + bug.title, null,
+        !mine && canWrite('bugs') ? btn((bug.metoo_mine ? '✓ ' : '') + 'Ich auch' + (bug.metoo ? ' · ' + bug.metoo : ''), async () => {
+          const note = bug.metoo_mine ? '' : (prompt('Hast du denselben Fehler? Optional ein Satz dazu (Build, Umstände):') || '');
+          if (await run(() => api('POST', 'bugs/' + bug.id + '/metoo', { note }), bug.metoo_mine ? 'Zurückgenommen.' : 'Danke, gezählt. Du erfährst, wenn sich hier etwas tut.')) reload();
+        }, bug.metoo_mine ? 'primary' : '') : null,
+        (mine || isAdmin()) ? h('a', { class: 'btn', href: '#/bugs/' + bug.id + '/bearbeiten' }, 'Bearbeiten') : null, h('a', { class: 'btn', href: '#/bugs' }, 'Zur Liste')),
+      h('div', { class: 'stack' },
+        dupBanner(bug),
+        h('div', { class: 'card' },
+          h('div', { class: 'meta' },
+            h('div', {}, h('span', {}, 'Status'), badge(BUG_STATUS[bug.status] || bug.status, BUG_BADGE[bug.status])),
+            h('div', {}, h('span', {}, 'Schweregrad'), h('span', { class: 'sev ' + bug.severity }), SEVERITY[bug.severity]),
+            h('div', {}, h('span', {}, 'Build'), bug.build_label || '–'),
+            h('div', {}, h('span', {}, 'Bereich'), bug.area || '–'),
+            h('div', {}, h('span', {}, 'Priorität'), badge(PRIO[bug.priority] || 'Normal', PRIO_BADGE[bug.priority])),
+            h('div', {}, h('span', {}, 'Zuständig'), bug.assignee ? byline(bug.assignee, 20) : h('span', { class: 'muted' }, 'Niemand')),
+            bug.source ? h('div', {}, h('span', {}, 'Herkunft'), badge(SOURCE[bug.source] || bug.source, 'cy')) : null,
+            bug.metoo ? h('div', {}, h('span', {}, 'Ich auch'), h('span', { title: bug.metoo_names.join(', ') }, bug.metoo + ' · ' + bug.metoo_names.slice(0, 4).join(', '))) : null,
+            h('div', {}, h('span', {}, 'Gemeldet von'), byline(bug.reporter, 20), ' ' + fmtDate(bug.created_at)),
+            bug.fixed_label ? h('div', {}, h('span', {}, 'Behoben in'), bug.fixed_label) : null,
+            h('div', {}, h('span', {}, 'Bearbeitung'), bug.plan ? planTag(bug) : h('span', { class: 'muted' }, 'Noch nicht gelesen')),
+            bug.merged ? h('div', {}, h('span', {}, 'Zusammengeführt'), mergedTag(bug)) : null)),
+        h('div', { class: 'card stack' },
+          text('Beschreibung', bug.description), text('Schritte zum Nachstellen', bug.steps), text('Erwartetes Verhalten', bug.expected),
+          !(bug.description || bug.steps || bug.expected) ? h('p', { class: 'muted' }, 'Keine weitere Beschreibung.') : null,
+          h('div', {}, h('h2', {}, 'Anhänge'),
+            bug.files.length ? h('div', { class: 'thumbs' }, bug.files.map((f) => f.mime.startsWith('image/')
+              ? h('a', { href: 'api/files/' + f.id, target: '_blank', rel: 'noopener', title: f.name + ' · ' + f.author }, h('img', { src: 'api/files/' + f.id, alt: f.name, loading: 'lazy' }))
+              : h('a', { class: 'file', href: 'api/files/' + f.id }, '📄 ' + f.name + ' (' + fmtSize(f.size) + ')'))) : h('p', { class: 'muted small' }, 'Keine Anhänge.'),
+            h('div', { style: 'margin-top:10px' }, fileIn, btn('Datei anhängen', () => fileIn.click())))),
+        adminBox,
+        linksCard('bug', bug.id, bug),
+        commentsBlock('bugs/' + bug.id, bug.comment_list, reload)));
+  }
+
+  // ------------------------------------------------------------ Ideen
+
+  let ideaSort = 'beliebt';
+
+  const IDEAS_CTX = { base: '#/ideen/', list: '#/ideen', story: false };
+  async function ideasView(main, parts) {
+    if (parts[0] === 'neu') return ideaForm(main, null, IDEAS_CTX);
+    if (parts[0]) return ideaDetail(main, parts[0], parts[1] === 'bearbeiten', IDEAS_CTX);
+    const ideas = (await api('GET', 'ideas')).ideas.filter((i) => i.category !== 'Story' && i.status !== 'duplikat');
+    const reload = () => ideasView(main, []);
+    const sorted = [...ideas].sort((a, b) => (ideaSort === 'beliebt' ? b.votes - a.votes || b.id - a.id : b.id - a.id));
+    const list = ideaList('ideen', sorted, IDEAS_CTX, reload, 'Noch keine Ideen. Mach den Anfang.');
+    clear(main).append(
+      header('Spielideen', 'Vorschläge fürs Spiel: Einheiten, Karten, Abläufe. Mit ▲ stimmst du für eine Idee. Ideen zur Geschichte stehen unter Story-Ideen.', h('a', { class: 'btn primary', href: '#/ideen/neu' }, 'Idee einreichen')),
+      h('div', { class: 'toolbar' }, list.tools, select([['beliebt', 'Beliebteste zuerst'], ['neu', 'Neueste zuerst']], ideaSort, { onchange: (e) => { ideaSort = e.target.value; reload(); } }),
+        h('span', { class: 'tb-right' }, list.menu)),
+      list.box);
+  }
+  function voteButton(i, reload) {
+    return h('button', { type: 'button', class: 'vote' + (i.voted ? ' on' : ''), title: i.voted ? 'Stimme zurücknehmen' : 'Dafür stimmen',
+      onclick: async () => { if (await run(() => api('POST', 'ideas/' + i.id + '/vote', {}))) reload(); } }, '▲', h('b', {}, i.votes));
+  }
+  async function ideaForm(main, idea, ctx) {
+    ctx = ctx || IDEAS_CTX;
+    const v = idea || { title: '', body: '', category: ctx.story ? 'Story' : '' };
+    const title = h('input', { type: 'text', value: v.title, maxlength: 160, required: true, placeholder: ctx.story ? 'z. B. Die Hauptfigur war Ärztin im Konzernlabor' : '' });
+    const cat = select([['', '– wählen –'], ...IDEA_CATS.map((c) => [c, c])], v.category);
+    const body = richArea(v.body, 220, ctx.story ? 'Deine Idee für die Geschichte: Figuren, Ereignisse, Wendungen, Missionen …' : 'Was soll ins Spiel, und warum macht es das Spiel besser?');
+    const err = h('div', {});
+    const sim = similarPanel(() => title.value + '\n' + title.value + '\n' + body.value, idea ? idea.id : null);
+    title.addEventListener('input', sim.refresh);
+    body.addEventListener('input', sim.refresh);
+    sim.refresh();
+    clear(main).append(header(idea ? (ctx.story ? 'Story-Idee bearbeiten' : 'Idee bearbeiten') : (ctx.story ? 'Story-Idee einreichen' : 'Idee einreichen'),
+      ctx.story ? 'Während du schreibst, sucht das Portal nach Ähnlichem in den Story-Ideen, der Story und im Weltdossier.' : null),
+      h('div', { class: 'simgrid' },
+        h('form', { class: 'card form', onsubmit: async (e) => {
+          e.preventDefault();
+          clear(err);
+          try {
+            const data = { title: title.value, category: cat.value, body: body.value };
+            let id = idea && idea.id;
+            if (idea) await api('PATCH', 'ideas/' + id, data); else id = (await api('POST', 'ideas', data)).id;
+            for (const m of sim.picked()) await api('POST', 'ideas/' + id + '/xrefs', { kind: m.kind, target_id: m.target_id, block_index: m.block_index });
+            toast('Gespeichert.'); go(ctx.base + id);
+          } catch (ex) { err.append(h('div', { class: 'error' }, ex.message)); }
+        } }, field('Titel', title), ctx.story && !idea ? null : field('Kategorie', cat), fieldBox('Beschreibung', body), err,
+          h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary' }, idea ? 'Speichern' : (ctx.story ? 'Story-Idee einreichen' : 'Idee einreichen')), h('a', { class: 'btn', href: idea ? ctx.base + idea.id : ctx.list }, 'Abbrechen'))),
+        sim.el));
+  }
+  async function ideaDetail(main, id, edit, ctx) {
+    ctx = ctx || IDEAS_CTX;
+    const { idea } = await api('GET', 'ideas/' + encodeURIComponent(id));
+    if (edit) return ideaForm(main, idea, ctx);
+    const reload = () => ideaDetail(main, id, false, ctx);
+    const mine = idea.user_id === state.user.id;
+    clear(main).append(
+      header(idea.title, idea.author + ' · ' + fmtDate(idea.created_at), (mine || isAdmin()) ? h('a', { class: 'btn', href: ctx.base + idea.id + '/bearbeiten' }, 'Bearbeiten') : null, h('a', { class: 'btn', href: ctx.list }, 'Zur Liste')),
+      h('div', { class: 'stack' },
+        dupBanner(idea),
+        h('div', { class: 'card idea' }, voteButton(idea, reload),
+          h('div', { class: 'grow stack' },
+            h('div', { class: 'row' }, badge(IDEA_STATUS[idea.status] || idea.status, IDEA_BADGE[idea.status]), idea.category ? badge(idea.category) : null, idea.plan ? planTag(idea) : h('span', { class: 'small muted' }, 'Noch nicht gelesen'), mergedTag(idea)),
+            rich(idea.body || 'Keine Beschreibung.'))),
+        isAdmin() ? h('div', { class: 'card' }, h('h2', {}, 'Bearbeitung (Admin)'), h('div', { class: 'row' },
+          h('div', { class: 'grow', style: 'min-width:220px' }, field('Vermerk (gelesen, geplant in …)', h('input', { type: 'text', value: idea.plan || '', maxlength: 200, onchange: async (e) => { if (await run(() => api('PATCH', 'ideas/' + idea.id, { plan: e.target.value }), 'Gespeichert.')) reload(); } }))),
+          h('div', { style: 'min-width:220px' }, field('Status', select(Object.entries(IDEA_STATUS), idea.status, { onchange: async (e) => { if (await run(() => api('PATCH', 'ideas/' + idea.id, { status: e.target.value }), 'Status geändert.')) reload(); } }))),
+          btn('Idee löschen', async () => { if (confirm('Diese Idee endgültig löschen?') && await run(() => api('DELETE', 'ideas/' + idea.id), 'Gelöscht.')) go(ctx.list); }, 'danger right'))) : null,
+        linksCard('idea', idea.id, idea),
+        xrefCard(idea, reload),
+        commentsBlock('ideas/' + idea.id, idea.comment_list, reload)));
+  }
+
+  // ------------------------------------------------------------ Ähnlichkeit, Vergleich, Querverweise
+
+  // Einfache Textähnlichkeit (TF-IDF und Kosinus) über Wortstämme, ganz im Browser.
+  const STOP = new Set(('aber alle allem allen aller alles als also am an ander andere anderen auch auf aus bei beim bin bis bist da dabei damit dann das dass dein deine dem den denn der des dich die dies diese diesem diesen dieser dieses dir doch dort du durch ein eine einem einen einer eines einmal er es etwas euch euer für gegen gibt hab habe haben hat hatte hätte hier hin hinter ich ihm ihn ihr ihre ihrem ihren ihrer im in indem ins ist ja jede jedem jeden jeder jedes jetzt kann kein keine keinem keinen können könnte man manche mehr mein meine mich mir mit muss müssen nach nicht nichts noch nun nur ob oder ohne sehr sein seine seinem seinen seiner sich sie sind so solche soll sollte sondern sonst über um und uns unser unter vom von vor wann war waren warum was weil weiter welche welchem welchen welcher wenn wer werden wie wieder will wir wird wo wurde würde zu zum zur zwar zwischen eher ganz immer schon sowie wäre heute noch dass einer kommt geht macht steht wird').split(' '));
+  function stem(w) {
+    for (const suf of ['ungen', 'ung', 'heit', 'keit', 'lich', 'isch', 'ern', 'en', 'er', 'es', 'em', 'e', 'n', 's']) if (w.length - suf.length >= 4 && w.endsWith(suf)) return w.slice(0, -suf.length);
+    return w;
+  }
+  function terms(text) {
+    const out = [];
+    for (const raw of (text || '').toLowerCase().match(/[a-zäöüß]{3,}/g) || []) if (!STOP.has(raw)) out.push(stem(raw.replace(/ß/g, 'ss')));
+    return out;
+  }
+  const Sim = {
+    docs: null, idf: null, loading: null,
+    async load(force) {
+      if (this.docs && !force) return;
+      if (!this.loading || force) this.loading = api('GET', 'story-corpus').then((c) => {
+        const docs = [];
+        c.ideas.forEach((i) => docs.push({ kind: 'idea', target_id: i.id, block_index: null, title: i.title, text: plain(i.body), label: i.category === 'Story' ? 'Story-Idee' : 'Idee', href: (i.category === 'Story' ? '#/story/ideen/' : '#/ideen/') + i.id, meta: i.author + ' · ' + (IDEA_STATUS[i.status] || i.status), t: terms(i.title + ' ' + i.title + ' ' + i.body) }));
+        c.blocks.forEach((b) => { if (!/^#{1,6}\s/.test(b.text) || b.text.includes('\n')) docs.push({ kind: 'chapter', target_id: b.chapter_id, block_index: b.block_index, title: b.title, text: plain(b.text), label: b.book === 'story' ? 'Story' : 'Weltdossier', href: '#/' + b.book + '/' + b.chapter_id, meta: 'Absatz ' + (b.block_index + 1), t: terms(b.title + ' ' + b.text) }); });
+        const df = new Map();
+        docs.forEach((d) => new Set(d.t).forEach((w) => df.set(w, (df.get(w) || 0) + 1)));
+        const n = docs.length;
+        this.idf = (w) => Math.log((n + 1) / ((df.get(w) || 0) + 1)) + 1;
+        docs.forEach((d) => { d.vec = this.vec(d.t); });
+        this.docs = docs;
+      });
+      await this.loading;
+    },
+    vec(t) {
+      const tf = new Map();
+      t.forEach((w) => tf.set(w, (tf.get(w) || 0) + 1));
+      let norm = 0;
+      for (const [w, c] of tf) { const x = (1 + Math.log(c)) * this.idf(w); tf.set(w, x); norm += x * x; }
+      tf.norm = Math.sqrt(norm) || 1;
+      return tf;
+    },
+    match(text, skipIdea, limit) {
+      const t = terms(text);
+      if (!this.docs || t.length < 3) return [];
+      const q = this.vec(t);
+      const out = [];
+      for (const d of this.docs) {
+        if (d.kind === 'idea' && d.target_id === skipIdea) continue;
+        let dot = 0;
+        const shared = [];
+        for (const [w, x] of q) { const y = d.vec.get(w); if (y) { dot += x * y; shared.push([w, x * y]); } }
+        const score = dot / (q.norm * d.vec.norm);
+        if (score >= 0.1 && shared.length >= 2) out.push(Object.assign({}, d, { score, shared: shared.sort((a, b) => b[1] - a[1]).map((s) => s[0]) }));
+      }
+      return out.sort((a, b) => b.score - a.score).slice(0, limit || 6);
+    },
+  };
+  const plain = (t) => (t || '').replace(/\*\*|`/g, '').replace(/^#{1,6}\s+/gm, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  const simKey = (m) => m.kind + ':' + m.target_id + ':' + (m.block_index == null ? '' : m.block_index);
+
+  // Text mit hervorgehobenen gemeinsamen Begriffen
+  function marked(text, stems) {
+    const set = new Set(stems);
+    return h('div', { class: 'pre cmp-text' }, (text || '').split(/([A-Za-zÄÖÜäöüß]+)/).map((part) => {
+      const low = part.toLowerCase();
+      return part.length >= 3 && !STOP.has(low) && set.has(stem(low.replace(/ß/g, 'ss'))) ? h('mark', {}, part) : part;
+    }));
+  }
+  function compareNode(mineTitle, mineText, m) {
+    return h('div', { class: 'cmp' },
+      h('div', {}, h('div', { class: 'small muted' }, 'Deine Idee'), h('b', {}, mineTitle || '(ohne Titel)'), marked(mineText, m.shared)),
+      h('div', {}, h('div', { class: 'small muted' }, m.label + ' · ' + m.meta), h('b', {}, h('a', { href: m.href, target: '_blank' }, m.title)), marked(m.text, m.shared)),
+      h('div', { class: 'small muted cmp-foot' }, 'Gemeinsame Begriffe: ', m.shared.slice(0, 12).join(', ')));
+  }
+  function simItem(m, actions, mine) {
+    const box = h('div', {});
+    let open = false;
+    const toggle = () => { open = !open; clear(box); if (open) box.append(compareNode(mine().title, mine().text, m)); cmpBtn.textContent = open ? 'Vergleich schliessen' : 'Vergleichen'; };
+    const cmpBtn = btn('Vergleichen', toggle, 'ghost');
+    return h('div', { class: 'sim' },
+      h('div', { class: 'row' },
+        h('span', { class: 'simscore', title: 'Ähnlichkeit' }, Math.round(m.score * 100) + ' %'),
+        h('div', { class: 'grow' }, badge(m.label, m.kind === 'idea' ? 'warn' : 'cy'), ' ', h('a', { href: m.href, target: '_blank' }, h('b', {}, m.title)), h('span', { class: 'small muted' }, ' · ' + m.meta)),
+        cmpBtn, actions),
+      h('div', { class: 'small muted sim-snip' }, m.text.length > 220 ? m.text.slice(0, 220) + ' …' : m.text),
+      box);
+  }
+  // Rechte Spalte im Formular: sucht beim Tippen nach Ähnlichem; Treffer lassen sich als Querverweis merken.
+  function similarPanel(getText, skipIdea) {
+    const list = h('div', { class: 'stack' });
+    const picked = new Map();
+    const el = h('div', { class: 'card flat simpanel' }, h('h2', {}, 'Gibt es das schon?'), list);
+    let timer = 0;
+    const mine = () => { const t = getText().split('\n'); return { title: t[0], text: t.slice(2).join('\n') }; };
+    const draw = async () => {
+      try { await Sim.load(); } catch (e) { clear(list).append(h('p', { class: 'muted small' }, 'Vergleich nicht möglich: ' + e.message)); return; }
+      const found = Sim.match(getText(), skipIdea);
+      add(clear(list), [found.length ? found.map((m) => {
+        const key = simKey(m);
+        const cb = h('input', { type: 'checkbox', checked: picked.has(key), onchange: (e) => { if (e.target.checked) picked.set(key, m); else picked.delete(key); } });
+        const plus = m.kind === 'idea' && !skipIdea ? btn('+1 statt neu', async () => {
+          await run(async () => {
+            const { idea: other } = await api('GET', 'ideas/' + m.target_id);
+            if (!other.voted) await api('POST', 'ideas/' + m.target_id + '/vote', {});
+            go(m.href);
+          }, 'Deine Stimme zählt jetzt dort.');
+        }, 'primary small') : null;
+        return simItem(m, [plus, h('label', { class: 'small pick', title: 'Beim Speichern als Querverweis setzen' }, cb, ' Querverweis')], mine);
+      }) : h('p', { class: 'muted small' }, terms(getText()).length < 3 ? 'Schreib ein paar Sätze – dann zeigt das Portal hier ähnliche Story-Ideen und passende Stellen aus Story und Weltdossier.' : 'Nichts Ähnliches gefunden. Deine Idee ist neu.')]);
+    };
+    return { el, refresh: () => { clearTimeout(timer); timer = setTimeout(draw, 350); }, picked: () => [...picked.values()] };
+  }
+  // Auf der Seite einer Idee: gesetzte Querverweise, Rückverweise und weitere ähnliche Stellen
+  function xrefCard(idea, reload) {
+    const sim = h('div', { class: 'stack' }, h('p', { class: 'loading small' }, 'Sucht Ähnliches …'));
+    const have = new Set(idea.xrefs.map(simKey));
+    const mine = () => ({ title: idea.title, text: idea.body });
+    const link = (x) => (x.kind === 'idea' ? '#/ideen/' + x.target_id : '#/' + (x.book || 'story') + '/' + x.target_id);
+    Sim.load(true).then(() => {
+      const found = Sim.match(idea.title + '\n' + idea.title + '\n' + idea.body, idea.id, 8).filter((m) => !have.has(simKey(m)));
+      add(clear(sim), [found.length ? found.map((m) => simItem(m, [btn('Verweis setzen', async () => {
+        if (await run(() => api('POST', 'ideas/' + idea.id + '/xrefs', { kind: m.kind, target_id: m.target_id, block_index: m.block_index }), 'Querverweis gesetzt.')) reload();
+      }), m.kind === 'idea' ? mergeButtons('idea', idea, { id: m.target_id }, m.href) : null], mine)) : h('p', { class: 'muted small' }, 'Keine weiteren ähnlichen Stellen.')]);
+    }).catch((e) => clear(sim).append(h('p', { class: 'muted small' }, e.message)));
+    return h('div', { class: 'card flat' },
+      h('h2', {}, 'Stellen in Story und Weltdossier'),
+      idea.xrefs.length ? h('div', { class: 'stack' }, idea.xrefs.map((x) => h('div', { class: 'sim' },
+        h('div', { class: 'row' }, h('div', { class: 'grow' }, badge(x.kind === 'idea' ? 'Idee' : x.book === 'welt' ? 'Weltdossier' : 'Story', x.kind === 'idea' ? 'warn' : 'cy'), ' ',
+          x.missing ? h('span', { class: 'muted' }, '(gelöscht)') : h('a', { href: link(x) }, h('b', {}, x.title)),
+          h('span', { class: 'small muted' }, (x.block_index != null ? ' · Absatz ' + (x.block_index + 1) : '') + ' · gesetzt von ' + x.author)),
+          btn('Entfernen', async () => { if (await run(() => api('DELETE', 'xrefs/' + x.id), 'Entfernt.')) reload(); }, 'ghost')),
+        x.snippet ? h('div', { class: 'small muted sim-snip' }, plain(x.snippet).slice(0, 260) + (x.snippet.length > 260 ? ' …' : '')) : null)))
+        : h('p', { class: 'muted small' }, 'Noch keine Querverweise.'),
+      idea.backrefs.length ? h('div', { style: 'margin-top:12px' }, h('div', { class: 'small muted' }, 'Diese Ideen verweisen hierher:'),
+        h('ul', {}, idea.backrefs.map((b) => h('li', {}, h('a', { href: '#/ideen/' + b.idea_id }, b.title), b.note ? ' – ' + b.note : '')))) : null,
+      h('h2', { style: 'margin-top:18px' }, 'Ähnliches im Portal'), sim);
+  }
+
+  // ------------------------------------------------------------ Story
+
+  // Zwei Bücher mit derselben Mechanik: «story» = Einzelspieler-Kampagne, «welt» = Weltdossier.
+  const BOOKS = {
+    story: { title: 'Story-Entwurf', sub: 'Die Geschichte der Einzelspieler-Kampagne, Kapitel für Kapitel.', empty: 'Zur Kampagne steht noch nichts. Ein Admin legt das erste Kapitel an.' },
+    welt: { title: 'Weltdossier', sub: 'Spielwelt, Rassen, Einheiten und Regeln – das Nachschlagewerk zum Spiel.', empty: 'Noch kein Kapitel.' },
+  };
+  let BOOK = 'story';
+  const SB = () => '#/' + BOOK + '/';
+
+  const STORY_IDEAS_CTX = { base: '#/story/ideen/', list: '#/story/ideen', story: true };
+  async function storyIdeas(content, parts) {
+    if (parts[0] === 'neu') return ideaForm(content, null, STORY_IDEAS_CTX);
+    if (parts[0]) return ideaDetail(content, parts[0], parts[1] === 'bearbeiten', STORY_IDEAS_CTX);
+    const ideas = (await api('GET', 'ideas')).ideas.filter((i) => i.category === 'Story' && i.status !== 'duplikat');
+    const reload = () => storyIdeas(content, []);
+    ideas.sort((a, b) => b.votes - a.votes || b.id - a.id);
+    const list = ideaList('storyideen', ideas, STORY_IDEAS_CTX, reload, 'Noch keine Story-Ideen. Schreib die erste – Figuren, Wendungen, Missionen.');
+    clear(content).append(
+      header('Story-Ideen', 'Ideen für die Geschichte der Kampagne. Beim Schreiben zeigt das Portal, ob es schon Ähnliches gibt.', h('a', { class: 'btn primary', href: '#/story/ideen/neu' }, 'Story-Idee einreichen')),
+      h('div', { class: 'toolbar' }, list.tools, h('span', { class: 'tb-right' }, list.menu)),
+      list.box);
+  }
+
+  async function storyView(main, parts, book) {
+    const all = (await api('GET', 'story')).chapters;
+    // Story-Ideen haben einen eigenen Menüpunkt; ihre Seite braucht keine zweite Leiste.
+    if (book === 'story' && parts[0] === 'ideen') {
+      BOOK = 'story';
+      const content = h('div', {}, h('p', { class: 'loading' }, 'Lädt …'));
+      clear(main).append(content);
+      return storyIdeas(content, parts.slice(1));
+    }
+    // Leiste neben dem Text: nur die Kapitel.
+    const storySide = (chapters, currentId) => h('div', { class: 'card flat chapters' },
+      h('div', { class: 'chsec' }, h('span', {}, 'Kapitel'), h('em', {}, chapters.length)),
+      chapters.map((c) => h('a', { href: SB() + c.id, class: c.id === currentId ? 'on' : '' }, h('span', {}, c.title), c.open ? h('span', { class: 'cnt', title: 'offene Vorschläge' }, c.open) : null)));
+    // Ein Kapitel-Link zeigt immer ins richtige Buch, auch wenn er noch die alte Adresse trägt.
+    const wanted = all.find((c) => c.id === Number(parts[0]));
+    if (wanted && wanted.book !== book) { go('#/' + wanted.book + '/' + parts.join('/')); return; }
+    BOOK = book;
+    const info = BOOKS[book];
+    const chapters = all.filter((c) => c.book === book);
+    const hint = isAdmin() ? ' Du schreibst und entscheidest über Vorschläge.' : ' Lesen und zu jedem Absatz Änderungen vorschlagen.';
+    if (!chapters.length) {
+      clear(main).append(header(info.title, info.sub, book === 'story' ? h('a', { class: 'btn', href: '#/story/ideen' }, 'Story-Ideen') : null, isAdmin() ? btn('Neues Kapitel', () => newChapter(main), 'primary') : null), h('div', { class: 'empty' }, info.empty));
+      return;
+    }
+    const currentId = wanted ? wanted.id : chapters[0].id;
+    const mode = parts[1] || '';
+    const content = h('div', { class: 'grow' }, h('p', { class: 'loading' }, 'Lädt …'));
+    clear(main).append(
+      header(info.title, info.sub + hint,
+        book === 'story' ? h('a', { class: 'btn', href: '#/story/ideen/neu' }, 'Story-Idee einreichen') : null,
+        isAdmin() ? btn('Neues Kapitel', () => newChapter(main), 'primary') : null),
+      h('div', { class: 'story' },
+        storySide(chapters, currentId),
+        content));
+    const { chapter } = await api('GET', 'story/' + currentId);
+    if (mode === 'bearbeiten' && isAdmin()) return chapterEdit(content, chapter, chapters);
+    if (mode === 'versionen') return chapterVersions(content, chapter);
+    chapterRead(content, chapter);
+  }
+
+  function newChapter(main) {
+    const title = prompt('Titel des neuen Kapitels:');
+    if (!title || !title.trim()) return;
+    run(async () => { const r = await api('POST', 'story', { title: title.trim(), body: '', book: BOOK }); go(SB() + r.id + '/bearbeiten'); });
+  }
+
+  function suggestionCard(s, reload, stale) {
+    const mine = s.user_id === state.user.id;
+    const decide = (action, ok) => async () => {
+      let note = '';
+      if (action === 'reject') { note = prompt('Begründung (freiwillig):', ''); if (note === null) return; }
+      if (await run(() => api('POST', 'suggestions/' + s.id + '/decide', { action, note }), ok)) reload();
+    };
+    return h('div', { class: 'sug' },
+      h('div', { class: 'by' }, h('span', {}, 'Vorschlag von ', h('b', {}, s.author), ' · ' + fmtDate(s.created_at)), stale ? badge('Absatz inzwischen geändert', 'warn') : null,
+        h('span', { class: 'row right' },
+          isAdmin() && !stale ? btn('Annehmen', decide('accept', 'Vorschlag übernommen.'), 'primary') : null,
+          isAdmin() ? btn('Ablehnen', decide('reject', 'Vorschlag abgelehnt.')) : null,
+          mine ? btn('Zurückziehen', decide('withdraw', 'Vorschlag zurückgezogen.'), 'ghost') : null)),
+      s.proposed ? diffNode(s.original, s.proposed) : h('div', { class: 'diff' }, h('del', {}, s.original), h('div', { class: 'muted small' }, '(Absatz streichen)')),
+      s.comment ? h('div', { class: 'cmt' }, '«' + s.comment + '»') : null);
+  }
+
+  function chapterRead(box, ch) {
+    const reload = () => go(SB() + ch.id);
+    const doc = h('div', { class: 'doc' });
+    const used = new Set();
+    ch.blocks.forEach((text, index) => {
+      const sugs = ch.suggestions.filter((s) => !used.has(s.id) && s.original === text);
+      sugs.forEach((s) => used.add(s.id));
+      const blk = h('div', { class: 'blk' + (sugs.length ? ' has' : '') });
+      const showRead = () => clear(blk).append(renderBlock(text), h('button', { type: 'button', class: 'ghost sug-btn', title: 'Änderung vorschlagen', onclick: () => showEdit() }, '✎'));
+      const showEdit = () => {
+        const ta = h('textarea', { style: 'min-height:' + Math.min(420, 90 + text.length / 3) + 'px' }, text);
+        const cmt = h('input', { type: 'text', maxlength: 2000, placeholder: 'Warum? (freiwillig)' });
+        clear(blk).append(h('div', { class: 'sug form' },
+          h('div', { class: 'by' }, h('b', {}, 'Änderung vorschlagen'), h('span', {}, 'Text anpassen. Leer = Absatz streichen. Leerzeile = neuer Absatz.')),
+          ta, cmt,
+          h('div', { class: 'row' },
+            btn('Vorschlag senden', async () => {
+              if (await run(() => api('POST', 'story/' + ch.id + '/suggestions', { original: text, proposed: ta.value, comment: cmt.value, block_index: index }), 'Vorschlag gesendet.')) reload();
+            }, 'primary'), btn('Abbrechen', showRead))));
+        ta.focus();
+      };
+      showRead();
+      const refs = (ch.xrefs || []).filter((x) => x.block_index === index);
+      const refNode = refs.length ? h('div', { class: 'xref-mark small' }, '💡 Story-Ideen dazu: ', refs.map((x, i) => [i ? ', ' : '', h('a', { href: '#/story/ideen/' + x.idea_id }, x.title)])) : null;
+      add(doc, [blk, refNode, sugs.map((s) => suggestionCard(s, reload, false))]);
+    });
+    const stale = ch.suggestions.filter((s) => !used.has(s.id));
+    const decidedLabel = { accepted: ['Angenommen', 'good'], rejected: ['Abgelehnt', 'bad'], withdrawn: ['Zurückgezogen', ''] };
+    clear(box).append(h('div', { class: 'card flat stack' },
+      h('div', { class: 'row' }, h('h2', { class: 'grow', style: 'font-size:22px' }, ch.title),
+        h('a', { class: 'btn', href: SB() + ch.id + '/versionen' }, 'Versionen'),
+        isAdmin() ? h('a', { class: 'btn primary', href: SB() + ch.id + '/bearbeiten' }, 'Bearbeiten') : null),
+      h('p', { class: 'muted small' }, 'Zuletzt geändert ' + fmtDate(ch.updated_at) + (ch.editor ? ' von ' + ch.editor : '') +
+        ' · ' + ch.suggestions.length + ' offene Vorschläge · Mit ✎ am Absatz schlägst du eine Änderung vor.'),
+      (ch.xrefs || []).some((x) => x.block_index == null) ? h('div', { class: 'xref-mark small' }, '💡 Story-Ideen zu diesem Kapitel: ',
+        ch.xrefs.filter((x) => x.block_index == null).map((x, i) => [i ? ', ' : '', h('a', { href: '#/story/ideen/' + x.idea_id }, x.title)])) : null,
+      stale.length ? h('div', {}, h('h2', {}, 'Vorschläge zu geänderten Absätzen'), stale.map((s) => suggestionCard(s, reload, true))) : null,
+      ch.blocks.length ? doc : h('div', { class: 'empty' }, 'Dieses Kapitel ist noch leer.'),
+      ch.decided.length ? h('details', {}, h('summary', { class: 'muted' }, 'Erledigte Vorschläge (' + ch.decided.length + ')'),
+        ch.decided.map((s) => h('div', { class: 'sug' },
+          h('div', { class: 'by' }, badge(decidedLabel[s.status][0], decidedLabel[s.status][1]), h('span', {}, 'von ', h('b', {}, s.author), ' · entschieden ' + fmtDate(s.decided_at) + (s.decider ? ' von ' + s.decider : ''))),
+          s.proposed ? diffNode(s.original, s.proposed) : h('div', { class: 'diff' }, h('del', {}, s.original)),
+          s.comment ? h('div', { class: 'cmt' }, '«' + s.comment + '»') : null,
+          s.decide_note ? h('div', { class: 'small muted' }, 'Begründung: ' + s.decide_note) : null))) : null),
+      linksCard('chapter', ch.id));
+  }
+
+  function chapterEdit(box, ch, chapters) {
+    const title = h('input', { type: 'text', value: ch.title, maxlength: 160 });
+    const editor = window.k9Editor(ch.body);
+    const body = { get value() { return editor.value(); } };
+    const idx = chapters.findIndex((c) => c.id === ch.id);
+    const move = (dir) => async () => {
+      const other = chapters[idx + dir];
+      if (!other) return;
+      const beyond = chapters[idx + dir * 2];
+      const pos = beyond ? (other.position + beyond.position) / 2 : other.position + dir;
+      if (await run(() => api('PATCH', 'story/' + ch.id, { position: pos }), 'Verschoben.')) go(SB() + ch.id + '/bearbeiten');
+    };
+    clear(box).append(h('div', { class: 'card flat form editor' },
+      h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Kapitel bearbeiten'), btn('↑ nach oben', move(-1)), btn('↓ nach unten', move(1))),
+      ch.suggestions.length ? h('div', { class: 'note' }, 'Zu diesem Kapitel gibt es ' + ch.suggestions.length + ' offene Vorschläge. Änderst du einen betroffenen Absatz, lässt sich der Vorschlag nicht mehr automatisch übernehmen.') : null,
+      field('Titel', title),
+      editor.el,
+      h('div', { class: 'row' },
+        btn('Speichern', async () => { if (await run(() => api('PATCH', 'story/' + ch.id, { title: title.value, body: body.value }), 'Gespeichert.')) go(SB() + ch.id); }, 'primary'),
+        h('a', { class: 'btn', href: SB() + ch.id }, 'Abbrechen'),
+        btn('Kapitel löschen', async () => { if (confirm('Kapitel «' + ch.title + '» endgültig löschen?') && await run(() => api('DELETE', 'story/' + ch.id), 'Gelöscht.')) go('#/' + BOOK); }, 'danger right'))));
+  }
+
+  async function chapterVersions(box, ch) {
+    const { revisions } = await api('GET', 'story/' + ch.id + '/revisions');
+    const view = h('div', {});
+    const show = async (r) => {
+      const { revision } = await api('GET', 'revisions/' + r.id);
+      clear(view).append(h('div', { class: 'card flat stack', style: 'margin-top:14px' },
+        h('div', { class: 'row' }, h('h3', { class: 'grow' }, 'Version vom ' + fmtDate(r.created_at) + ' – Unterschied zum heutigen Text'),
+          isAdmin() ? btn('Diese Version wiederherstellen', async () => { if (confirm('Den Text dieser Version wiederherstellen?') && await run(() => api('POST', 'revisions/' + r.id + '/restore', {}), 'Wiederhergestellt.')) go(SB() + ch.id); }) : null),
+        h('p', { class: 'muted small' }, 'Rot durchgestrichen: stand damals da und fehlt heute. Grün: ist seither dazugekommen.'),
+        diffNode(revision.body, ch.body)));
+    };
+    clear(box).append(h('div', { class: 'card flat stack' },
+      h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Versionen: ' + ch.title), h('a', { class: 'btn', href: SB() + ch.id }, 'Zurück zum Kapitel')),
+      h('table', { class: 'list' }, h('tr', {}, h('th', {}, 'Wann'), h('th', {}, 'Wer'), h('th', {}, 'Was'), h('th', {}, '')),
+        revisions.map((r) => h('tr', {}, h('td', {}, fmtDate(r.created_at)), h('td', {}, r.author || '–'), h('td', {}, r.reason), h('td', {}, btn('Vergleichen', () => run(() => show(r))))))),
+      view));
+  }
+
+  // ------------------------------------------------------------ Builds
+
+  async function buildsView(main) {
+    const { builds, keep } = await api('GET', 'builds');
+    const reload = () => buildsView(main);
+    const editBuild = (b) => {
+      const label = h('input', { type: 'text', value: b ? b.label : '', maxlength: 80, placeholder: 'z. B. Paket 17' });
+      const notes = richArea(b ? b.notes : '', 170, 'Was ist neu? Was ist bekannt kaputt?');
+      const box = h('div', { class: 'card form' }, h('h2', {}, b ? 'Build bearbeiten' : 'Build ohne Datei eintragen'), field('Name', label), fieldBox('Änderungen / Hinweise', notes),
+        h('div', { class: 'row' }, btn('Speichern', async () => {
+          const data = { label: label.value, notes: notes.value };
+          if (await run(() => (b ? api('PATCH', 'builds/' + b.id, data) : api('POST', 'builds', data)), 'Gespeichert.')) reload();
+        }, 'primary'), btn('Abbrechen', reload)));
+      main.insertBefore(box, main.children[1]);
+      label.focus();
+    };
+    clear(main).append(
+      header('Builds', 'Die letzten ' + keep + ' Builds stehen zum Herunterladen bereit.', isAdmin() ? btn('Build eintragen', () => editBuild(null)) : null),
+      h('div', { class: 'note', style: 'margin-bottom:16px' }, h('b', {}, 'So startest du das Spiel: '), 'Zip herunterladen, ganz entpacken, im Ordner «Windows» die Datei «Dominion spielen.bat» starten. Beim ersten Start fragt die Windows-Firewall nach Zugriff – erlauben, sonst klappt der Mehrspieler nicht. Die Steuerung steht in LIESMICH.txt.'),
+      builds.length ? moreList(builds.map((b, i) => [b, i]), ([b, i]) => h('div', { class: 'card' + (i ? ' flat' : '') },
+        h('div', { class: 'row' },
+          h('div', { class: 'grow' }, h('h3', { style: 'font-size:20px' }, b.label, i === 0 ? [' ', badge('Aktuell', 'hot')] : null),
+            h('div', { class: 'muted small' }, fmtDate(b.created_at) + (b.commit_hash ? ' · Stand ' + b.commit_hash : '') + (b.size ? ' · ' + fmtSize(b.size) : ''))),
+          b.downloadable ? h('a', { class: 'btn ' + (i === 0 ? 'primary' : ''), href: 'api/builds/' + b.id + '/download' }, 'Herunterladen') : badge(b.file ? 'Nicht mehr verfügbar' : 'Ohne Datei'),
+          h('a', { class: 'btn', href: '#/bugs/neu' }, 'Bug melden'),
+          isAdmin() ? btn('Bearbeiten', () => editBuild(b)) : null),
+        b.notes ? h('div', { style: 'margin-top:12px' }, clip(rich(b.notes), i ? 130 : 420)) : null), 5, 'stack', 'Ältere Builds anzeigen')
+        : h('div', { class: 'empty' }, 'Es ist noch kein Build eingetragen.'));
+  }
+
+  // ------------------------------------------------------------ Changelog und Übergaben (schreibt meist Claude)
+
+  const NOTES = {
+    changelog: { kind: 'changelog', title: 'Changelog', one: 'Eintrag', sub: 'Was sich am Spiel geändert hat. Claude trägt hier nach jeder Arbeitssitzung ein, was neu ist.', empty: 'Noch kein Eintrag im Changelog.' },
+    leistungsheft: { kind: 'spec', title: 'Leistungsheft', one: 'Fassung', sub: 'Was das Spiel werden soll und in welchen Schritten wir dorthin kommen. Grundlage sind die Fragerunden zu Beginn; die Ideen aus dem Portal sind den Schritten zugeteilt.', empty: 'Das Leistungsheft ist noch nicht eingestellt.' },
+    uebergaben: { kind: 'handover', title: 'Übergaben', one: 'Übergabe', sub: 'Der Arbeitsstand zwischen zwei Claude-Sitzungen: was erledigt ist, was offen ist, worauf man achten muss. So geht beim Wechsel nichts verloren.', empty: 'Noch keine Übergabe gespeichert.' },
+  };
+  const docOf = (blocks) => h('div', { class: 'doc' }, blocks.map((b) => renderBlock(b)));
+
+  async function notesView(main, parts, page) {
+    const cfg = NOTES[page];
+    const back = () => go('#/' + page);
+    const edit = (n) => {
+      const title = h('input', { type: 'text', value: n ? n.title : '', maxlength: 160, placeholder: page === 'changelog' ? 'z. B. Paket 17: Spiel hat einen neuen Namen' : 'z. B. Übergabe 08.12.2026' });
+      const editor = window.k9Editor(n ? n.body : '');
+      clear(main).append(header(n ? cfg.one + ' bearbeiten' : 'Neuer ' + cfg.one, null, btn('Abbrechen', n ? () => go('#/' + page + '/' + n.id) : back)),
+        h('div', { class: 'card flat form editor' }, field('Titel', title), editor.el,
+          h('div', { class: 'row' }, btn('Speichern', async () => {
+            const data = { title: title.value, body: editor.value(), kind: cfg.kind };
+            let id = n && n.id;
+            if (await run(async () => { if (n) await api('PATCH', 'notes/' + n.id, data); else id = (await api('POST', 'notes', data)).id; }, 'Gespeichert.')) go('#/' + page + '/' + id);
+          }, 'primary'), btn('Abbrechen', n ? () => go('#/' + page + '/' + n.id) : back))));
+      title.focus();
+    };
+    if (parts[0] === 'neu') { if (isAdmin()) edit(null); else back(); return; }
+    // Leistungsheft: Kapitel links zum Durchklicken wie im Weltdossier, rechts nur das gewählte Kapitel.
+    if (page === 'leistungsheft' && (!parts[0] || parts[0] === 'k')) {
+      const { notes } = await api('GET', 'notes?kind=' + cfg.kind);
+      const n = notes[0];
+      if (!n) { clear(main).append(header(cfg.title, cfg.sub, isAdmin() ? btn(cfg.add, () => go('#/' + page + '/neu'), 'primary') : null), h('div', { class: 'empty' }, cfg.empty)); return; }
+      const headOf = (b, re) => { const m = re.exec(b.split('\n')[0]); return m ? m[1].replace(/[*`]/g, '').trim() : null; };
+      const chapters = [];
+      for (const b of n.blocks) {
+        const t = headOf(b, /^##\s+(.*)$/);
+        if (t != null || !chapters.length) chapters.push({ title: t != null ? t : 'Einleitung', blocks: [] });
+        chapters[chapters.length - 1].blocks.push(b);
+      }
+      const cur = Math.max(0, Math.min(chapters.length - 1, Number(parts[1]) || 0));
+      const ch = chapters[cur];
+      const doc = docOf(ch.blocks);
+      // Unterpunkte des Kapitels (### …) als Sprungmarken in der Leiste.
+      const subs = [];
+      ch.blocks.forEach((b, i) => { const t = headOf(b, /^###\s+(.*)$/); if (t != null && doc.children[i]) subs.push([t, doc.children[i]]); });
+      const link = (i) => '#/' + page + '/k/' + i;
+      const side = h('div', { class: 'card flat chapters' },
+        h('div', { class: 'chsec' }, h('span', {}, 'Kapitel'), h('em', {}, chapters.length)),
+        chapters.map((c, i) => [h('a', { href: link(i), class: i === cur ? 'on' : '' }, h('span', {}, c.title)),
+          i === cur ? subs.map(([t, node]) => h('a', { href: link(i), class: 'chsub', onclick: (e) => { e.preventDefault(); node.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, h('span', {}, t))) : null]));
+      const step = (i, label) => (i >= 0 && i < chapters.length ? h('a', { class: 'btn', href: link(i) }, label) : h('span', {}));
+      clear(main).append(
+        header(n.title, 'Kapitel ' + (cur + 1) + ' von ' + chapters.length + ' · ' + (n.author || '–') + ' · geändert ' + fmtDate(n.updated_at),
+          can('aufgaben') ? h('a', { class: 'btn', href: '#/aufgaben' }, 'Aufgaben' + (bell.tasks ? ' (' + bell.tasks + ')' : '')) : null,
+          h('a', { class: 'btn', href: '#/' + page + '/' + n.id }, 'Alles auf einer Seite'),
+          isAdmin() ? btn('Bearbeiten', () => go('#/' + page + '/' + n.id + '/bearbeiten')) : null),
+        h('div', { class: 'story' }, side, h('div', { class: 'grow' }, h('div', { class: 'card flat' }, doc),
+          h('div', { class: 'row chstep' }, step(cur - 1, '← ' + (chapters[cur - 1] || {}).title), step(cur + 1, (chapters[cur + 1] || {}).title + ' →')))));
+      return;
+    }
+    if (parts[0]) {
+      const { note: n } = await api('GET', 'notes/' + encodeURIComponent(parts[0]));
+      if (parts[1] === 'bearbeiten' && isAdmin()) { edit(n); return; }
+      clear(main).append(
+        header(n.title, (n.author || '–') + ' · ' + fmtDate(n.created_at) + (n.updated_at !== n.created_at ? ' · geändert ' + fmtDate(n.updated_at) : ''),
+          btn('← ' + cfg.title, back),
+          isAdmin() ? btn('Bearbeiten', () => go('#/' + page + '/' + n.id + '/bearbeiten')) : null,
+          isAdmin() ? btn('Löschen', async () => { if (confirm('Diesen Eintrag wirklich löschen?') && await run(() => api('DELETE', 'notes/' + n.id), 'Gelöscht.')) back(); }, 'danger') : null),
+        h('div', { class: 'card flat' + (page === 'changelog' ? ' typed' : '') }, n.blocks.length ? docOf(n.blocks) : h('p', { class: 'muted' }, '(leer)')));
+      return;
+    }
+    const { notes } = await api('GET', 'notes?kind=' + cfg.kind);
+    const holder = h('div', {});
+    // Changelog als Zeitleiste: Überfahren zeigt den Eintrag, Klick hält ihn offen.
+    if (page === 'changelog' && notes.length) {
+      const CAT = { neu: ['+ neu', 'good'], besser: ['~ verbessert', 'hot'], fix: ['! behoben', 'cy'] };
+      const catOf = (n) => { const t = (n.title + ' ' + n.blocks.join(' ')).toLowerCase(), c = (w) => t.split(w).length - 1;
+        const fix = c('behoben') + c('repariert') + c('behebt'), neu = c('neu');
+        return fix > neu ? 'fix' : neu ? 'neu' : 'besser'; };
+      let build = null;
+      if (can('builds')) { try { build = ((await api('GET', 'builds')).builds || [])[0] || null; } catch (e) { build = null; } }
+      let openId = null, pinId = null, timer = 0;
+      const rowsById = new Map();
+      const sync = () => rowsById.forEach((r, id) => {
+        const on = id === openId;
+        r.li.className = 'cl-item' + (on ? ' on' : '') + (id === pinId ? ' pin' : '');
+        r.chip.className = 'cl-chip' + (on ? ' badge ' + r.cls : '');
+        r.trigger.setAttribute('aria-expanded', on ? 'true' : 'false');
+      });
+      const setOpen = (id) => { if (openId !== id) { openId = id; sync(); } };
+      let lastMonth = '';
+      const items = [];
+      notes.forEach((n) => {
+        const d = new Date(n.created_at), month = d.toLocaleDateString('de-CH', { month: 'long', year: 'numeric' });
+        if (month !== lastMonth) { lastMonth = month; items.push(h('li', { class: 'cl-month' }, month)); }
+        const [label, cls] = CAT[catOf(n)];
+        const chip = h('span', { class: 'cl-chip' }, label), mark = h('span', { class: 'cl-mark' });
+        const trigger = h('button', { type: 'button', class: 'cl-row', title: n.title,
+          onclick: () => { clearTimeout(timer); pinId = pinId === n.id ? null : n.id; openId = pinId; sync(); } },
+          h('span', { class: 'cl-node' }, h('i', {})), h('time', {}, d.toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })), chip, h('span', { class: 'cl-title' }, n.title), mark);
+        const li = h('li', { class: 'cl-item', onmouseenter: () => { if (pinId) return; clearTimeout(timer); timer = setTimeout(() => setOpen(n.id), 140); } },
+          trigger,
+          h('div', { class: 'cl-body' }, h('div', { class: 'cl-clip' }, h('div', { class: 'cl-copy typed' }, n.blocks.length ? docOf(n.blocks) : h('p', { class: 'muted' }, '(leer)'),
+            h('p', { class: 'small' }, h('a', { href: '#/' + page + '/' + n.id }, 'Eintrag öffnen →'), h('span', { class: 'muted' }, ' · ' + (n.author || '–') + ' · ' + fmtDate(n.created_at)))))));
+        rowsById.set(n.id, { li, chip, mark, trigger, cls });
+        items.push(li);
+      });
+      const oldest = notes[notes.length - 1];
+      clear(main).append(header(cfg.title, cfg.sub, isAdmin() ? btn(cfg.one + ' schreiben', () => go('#/' + page + '/neu'), 'primary') : null),
+        h('div', { class: 'card cl' },
+          h('div', { class: 'cl-head' }, h('span', { class: 'cl-ico' }, icon('log')),
+            h('div', { class: 'grow' }, h('h2', {}, 'Was ist neu'), h('p', { class: 'muted small' }, notes.length + (notes.length === 1 ? ' Eintrag' : ' Einträge') + ' seit ' + fmtDate(oldest.created_at, true))),
+            h('span', { class: 'muted small cl-hint' }, 'Überfahren zum Lesen · Klick hält offen')),
+          build ? h('div', { class: 'cl-live' }, h('i', { class: 'cl-pulse' }), h('b', {}, 'aktuell'), h('span', {}, '/'), h('a', { href: '#/builds' }, build.label),
+            h('span', {}, '· veröffentlicht ' + ago(build.created_at)), build.commit_hash ? h('span', {}, '· ' + build.commit_hash) : null) : null,
+          h('ol', { class: 'cl-list', onmouseleave: () => { clearTimeout(timer); if (!pinId) timer = setTimeout(() => setOpen(null), 200); } }, items)));
+      return;
+    }
+    const drawList = () => { const pg = paged(page === 'leistungsheft' ? notes.slice(0, 1) : notes, 'notes-' + page, drawList, page === 'changelog' ? 6 : PAGE);
+    const list = page !== 'uebergaben'
+      ? h('div', { class: 'stack' + (page === 'changelog' ? ' typed' : '') }, pg.items.map((n) => [n, notes.indexOf(n)]).map(([n, i]) => h('div', { class: 'card' + (i ? ' flat' : '') },
+          h('div', { class: 'row' }, h('div', { class: 'grow' }, h('h3', { class: 'ntitle' }, h('a', { href: '#/' + page + '/' + n.id }, n.title), i === 0 && page === 'changelog' ? [' ', badge('Neu', 'hot')] : null),
+            h('div', { class: 'muted small' }, (n.author || '–') + ' · ' + fmtDate(n.created_at)))),
+          n.blocks.length ? h('div', { style: 'margin-top:10px' }, page === 'leistungsheft' ? docOf(n.blocks) : clip(docOf(n.blocks), i ? 220 : 560)) : null)))
+      : h('div', { class: 'card flat' }, h('table', { class: 'list' }, h('tr', {}, h('th', {}, 'Übergabe'), h('th', {}, 'Von'), h('th', {}, 'Datum'), h('th', {}, 'Länge')),
+          pg.items.map((n) => [n, notes.indexOf(n)]).map(([n, i]) => h('tr', {}, h('td', {}, h('a', { href: '#/uebergaben/' + n.id }, h('b', {}, n.title)), i === 0 ? [' ', badge('Aktuell', 'hot')] : null),
+            h('td', {}, n.author || '–'), h('td', { class: 'small muted' }, fmtDate(n.created_at)), h('td', { class: 'small muted' }, Math.max(1, Math.round(n.length / 1000)) + ' KB')))));
+    add(clear(holder), [list, pg.nav]); };
+    drawList();
+    clear(main).append(header(cfg.title, cfg.sub, isAdmin() ? btn(cfg.one + ' schreiben', () => go('#/' + page + '/neu'), 'primary') : null),
+      notes.length ? holder : h('div', { class: 'empty' }, cfg.empty));
+  }
+
+  // ------------------------------------------------------------ Assets: alles, was das Spiel zeigt und hören lässt
+  const assetFilter = { group: '', state: '' };
+  async function assetsView(main) {
+    const d = await api('GET', 'assets');
+    const cat = d.catalog;
+    if (!cat) { clear(main).append(header('Assets', 'Alle Modelle, Bilder und Töne des Spiels.'), h('div', { class: 'empty' }, 'Der Katalog ist noch nicht eingestellt.')); return; }
+    const draw = () => assetsView.paint(main, d);
+    assetsView.paint = (m, data) => {
+      const c = data.catalog;
+      const segBtn = (label, on, fn) => h('button', { type: 'button', class: on ? 'on' : '', onclick: () => { fn(); draw(); } }, label);
+      const groups = c.groups.filter((g) => !assetFilter.group || g.title === assetFilter.group);
+      const show = (i) => !assetFilter.state || i.state === assetFilter.state;
+      const card = (i) => h('div', { class: 'card flat asset' },
+        h('div', { class: 'apic' + (i.img ? '' : ' none') },
+          i.img ? h('img', { src: i.img, alt: i.name, loading: 'lazy', onclick: () => zoom(i) }) : i.icon ? h('img', { class: 'aicon-big', src: i.icon, alt: '' }) : h('span', { class: 'muted small' }, 'Noch kein Bild'),
+          i.img && i.icon ? h('img', { class: 'aicon', src: i.icon, alt: '', title: 'Symbol im Spiel' }) : null),
+        h('div', { class: 'abody' },
+          h('div', { class: 'row' }, h('h3', { class: 'grow' }, i.name), badge(i.state_label, i.state_cls)),
+          h('div', { class: 'akind' }, i.kind),
+          h('p', {}, i.role),
+          h('p', { class: 'muted small' }, h('b', {}, 'Herkunft: '), i.source),
+          i.note ? h('p', { class: 'muted small' }, i.note) : null,
+          i.concept ? h('a', { class: 'small', href: '#', onclick: (e) => { e.preventDefault(); zoom({ name: i.name + ' – Konzeptbild', img: i.concept, tall: true }); } }, 'Konzeptbild ansehen') : null));
+      const sections = groups.map((g) => {
+        const secs = g.sections.map((sec) => ({ title: sec.title, items: sec.items.filter(show) })).filter((sec) => sec.items.length);
+        if (!secs.length) return null;
+        return h('section', { class: 'agroup' }, h('h2', {}, g.title),
+          secs.map((sec) => [g.sections.length > 1 ? h('h4', { class: 'asec' }, sec.title + ' · ' + sec.items.length) : null, h('div', { class: 'agrid' }, sec.items.map(card))]));
+      });
+      const showExtras = !assetFilter.state && !assetFilter.group;
+      const art = c.artwork || [];
+      const artDays = [];
+      art.forEach((x) => { const last = artDays[artDays.length - 1]; if (last && last.date === x.date) last.items.push(x); else artDays.push({ date: x.date, items: [x] }); });
+      const artSection = h('section', { class: 'agroup' }, h('h2', {}, 'Artwork · Fortschritt in Bildern'),
+        art.length ? artDays.map((d) => [h('h4', { class: 'asec' }, fmtDate(d.date) + ' · ' + d.items.length),
+          h('div', { class: 'agrid art' }, d.items.map((x) => h('div', { class: 'card flat asset' },
+            h('div', { class: 'apic' }, h('img', { src: x.img, alt: x.title, loading: 'lazy', onclick: () => zoom({ name: x.date + ' ' + x.time + ' – ' + x.title, img: x.img, wide: true }) })),
+            h('div', { class: 'abody' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, x.title), h('span', { class: 'muted small' }, x.time)), x.text ? h('p', { class: 'small' }, x.text) : null))))])
+          : h('div', { class: 'empty' }, 'Noch keine Bilder.'));
+      const fmtLen = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      const med = c.media || { music: [], trailers: [] };
+      const musicSection = h('section', { class: 'agroup' }, h('h2', {}, 'Musik · ' + med.music.length + ' Stücke'),
+        med.music.length ? h('div', { class: 'card flat' }, med.music.map((x) => h('div', { class: 'mrow' },
+          h('div', { class: 'mtxt' }, h('b', {}, x.title), h('span', { class: 'muted small' }, x.role + ' · ' + fmtLen(x.seconds))),
+          h('audio', { controls: true, preload: 'none', src: 'api/media/' + x.file })))) : h('div', { class: 'empty' }, 'Noch keine Musik eingestellt.'));
+      const trailerSection = h('section', { class: 'agroup' }, h('h2', {}, 'Trailer · ' + med.trailers.length),
+        med.trailers.length ? h('div', { class: 'agrid art' }, med.trailers.map((x) => h('div', { class: 'card flat asset' },
+          h('video', { controls: true, preload: 'none', poster: x.poster ? 'api/media/' + x.poster : null, src: 'api/media/' + x.file, class: 'tvideo' }),
+          h('div', { class: 'abody' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, x.title), h('span', { class: 'muted small' }, fmtLen(x.seconds) + ' · ' + x.mb + ' MB')), h('p', { class: 'small' }, x.note)))))
+          : h('div', { class: 'empty' }, 'Noch kein Trailer eingestellt.'));
+      clear(m).append(
+        header('Assets', 'Alles, was das Spiel zeigt und hören lässt: nach Rasse, Gattung und Gebäude, mit Herkunft und Stand. ' + c.total + ' Einträge, ' + c.photos + ' mit Foto aus dem Spiel. Stand ' + fmtDate(data.updated_at) + '.'),
+        h('div', { class: 'grid tiles asum' }, c.summary.map((x) => h('a', { class: 'card tile' + (assetFilter.state === x.state ? ' hot' : ''), href: '#', onclick: (e) => { e.preventDefault(); assetFilter.state = assetFilter.state === x.state ? '' : x.state; draw(); } },
+          h('b', {}, nf(x.n)), h('span', {}, x.label)))),
+        h('div', { class: 'toolbar' },
+          h('div', { class: 'seg' }, segBtn('Alle', !assetFilter.group, () => { assetFilter.group = ''; }), c.groups.map((g) => segBtn(g.title, assetFilter.group === g.title, () => { assetFilter.group = g.title; })), segBtn('Artwork', assetFilter.group === '#art', () => { assetFilter.group = '#art'; assetFilter.state = ''; }),
+            segBtn('Musik', assetFilter.group === '#music', () => { assetFilter.group = '#music'; assetFilter.state = ''; }), segBtn('Trailer', assetFilter.group === '#trailer', () => { assetFilter.group = '#trailer'; assetFilter.state = ''; })),
+          assetFilter.state ? btn('Filter «' + (c.summary.find((x) => x.state === assetFilter.state) || {}).label + '» aufheben', () => { assetFilter.state = ''; draw(); }) : null),
+        assetFilter.group === '#art' ? artSection : assetFilter.group === '#music' ? musicSection : assetFilter.group === '#trailer' ? trailerSection : sections.some(Boolean) ? h('div', {}, sections) : h('div', { class: 'empty' }, 'Nichts mit diesem Filter.'),
+        showExtras && med.trailers.length ? trailerSection : null,
+        showExtras && med.music.length ? musicSection : null,
+        showExtras && art.length ? artSection : null,
+        showExtras ? h('section', { class: 'agroup' }, h('h2', {}, 'Symbole der Oberfläche'),
+          c.icons.map((grp) => [h('h4', { class: 'asec' }, grp.title + ' · ' + grp.icons.length), h('div', { class: 'aicons' }, grp.icons.map((ic) => h('figure', {}, h('img', { src: ic.img, alt: ic.name, loading: 'lazy' }), h('figcaption', {}, ic.name))))])) : null,
+        showExtras ? h('section', { class: 'agroup' }, h('h2', {}, 'Pakete und Quellen'),
+          h('div', { class: 'card flat' }, h('table', { class: 'list' }, h('tr', {}, h('th', {}, 'Paket'), h('th', {}, 'Quelle'), h('th', {}, 'Verwendet für'), h('th', {}, 'Dateien'), h('th', {}, 'Grösse')),
+            c.packs.map((p) => h('tr', {}, h('td', {}, h('b', {}, p.name), ' ', badge(p.state_label, p.state_cls)), h('td', { class: 'small muted' }, p.origin), h('td', { class: 'small' }, p.use),
+              h('td', { class: 'small muted' }, nf(p.files)), h('td', { class: 'small muted' }, nf(p.mb) + ' MB')))))) : null);
+    };
+    function zoom(i) {
+      const close = () => box.remove();
+      const box = h('div', { class: 'azoom', onclick: close }, h('figure', {}, h('img', { src: i.img, alt: i.name, class: i.tall ? 'tall' : i.wide ? 'wide' : '' }), h('figcaption', {}, i.name)));
+      document.body.append(box);
+    }
+    draw();
+  }
+
+  // ------------------------------------------------------------ Team
+
+  const inviteLink = (token) => location.origin + location.pathname + '#/einladung/' + token;
+  function linkBox(token, text) {
+    const input = h('input', { type: 'text', readonly: true, value: inviteLink(token), onfocus: (e) => e.target.select() });
+    return h('div', { class: 'note stack' }, h('div', {}, text),
+      h('div', { class: 'linkbox' }, input, btn('Kopieren', async () => {
+        try { await navigator.clipboard.writeText(input.value); toast('Link kopiert.'); } catch (e) { input.select(); document.execCommand('copy'); toast('Link kopiert.'); }
+      }, 'primary')));
+  }
+
+  // KI-Zugänge: ein Konto (z. B. «ChatGPT») bekommt einen Schlüssel und arbeitet über die Schnittstelle mit.
+  function aiCard(users, keys, reload) {
+    const who = select(users.filter((u) => !u.disabled).map((u) => [u.id, u.display_name + ' (' + (ROLES[u.role] || u.role) + ')']),
+      (users.find((u) => /chatgpt|gpt/i.test(u.username)) || {}).id);
+    const name = h('input', { type: 'text', maxlength: 60, value: 'ChatGPT', placeholder: 'z. B. ChatGPT' });
+    const out = h('div', {});
+    const schema = location.origin + location.pathname.replace(/[^/]*$/, '') + 'api/openapi.json';
+    const copyRow = (label, value) => {
+      const input = h('input', { type: 'text', readonly: true, value, onfocus: (e) => e.target.select() });
+      return field(label, h('div', { class: 'linkbox' }, input, btn('Kopieren', async () => {
+        try { await navigator.clipboard.writeText(value); toast('Kopiert.'); } catch (e) { input.select(); document.execCommand('copy'); toast('Kopiert.'); }
+      })));
+    };
+    const make = async () => {
+      await run(async () => {
+        const r = await api('POST', 'apikeys', { user_id: Number(who.value), name: name.value });
+        clear(out).append(h('div', { class: 'note stack' },
+          h('b', {}, 'Schlüssel erzeugt – er wird nur jetzt angezeigt.'),
+          copyRow('Schlüssel', r.key),
+          copyRow('Schema-Adresse', r.openapi || schema),
+          h('ol', { class: 'steps' },
+            h('li', {}, 'In ChatGPT: «GPTs» → «Erstellen» → Reiter «Konfigurieren» → ganz unten «Neue Aktion erstellen».'),
+            h('li', {}, '«Aus URL importieren» und die Schema-Adresse oben einfügen.'),
+            h('li', {}, 'Bei «Authentifizierung»: «API-Schlüssel», Typ «Benutzerdefiniert», Header-Name ', h('code', {}, 'X-Api-Key'), ', Schlüssel einfügen, speichern.'),
+            h('li', {}, 'In die Anweisungen des GPT z. B.: «Du arbeitest mit mir an der Story von ' + brand.name + '. Lies Kapitel mit getChapter, schlage Änderungen pro Absatz mit suggestChange vor und reiche neue Ideen mit createIdea (category Story) ein.»'),
+            h('li', {}, 'Den GPT nur für dich freigeben («Nur ich»). Wer den Schlüssel hat, arbeitet im Portal als dieses Konto.'))));
+        reload_keys();
+      });
+    };
+    const list = h('div', {});
+    const drawKeys = (ks) => add(clear(list), [ks.length
+      ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Konto'), h('th', {}, 'Erstellt'), h('th', {}, 'Zuletzt benutzt'), h('th', {}, '')),
+        ks.map((k) => h('tr', {}, h('td', {}, h('b', {}, k.name), h('div', { class: 'muted small' }, k.prefix + '…')), h('td', {}, k.user, ' ', badge(ROLES[k.role] || k.role, k.role === 'admin' ? 'hot' : '')),
+          h('td', { class: 'small muted' }, fmtDate(k.created_at)), h('td', { class: 'small muted' }, k.last_used ? fmtDate(k.last_used) : 'noch nie'),
+          h('td', {}, btn('Widerrufen', async () => { if (confirm('Schlüssel «' + k.name + '» widerrufen? Danach kommt dieser Zugang nicht mehr ins Portal.') && await run(() => api('DELETE', 'apikeys/' + k.id), 'Widerrufen.')) reload_keys(); }, 'danger')))))
+      : h('p', { class: 'muted' }, 'Noch keine Schlüssel.')]);
+    const reload_keys = async () => drawKeys((await api('GET', 'apikeys')).keys);
+    drawKeys(keys);
+    return h('div', { class: 'card flat' }, h('h2', {}, 'KI-Zugänge (ChatGPT u. a.)'),
+      h('p', { class: 'muted small csub' }, 'So arbeitet z. B. ChatGPT an Story, Story-Ideen und Weltdossier mit. Zuerst oben ein Konto anlegen (z. B. «chatgpt»). Als Mitarbeiter macht es Vorschläge, über die du entscheidest; als Admin darf es Kapitel direkt ändern.'),
+      h('div', { class: 'row' }, h('div', { class: 'grow' }, field('Konto', who)), h('div', { class: 'grow' }, field('Name des Schlüssels', name)),
+        btn('Schlüssel erzeugen', make, 'primary')),
+      h('div', { style: 'margin-top:12px' }, out),
+      h('h3', { class: 'mini', style: 'margin-top:18px' }, 'Aktive Schlüssel'), list);
+  }
+
+  async function teamView(main) {
+    const { users } = await api('GET', 'users');
+    const reload = () => teamView(main);
+    if (!isAdmin()) {
+      clear(main).append(header('Team'), h('div', { class: 'card flat' }, h('table', { class: 'list' }, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Rolle'), h('th', {}, 'Zuletzt da')),
+        users.map((u) => h('tr', {}, h('td', {}, byline(u.display_name, 24)), h('td', {}, badge(ROLES[u.role] || u.role, u.role === 'admin' ? 'hot' : '')), h('td', { class: 'small' }, seenTag(u.display_name)))))));
+      return;
+    }
+    const [{ invites, now }, { keys }] = await Promise.all([api('GET', 'invites'), api('GET', 'apikeys')]);
+    const result = h('div', {});
+    const role = select([['member', 'Mitarbeiter (lesen, melden, vorschlagen)'], ['admin', 'Admin (alles, inkl. Story und Weltdossier bearbeiten)']], 'member');
+    const note = h('input', { type: 'text', maxlength: 80, placeholder: 'Für wen? (nur als Notiz)' });
+    const patch = (u, body, ok) => async () => { if (await run(() => api('PATCH', 'users/' + u.id, body), ok)) reload(); };
+    const ROLE_OPTS = [['member', 'Mitarbeiter (lesen, melden, vorschlagen)'], ['admin', 'Admin (alles, inkl. Story und Weltdossier bearbeiten)']];
+    // Konto direkt anlegen
+    const nName = h('input', { type: 'text', maxlength: 24, autocomplete: 'off', placeholder: 'z. B. mark' });
+    const nDisplay = h('input', { type: 'text', maxlength: 40, placeholder: 'z. B. Mark' });
+    const nRole = select(ROLE_OPTS, 'member');
+    const nPw = h('input', { type: 'text', maxlength: 200, autocomplete: 'new-password', placeholder: 'leer lassen = wird erzeugt' });
+    const created = h('div', {});
+    const createUser = async () => {
+      await run(async () => {
+        const r = await api('POST', 'users', { username: nName.value.trim(), display_name: nDisplay.value.trim(), role: nRole.value, password: nPw.value });
+        const pw = r.password || nPw.value;
+        const text = 'Portal: ' + location.origin + location.pathname + '\nBenutzer: ' + r.user.username + '\nPasswort: ' + pw;
+        clear(created).append(credBox(r.user.display_name + ' ist angelegt. Diese Angaben jetzt weitergeben – das Passwort wird nicht mehr angezeigt. Ändern kann es die Person unter «Konto».', text));
+        nName.value = nDisplay.value = nPw.value = '';
+        refreshUsers();
+      }, 'Konto angelegt.');
+    };
+    const usersCard = h('div', {});
+    async function refreshUsers() { const r = await api('GET', 'users'); clear(usersCard).append(accountsTable(r.users)); }
+    function credBox(text, cred) {
+      const area = h('textarea', { readonly: true, rows: 3, value: cred, onfocus: (e) => e.target.select(), class: 'cred' });
+      return h('div', { class: 'note stack' }, h('div', {}, text), area,
+        h('div', { class: 'row' }, btn('Kopieren', async () => {
+          try { await navigator.clipboard.writeText(cred); toast('Kopiert.'); } catch (e) { area.select(); document.execCommand('copy'); toast('Kopiert.'); }
+        }, 'primary')));
+    }
+    const setPassword = (u) => async () => {
+      const pw = prompt('Neues Passwort für ' + u.display_name + ' (mindestens 8 Zeichen).\nLeer lassen, dann wird eines erzeugt:', '');
+      if (pw === null) return;
+      await run(async () => {
+        const r = await api('POST', 'users/' + u.id + '/password', { password: pw });
+        clear(result).append(credBox('Neues Passwort für ' + u.display_name + ' ist gesetzt; bestehende Anmeldungen sind beendet.', 'Benutzer: ' + u.username + '\nPasswort: ' + (r.password || pw)));
+        window.scrollTo(0, 0);
+      }, 'Passwort gesetzt.');
+    };
+    function accountsTable(list) {
+      return h('table', { class: 'list' }, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Benutzer'), h('th', {}, 'Rolle'), h('th', {}, 'Zuletzt da'), h('th', {}, '')),
+        list.map((u) => h('tr', {},
+          h('td', {}, h('span', { class: 'byline' }, ava(people.byId.get(u.id) || u, 26), h('b', {}, u.display_name)), u.disabled ? [' ', badge('Gesperrt', 'bad')] : null),
+          h('td', { class: 'muted' }, u.username),
+          h('td', {}, badge(ROLES[u.role] || u.role, u.role === 'admin' ? 'hot' : '')),
+          h('td', { class: 'small' }, seenTag(people.byId.get(u.id) || u)),
+          h('td', {}, u.id === state.user.id ? h('span', { class: 'muted small' }, 'Das bist du') : h('div', { class: 'row' },
+            btn(u.role === 'admin' ? 'Zum Mitarbeiter machen' : 'Zum Admin machen', patch(u, { role: u.role === 'admin' ? 'member' : 'admin' }, 'Rolle geändert.')),
+            btn(u.disabled ? 'Entsperren' : 'Sperren', patch(u, { disabled: !u.disabled }, u.disabled ? 'Entsperrt.' : 'Gesperrt.'), u.disabled ? '' : 'danger'),
+            u.role === 'admin' ? null : btn(u.pages && u.pages !== '*' ? 'Seiten (eingeschränkt)' : 'Seiten', () => editPages(u)),
+            btn('Passwort setzen', setPassword(u)),
+            btn('Passwort-Link', async () => {
+              await run(async () => {
+                const r = await api('POST', 'users/' + u.id + '/reset', {});
+                clear(result).append(linkBox(r.token, 'Link zum Zurücksetzen des Passworts von ' + u.display_name + ' (3 Tage gültig, einmalig):'));
+                window.scrollTo(0, 0);
+              });
+            }, 'ghost'))))));
+    }
+    usersCard.append(accountsTable(users));
+    // Welche Seiten darf ein Mitarbeiter sehen? Öffnet die Auswahl oberhalb der Kontenliste.
+    function editPages(u) {
+      const pick = pagesPicker(!u.pages || u.pages === '*' ? null : u.pages.split(','));
+      clear(result).append(h('div', { class: 'card' }, h('h2', {}, 'Seiten für ' + u.display_name),
+        h('p', { class: 'muted small csub' }, 'Je Seite wählen: nicht sichtbar, nur lesen oder lesen und schreiben. Übersicht, Team und Konto sieht jeder.'),
+        pick.el,
+        h('div', { class: 'row', style: 'margin-top:12px' },
+          btn('Speichern', async () => { if (await run(() => api('PATCH', 'users/' + u.id, { pages: pick.value() }), 'Seiten gespeichert.')) reload(); }, 'primary'),
+          btn('Abbrechen', () => clear(result), 'ghost'))));
+      window.scrollTo(0, 0);
+    }
+    const iPages = pagesPicker(null);
+    const iName = h('input', { type: 'text', maxlength: 40, placeholder: 'Vorname oder Spitzname' });
+    const iMail = h('input', { type: 'email', maxlength: 120, placeholder: 'name@beispiel.ch' });
+    const invite = (send) => run(async () => {
+      const r = await api('POST', 'invites', { role: role.value, name: iName.value, email: iMail.value, send, pages: role.value === 'admin' ? null : iPages.value() });
+      const hint = 'Der Link gilt 14 Tage und nur einmal. Er wird nur jetzt angezeigt.';
+      clear(result).append(...[
+        r.sent ? h('div', { class: 'card' }, h('p', {}, 'Einladung an ', h('b', {}, iMail.value), ' gesendet. Falls sie nicht ankommt (Spam-Ordner prüfen), hier der Link zum Weitergeben:')) : null,
+        send && !r.sent ? h('div', { class: 'error' }, (r.mail_error || 'Die Mail konnte nicht gesendet werden.') + ' Der Link unten funktioniert trotzdem.') : null,
+        linkBox(r.token, r.sent ? hint : 'Diesen Link an die Person schicken. ' + hint)].filter(Boolean));
+      if (r.sent) { toast('Einladung gesendet.'); iName.value = ''; iMail.value = ''; }
+    });
+    clear(main).append(
+      header('Team', 'Am einfachsten: Name und E-Mail eintragen und einladen. Die Person wählt nur noch ihr Passwort.'),
+      h('div', { class: 'stack' },
+        h('details', { class: 'card' }, h('summary', {}, h('b', {}, 'Erscheinungsbild'), h('span', { class: 'muted small' }, '  Name, Untertitel, Logo und Farbe des Portals')), brandForm(() => render())),
+        h('div', { class: 'grid gh', style: 'margin-top:0' },
+          h('div', { class: 'card' }, h('h2', {}, 'Konto anlegen'),
+            h('div', { class: 'grid g2c' }, field('Benutzername', nName, 'Zum Anmelden. 3–24 Zeichen: a–z, Ziffern, Punkt, Strich'), field('Anzeigename', nDisplay, 'So sehen ihn die anderen. Leer = Benutzername.'),
+              field('Rolle', nRole), field('Passwort', nPw, 'Mindestens 8 Zeichen. Leer = sicheres Passwort wird erzeugt.')),
+            h('div', { class: 'row', style: 'margin-top:12px' }, btn('Konto anlegen', createUser, 'primary')),
+            h('div', { style: 'margin-top:12px' }, created)),
+          h('div', { class: 'card' }, h('h2', {}, 'Jemanden einladen'),
+            h('p', { class: 'muted small csub' }, 'Name und E-Mail eintragen und die Einladung senden, oder nur einen Link erzeugen und selbst weitergeben. Die Person wählt dann nur noch ihr Passwort.'),
+            h('div', { class: 'grid g2c' }, field('Name', iName, 'So heisst die Person im Portal.'), field('E-Mail', iMail, 'Nur für den Versand per Mail nötig.')),
+            field('Rolle', role),
+            h('details', { class: 'pagedet' }, h('summary', {}, 'Sichtbare Seiten (Standard: alle)'), iPages.el),
+            h('div', { class: 'row', style: 'margin-top:12px' },
+              btn('Einladung per Mail senden', () => invite(true), 'primary'),
+              btn('Nur Link erzeugen', () => invite(false))))),
+        result,
+        h('div', { class: 'card flat' }, h('h2', {}, 'Konten'), usersCard),
+        aiCard(users, keys, reload),
+        h('div', { class: 'card flat' }, h('h2', {}, 'Einladungen'),
+          invites.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, 'Erstellt'), h('th', {}, 'Rolle'), h('th', {}, 'Für'), h('th', {}, 'Stand'), h('th', {}, '')),
+            invites.map((i) => {
+              const open = !i.used_at && i.expires > now;
+              return h('tr', {}, h('td', {}, fmtDate(i.created_at)), h('td', {}, ROLES[i.role]), h('td', {}, [i.name, i.email].filter(Boolean).join(' · ') || i.note || '–'),
+                h('td', {}, i.used_at ? badge('Eingelöst von ' + (i.used_name || '?'), 'good') : open ? badge('Offen', 'hot') : badge('Abgelaufen')),
+                h('td', {}, open ? btn('Zurückziehen', async () => { if (await run(() => api('DELETE', 'invites/' + i.id), 'Einladung zurückgezogen.')) reload(); }, 'ghost') : null));
+            })) : h('p', { class: 'muted' }, 'Noch keine Einladungen.'))));
+  }
+
+  // ------------------------------------------------------------ Konto
+
+  async function accountView(main) {
+    const display = h('input', { type: 'text', value: state.user.display_name, maxlength: 40 });
+    const old = h('input', { type: 'password', autocomplete: 'current-password' });
+    const pw = h('input', { type: 'password', autocomplete: 'new-password', minlength: 8 });
+    const pw2 = h('input', { type: 'password', autocomplete: 'new-password', minlength: 8 });
+    const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', style: 'display:none' });
+    // Bild im Browser auf 256 x 256 zuschneiden (Mitte), damit der Upload klein bleibt.
+    fileIn.addEventListener('change', async () => {
+      const f = fileIn.files[0];
+      if (!f) return;
+      await run(async () => {
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Das Bild lässt sich nicht lesen.')); i.src = URL.createObjectURL(f); });
+        const side = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+        c.width = c.height = 256;
+        c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+        const blob = await new Promise((res) => c.toBlob(res, 'image/webp', 0.9));
+        const r = await api('PUT', 'me/avatar', undefined, { body: blob, type: blob.type || 'image/png' });
+        state.user = r.user; await loadPeople(); render();
+      }, 'Bild gespeichert.');
+    });
+    clear(main).append(header('Konto', 'Angemeldet als ' + state.user.username + ' (' + (ROLES[state.user.role] || state.user.role) + ')', btn('Abmelden', logout)),
+      h('div', { class: 'card avatar-card' }, ava(state.user, 72),
+        h('div', { class: 'stack' }, h('h2', {}, 'Profilbild'), h('p', { class: 'muted small' }, 'Erscheint bei deinen Bugs, Ideen, Kommentaren und im Team. Das Bild wird quadratisch zugeschnitten.'),
+          h('div', { class: 'row' }, fileIn, btn(state.user.avatar ? 'Anderes Bild wählen' : 'Bild wählen', () => fileIn.click(), 'primary'),
+            state.user.avatar ? btn('Entfernen', async () => { await run(async () => { const r = await api('DELETE', 'me/avatar'); state.user = r.user; await loadPeople(); render(); }, 'Bild entfernt.'); }, 'ghost') : null))),
+      h('div', { class: 'grid g2', style: 'margin-top:16px' },
+        h('div', { class: 'card form' }, h('h2', {}, 'Anzeigename'), field('So sehen dich die anderen', display),
+          h('div', {}, btn('Speichern', async () => { await run(async () => { const r = await api('PATCH', 'me', { display_name: display.value }); state.user = r.user; render(); }, 'Gespeichert.'); }, 'primary'))),
+        h('div', { class: 'card form' }, h('h2', {}, 'Passwort ändern'), field('Bisheriges Passwort', old), field('Neues Passwort', pw, 'Mindestens 8 Zeichen'), field('Neues Passwort wiederholen', pw2),
+          h('div', {}, btn('Passwort ändern', async () => {
+            if (pw.value !== pw2.value) { toast('Die beiden neuen Passwörter sind nicht gleich.', true); return; }
+            if (await run(() => api('POST', 'password', { old: old.value, new: pw.value }), 'Passwort geändert.')) { old.value = pw.value = pw2.value = ''; }
+          }, 'primary')))));
+  }
+
+  // ------------------------------------------------------------ Cockpit: Projektstand auf einen Blick
+
+  const nf = (n, d) => (n == null ? '–' : Number(n).toLocaleString('de-CH', { maximumFractionDigits: d == null ? 0 : d }));
+  const SEV_ORDER = ['blocker', 'hoch', 'mittel', 'niedrig'];
+  const MS_STATUS = { geplant: 'Geplant', in_arbeit: 'In Arbeit', erledigt: 'Erledigt', pausiert: 'Pausiert' };
+  const MS_BADGE = { geplant: '', in_arbeit: 'cy', erledigt: 'good', pausiert: 'warn' };
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, attrs, text) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
+  const dayLabel = (d, long) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-CH', long ? { weekday: 'short', day: '2-digit', month: '2-digit' } : { day: '2-digit', month: '2-digit' });
+  const fmtMb = (mb) => (mb >= 1024 ? nf(mb / 1024, 1) + ' GB' : nf(mb, mb < 10 ? 1 : 0) + ' MB');
+
+  // Ein Hinweisfeld für alle Diagramme; folgt der Maus.
+  let tipNode = null;
+  function tip(node, text) {
+    node.addEventListener('mousemove', (e) => {
+      if (!tipNode) { tipNode = h('div', { class: 'ctip' }); document.body.append(tipNode); }
+      tipNode.textContent = text;
+      tipNode.style.display = 'block';
+      tipNode.style.left = Math.min(e.clientX + 14, window.innerWidth - tipNode.offsetWidth - 8) + 'px';
+      tipNode.style.top = (e.clientY + 18) + 'px';
+    });
+    node.addEventListener('mouseleave', () => { if (tipNode) tipNode.style.display = 'none'; });
+    return node;
+  }
+  window.addEventListener('hashchange', () => { if (tipNode) tipNode.style.display = 'none'; });
+  function dataTable(head, list) {
+    return h('table', { class: 'list compact' }, h('thead', {}, h('tr', {}, head.map((x, i) => h('th', { class: i ? 'num' : '' }, x)))),
+      h('tbody', {}, list.map((r) => h('tr', {}, r.map((x, i) => h('td', { class: i ? 'num' : '' }, x))))));
+  }
+  function chartCard(title, sub, body, table, extra) {
+    return h('div', { class: 'card' }, h('h2', {}, title), sub ? h('p', { class: 'muted small csub' }, sub) : null, body, extra || null,
+      table && table.rows.length ? h('details', { class: 'dtable' }, h('summary', {}, 'Als Tabelle'), dataTable(table.head, table.rows)) : null);
+  }
+  // Waagrechte Balken, eine Farbe, Wert rechts daneben.
+  function hbars(items, fmt, empty) {
+    if (!items.length) return h('p', { class: 'muted' }, empty || 'Noch keine Daten.');
+    const max = Math.max(1, ...items.map((i) => i.n));
+    const f = fmt || nf;
+    return h('div', { class: 'hbars' }, items.map((i) => tip(h('div', { class: 'hb' },
+      h('span', { class: 'hb-k' }, i.label || i.k, i.sub ? h('small', {}, i.sub) : null),
+      h('span', { class: 'hb-track' }, h('span', { class: 'hb-fill', style: 'width:' + Math.max(1.5, (i.n / max) * 100) + '%' })),
+      h('span', { class: 'hb-v' }, f(i.n))), (i.label || i.k) + ': ' + f(i.n) + (i.sub ? ' · ' + i.sub : ''))));
+  }
+  function lastDays(map, endIso, count) {
+    const end = endIso ? new Date(endIso) : new Date();
+    const out = [];
+    for (let i = count - 1; i >= 0; i--) {
+      const k = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate() - i)).toISOString().slice(0, 10);
+      out.push({ d: k, n: map[k] || 0 });
+    }
+    return out;
+  }
+  // Säulen pro Tag (SVG), abgerundet nur oben, Hinweis beim Darüberfahren.
+  function columns(data, unit) {
+    const W = 600, H = 150, top = 16, base = H - 22, slot = (W - 4) / data.length, bw = Math.min(14, slot - 4);
+    const max = Math.max(1, ...data.map((x) => x.n));
+    const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'cols', role: 'img', 'aria-label': unit + ' pro Tag' });
+    svg.append(sv('line', { x1: 0, x2: W, y1: top + 0.5, y2: top + 0.5, class: 'gl' }), sv('text', { x: W, y: top - 5, class: 'lbl', 'text-anchor': 'end' }, nf(max)),
+      sv('line', { x1: 0, x2: W, y1: base + 0.5, y2: base + 0.5, class: 'ax' }));
+    data.forEach((x, i) => {
+      const cx = 2 + i * slot + slot / 2, hh = x.n ? Math.max(2, ((base - top) * x.n) / max) : 0, r = Math.min(4, hh, bw / 2), x0 = cx - bw / 2, y0 = base - hh;
+      const g = sv('g', { class: 'c' });
+      g.append(sv('rect', { x: cx - slot / 2, y: 0, width: slot, height: base, class: 'hit' }));
+      if (hh) g.append(sv('path', { class: 'col', d: `M${x0},${base}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + bw - r}Q${x0 + bw},${y0} ${x0 + bw},${y0 + r}V${base}Z` }));
+      svg.append(tip(g, dayLabel(x.d, true) + ': ' + nf(x.n) + ' ' + unit));
+      if (i % 7 === (data.length - 1) % 7) svg.append(sv('text', { x: cx, y: H - 6, class: 'lbl', 'text-anchor': 'middle' }, dayLabel(x.d)));
+    });
+    return svg;
+  }
+  // Verlauf einer Zahl über die Schnappschüsse (Linie, 2px).
+  function trend(points, unit) {
+    const W = 600, H = 120, top = 14, base = H - 22, l = 4, r = W - 4;
+    const vals = points.map((p) => p.v), min = Math.min(...vals), max = Math.max(...vals), span = max - min || 1;
+    const t0 = new Date(points[0].at).getTime(), t1 = new Date(points[points.length - 1].at).getTime(), ts = t1 - t0 || 1;
+    const X = (p) => l + ((new Date(p.at).getTime() - t0) / ts) * (r - l), Y = (p) => base - ((p.v - min) / span) * (base - top);
+    const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'cols', role: 'img', 'aria-label': unit + ' im Verlauf' });
+    svg.append(sv('line', { x1: 0, x2: W, y1: base + 0.5, y2: base + 0.5, class: 'ax' }), sv('text', { x: W, y: top - 4, class: 'lbl', 'text-anchor': 'end' }, nf(max)),
+      sv('text', { x: 0, y: H - 6, class: 'lbl' }, fmtDate(points[0].at, true)), sv('text', { x: W, y: H - 6, class: 'lbl', 'text-anchor': 'end' }, fmtDate(points[points.length - 1].at, true)),
+      sv('path', { class: 'ln', d: points.map((p, i) => (i ? 'L' : 'M') + X(p).toFixed(1) + ',' + Y(p).toFixed(1)).join('') }));
+    points.forEach((p) => {
+      const g = sv('g', { class: 'pt' });
+      g.append(sv('circle', { cx: X(p), cy: Y(p), r: 12, class: 'hit' }), sv('circle', { cx: X(p), cy: Y(p), r: 4, class: 'dot' }));
+      svg.append(tip(g, fmtDate(p.at) + ': ' + nf(p.v) + ' ' + unit));
+    });
+    return svg;
+  }
+  // Offene Bugs nach Schwere: ein unterteilter Balken, Farben nur mit Zeichen und Namen in der Legende.
+  function severityBar(list) {
+    const by = Object.fromEntries(list.map((x) => [x.k, x.n]));
+    const segs = SEV_ORDER.map((k) => ({ k, n: by[k] || 0, label: SEVERITY[k] }));
+    const total = segs.reduce((a, x) => a + x.n, 0);
+    if (!total) return h('p', { class: 'muted' }, 'Keine offenen Bugs.');
+    return h('div', { class: 'sevwrap' },
+      h('div', { class: 'sevbar' }, segs.filter((x) => x.n).map((x) => tip(h('span', { class: x.k, style: 'flex:' + x.n }), x.label + ': ' + x.n + ' offen'))),
+      h('div', { class: 'legend' }, segs.map((x) => h('span', {}, h('i', { class: 'sev ' + x.k }), x.label + ' ', h('b', {}, x.n)))));
+  }
+  function pbar(pct, done, big) {
+    return h('div', { class: 'pbar' + (big ? ' big' : ''), role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 },
+      h('span', { class: done ? 'done' : '', style: 'width:' + Math.max(0, Math.min(100, pct)) + '%' }));
+  }
+
+  function milestoneBox(list, reload) {
+    const box = h('div', { class: 'ms-list' });
+    const row = (m) => {
+      const node = h('div', { class: 'ms' },
+        h('div', { class: 'ms-top' }, h('b', {}, m.title), badge(MS_STATUS[m.status] || m.status, MS_BADGE[m.status]),
+          m.target ? h('span', { class: 'muted small' }, 'Ziel: ' + m.target) : null,
+          h('span', { class: 'ms-pct' }, m.progress + ' %', h('small', { title: 'Anteil am Gesamtaufwand' }, ' · Gewicht ' + (m.weight || 0))),
+          isAdmin() ? btn('Bearbeiten', () => node.replaceWith(form(m)), 'ghost') : null),
+        pbar(m.progress, m.status === 'erledigt'),
+        m.body ? h('p', { class: 'muted small ms-body' }, m.body) : null);
+      return node;
+    };
+    const form = (m) => {
+      const t = h('input', { type: 'text', value: m ? m.title : '', maxlength: 120, required: true });
+      const b = h('textarea', { rows: 2, maxlength: 2000, value: m ? m.body : '' });
+      const st = select(Object.entries(MS_STATUS), m ? m.status : 'geplant');
+      const p = h('input', { type: 'number', min: 0, max: 100, step: 5, value: m ? m.progress : 0 });
+      const tg = h('input', { type: 'text', value: m ? m.target : '', maxlength: 40, placeholder: 'z. B. Frühling 2027' });
+      const wt = h('input', { type: 'number', min: 0, max: 100, step: 1, value: m ? m.weight : 5 });
+      const save = async () => {
+        const body = { title: t.value, body: b.value, status: st.value, progress: Number(p.value) || 0, target: tg.value, weight: Number(wt.value) || 0 };
+        if (await run(() => (m ? api('PATCH', 'milestones/' + m.id, body) : api('POST', 'milestones', body)), 'Gespeichert.')) reload();
+      };
+      return h('div', { class: 'ms ms-edit stack' }, field('Meilenstein', t), field('Beschreibung', b),
+        h('div', { class: 'grid g4' }, field('Status', st), field('Fortschritt in %', p), field('Gewicht', wt, 'Aufwand im Vergleich'), field('Ziel', tg)),
+        h('div', { class: 'row' }, btn('Speichern', save, 'primary'), btn('Abbrechen', draw, 'ghost'),
+          m ? btn('Löschen', async () => { if (confirm('Meilenstein «' + m.title + '» löschen?') && await run(() => api('DELETE', 'milestones/' + m.id), 'Gelöscht.')) reload(); }, 'danger right') : null));
+    };
+    function draw() {
+      add(clear(box), [list.length ? list.map(row) : h('p', { class: 'muted' }, 'Noch keine Meilensteine.'),
+        isAdmin() ? h('div', { class: 'row ms-add' }, btn('+ Meilenstein', (e) => { e.currentTarget.parentNode.replaceWith(form(null)); }, 'ghost')) : null]);
+    }
+    draw();
+    return box;
+  }
+
+  function raceBlock(r) {
+    const built = [...(r.built['Einheiten'] || []), ...(r.built['Gebäude'] || [])];
+    const have = new Set(built);
+    const planned = Object.values(r.planned).flat();
+    const extra = built.filter((x) => !planned.includes(x));
+    const research = r.built['Forschung'] || [];
+    return h('div', { class: 'race' },
+      h('div', { class: 'ms-top' }, h('b', {}, r.name), r.playable ? badge('✓ Spielbar', 'good') : badge(r.core_done ? 'Begonnen' : 'Geplant', r.core_done ? 'cy' : ''),
+        h('span', { class: 'ms-pct' }, r.core_done + ' von ' + r.core_total)),
+      pbar(Math.round((r.core_done / Math.max(1, r.core_total)) * 100), r.core_done === r.core_total),
+      h('ul', {}, Object.entries(r.planned).map(([grp, names]) => names.map((n) => tip(h('li', { class: have.has(n) ? 'ok' : '' }, n), grp + ': ' + n + (have.has(n) ? ' – im Spiel' : ' – noch nicht gebaut'))))),
+      extra.length || research.length ? h('p', { class: 'muted small' }, extra.length ? 'Zusätzlich im Spiel: ' + extra.join(', ') + '. ' : '', research.length ? 'Forschung: ' + research.join(', ') + '.' : '') : null);
+  }
+
+  // ------------------------------------------------------------ Statistik-Bausteine: Zahlenband, Tagesfeld, Wochenkarte
+  const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function whenSeen(el, fn) {
+    if (calm() || !window.IntersectionObserver) { setTimeout(fn, 0); return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); fn(); } }, { threshold: 0.25 });
+    io.observe(el);
+  }
+  // Zahlenband: Kennzahlen zählen beim ersten Sichtkontakt hoch, darunter ein kleines Bild, das die Zahl belegt.
+  function statsBand(stats) {
+    const band = h('div', { class: 'card sb' });
+    const runs = [];
+    stats.forEach((st, i) => {
+      const fmt = st.fmt || ((v) => nf(Math.round(v)));
+      const live = h('span', { class: 'sb-live' }, st.text != null ? st.text : fmt(st.value));
+      if (st.text == null) runs.push({ live, fmt, value: st.value, delay: i * 90 });
+      let vis = null;
+      if (st.visual && st.visual.values && st.visual.values.length) {
+        const vals = st.visual.values, max = Math.max(...vals, 1), min = Math.min(...vals, 0);
+        if (st.visual.kind === 'trend' && vals.length > 1) {
+          const pts = vals.map((v, j) => [(j / (vals.length - 1)) * 100, 36 - ((v - min) / ((max - min) || 1)) * 32]);
+          const line = pts.map((q, j) => (j ? 'L' : 'M') + q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' ');
+          vis = h('div', { class: 'sb-vis sb-trend' });
+          vis.innerHTML = '<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path class="sb-area" d="' + line + ' L100 40 L0 40 Z"/><path class="sb-line" pathLength="1" d="' + line + '" vector-effect="non-scaling-stroke"/></svg>';
+        } else {
+          vis = h('div', { class: 'sb-vis sb-bars' }, vals.map((v, j) => h('i', { class: st.visual.ink && st.visual.ink(v, j) ? 'ink' : '', style: '--h:' + Math.max(0.06, v / max).toFixed(3) + ';--j:' + (j / vals.length).toFixed(3) })));
+        }
+      }
+      band.append(h(st.href ? 'a' : 'div', { class: 'sb-stat' + (st.context ? ' ctx' : ''), href: st.href || null, tabindex: st.href ? null : st.context ? '0' : null },
+        h('span', { class: 'sb-label' }, st.label),
+        h('span', { class: 'sb-num ' + (st.cls || '') }, st.prefix ? h('small', {}, st.prefix) : null, live, st.suffix ? h('small', {}, st.suffix) : null),
+        h('span', { class: 'sb-cap' }, h('span', { class: 'sb-detail' }, st.detail || ''), st.context ? h('span', { class: 'sb-context' }, st.context) : null),
+        vis || h('div', { class: 'sb-vis' })));
+    });
+    if (!stats.some((st) => st.visual && st.visual.values && st.visual.values.length)) band.classList.add('plain');
+    if (!calm()) runs.forEach((r) => { r.live.textContent = r.fmt(0); });
+    whenSeen(band, () => {
+      band.classList.add('in');
+      if (calm()) return;
+      const t0 = performance.now(), dur = 1500;
+      const step = (now) => {
+        let busy = false;
+        runs.forEach((r) => {
+          const k = Math.min(1, Math.max(0, (now - t0 - r.delay) / dur));
+          r.live.textContent = r.fmt(r.value * (1 - Math.pow(1 - k, 4)));
+          if (k < 1) busy = true;
+        });
+        if (busy) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    return band;
+  }
+  // Tagesfeld: jeder Tag ein Quadrat; Berührung schickt eine Welle durchs Feld, die Serien lassen sich anleuchten.
+  function streakField(o) {
+    const days = o.days, n = days.length;
+    const dt = (i) => new Date(days[i].d + 'T12:00:00Z');
+    const lead = (dt(0).getUTCDay() + 6) % 7, cols = Math.ceil((n + lead) / 7);
+    const top = Math.max(...days.map((x) => x.n), 1);
+    const level = (v) => (v <= 0 ? 0 : Math.min(4, Math.ceil((v / top) * 4)));
+    const all = [];
+    let start = -1;
+    days.forEach((x, i) => { if (x.n > 0 && start < 0) start = i; if ((x.n <= 0 || i === n - 1) && start >= 0) { all.push({ from: start, to: x.n > 0 ? i : i - 1 }); start = -1; } });
+    const none = { from: n, to: n - 1 };
+    const longest = all.reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a), all[0] || none);
+    const last = all[all.length - 1];
+    const current = last && last.to >= n - 2 ? last : none;
+    const total = days.reduce((a, x) => a + x.n, 0), active = days.filter((x) => x.n > 0).length;
+    const short = (i) => dt(i).toLocaleDateString('de-CH', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const field = h('div', { class: 'sf-field', style: '--cols:' + cols });
+    const tip = h('span', { class: 'sf-tip' }, 'Tag berühren für Einzelheiten');
+    const cells = [];
+    let lastWave = 0, waveK = 0;
+    days.forEach((x, i) => {
+      const c = Math.floor((i + lead) / 7), r = (i + lead) % 7;
+      const text = dt(i).toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ': ' + (x.n > 0 ? nf(x.n) + ' ' + (x.n === 1 ? o.unit : o.units) : 'Ruhetag');
+      const cell = h('i', { class: 'sf-cell l' + level(x.n), style: 'grid-column:' + (c + 1) + ';grid-row:' + (r + 1) + ';--c:' + c + ';--r:' + r, title: text,
+        onmouseenter: () => {
+          tip.textContent = text;
+          const now = performance.now();
+          if (calm() || now - lastWave < 240) return;
+          lastWave = now; waveK += 1;
+          field.style.setProperty('--oc', c); field.style.setProperty('--or', r);
+          field.dataset.wave = waveK % 2 ? 'a' : 'b';
+        } });
+      cells.push(cell); field.append(cell);
+    });
+    const months = h('div', { class: 'sf-months', style: '--cols:' + cols });
+    for (let i = 0; i < n; i++) if (dt(i).getUTCDate() === 1) months.append(h('span', { style: 'grid-column:' + (Math.floor((i + lead) / 7) + 1) }, dt(i).toLocaleDateString('de-CH', { month: 'short', timeZone: 'UTC' })));
+    let lit = null;
+    const buttons = {};
+    const light = (key, run) => {
+      lit = lit === key ? null : key;
+      Object.keys(buttons).forEach((k) => buttons[k].classList.toggle('on', k === lit));
+      cells.forEach((cell, i) => { const on = lit && i >= run.from && i <= run.to; cell.classList.toggle('run', !!on); cell.style.setProperty('--s', on ? i - run.from : 0); });
+      field.classList.toggle('lit', !!lit);
+    };
+    const runBtn = (key, title, run) => {
+      const len = Math.max(0, run.to - run.from + 1);
+      const b = h('button', { type: 'button', class: 'sf-run', disabled: len ? null : true, onclick: () => light(key, run) },
+        h('span', { class: 'sf-run-k' }, title), h('span', { class: 'sf-run-v' }, String(len), h('small', {}, len === 1 ? ' Tag' : ' Tage')),
+        h('span', { class: 'sf-run-d' }, len ? short(run.from) + ' – ' + short(run.to) : 'läuft gerade nicht'));
+      buttons[key] = b;
+      return b;
+    };
+    const scroller = h('div', { class: 'sf-scroll' }, h('div', { class: 'sf-frame' },
+      months,
+      h('div', { class: 'sf-body' }, h('div', { class: 'sf-days' }, ['Mo', '', 'Mi', '', 'Fr', '', ''].map((x) => h('span', {}, x))), field)));
+    const card = h('div', { class: 'card sf' },
+      h('div', { class: 'sf-side' },
+        h('p', { class: 'sf-eyebrow' }, o.label),
+        h('p', { class: 'sf-total' }, h('b', {}, nf(total)), ' ' + o.units),
+        h('p', { class: 'muted small' }, active + (active === 1 ? ' aktiver Tag' : ' aktive Tage') + ' in den letzten ' + Math.round(n / 7) + ' Wochen'),
+        h('div', { class: 'sf-runs' }, runBtn('longest', 'Längste Serie', longest), runBtn('current', 'Aktuelle Serie', current))),
+      h('div', { class: 'sf-main' }, scroller,
+        h('p', { class: 'sf-legend' }, tip, h('span', { class: 'sf-key' }, 'weniger ', [0, 1, 2, 3, 4].map((l) => h('i', { class: 'sf-cell l' + l })), ' mehr'))));
+    // Feldgrösse an die Breite anpassen; reicht der Platz nicht, steht das Neuste (rechts) im Blick.
+    const fit = () => { const w = scroller.clientWidth; if (!w) return; card.style.setProperty('--sf', Math.max(8, Math.min(16, Math.floor((w - 32) / cols) - 3)) + 'px'); scroller.scrollLeft = scroller.scrollWidth; };
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(scroller); else setTimeout(fit, 0);
+    return card;
+  }
+  // Wochenkarte: die letzten sieben Tage als Balken neben den sieben davor.
+  function weekCard(o) {
+    const days = lastDays(o.map, o.now, 14), prev = days.slice(0, 7), cur = days.slice(7);
+    const sum = (a) => a.reduce((t, x) => t + x.n, 0), a = sum(cur), b = sum(prev);
+    const change = b ? Math.round(((a - b) / b) * 1000) / 10 : null;
+    const max = Math.max(...days.map((x) => x.n), 1);
+    const chart = h('div', { class: 'wk-chart' }, cur.map((x, i) => h('div', { class: 'wk-col', title: dayLabel(x.d, true) + ': ' + nf(x.n) + ' · Vorwoche: ' + nf(prev[i].n) },
+      h('div', { class: 'wk-pair' },
+        h('i', { class: 'wk-bar cur', style: '--h:' + ((x.n / max) * 100).toFixed(1) + '%;--i:' + i }),
+        h('i', { class: 'wk-bar old', style: '--h:' + ((prev[i].n / max) * 100).toFixed(1) + '%;--i:' + i })),
+      h('span', {}, new Date(x.d + 'T12:00:00Z').toLocaleDateString('de-CH', { weekday: 'short', timeZone: 'UTC' }).slice(0, 2)))));
+    const card = h('div', { class: 'card wk' },
+      h('div', { class: 'row' }, h('h2', { class: 'grow' }, o.title), o.href ? h('a', { class: 'btn ghost small', href: o.href }, '→') : null),
+      h('p', { class: 'wk-main' }, nf(a), h('small', {}, ' ' + o.units)),
+      h('p', { class: 'wk-change ' + (change == null ? '' : change > 0 ? 'up' : change < 0 ? 'down' : '') },
+        change == null ? '–' : (change > 0 ? '↗ ' : change < 0 ? '↘ ' : '→ ') + nf(Math.abs(change), 1) + ' %', h('span', { class: 'muted' }, ' gegenüber den 7 Tagen davor (' + nf(b) + ')')),
+      chart,
+      h('p', { class: 'wk-legend muted small' }, h('i', { class: 'wk-dot cur' }), 'letzte 7 Tage', h('i', { class: 'wk-dot old' }), '7 Tage davor', o.note ? h('span', {}, ' · ' + o.note) : null));
+    whenSeen(card, () => card.classList.add('in'));
+    return card;
+  }
+
+  // Entwicklungsstand: Zahlenband, ein Balken mit einem Abschnitt je Meilenstein (Breite = Gewicht), darunter die Meilensteine zweispaltig.
+  function devSection(ms, overall, reload) {
+    const count = (st) => ms.filter((m) => m.status === st).length;
+    const running = ms.filter((m) => m.status === 'in_arbeit');
+    const seg = h('div', { class: 'dv-seg' }, ms.map((m, i) => tip(h('i', { class: m.status === 'erledigt' ? 'done' : '', style: 'flex:' + Math.max(0.5, m.weight || 0) + ';--p:' + Math.max(0, Math.min(100, m.progress)) + '%;--i:' + i }, h('span', {})),
+      m.title + ': ' + m.progress + ' % · Gewicht ' + (m.weight || 0))));
+    return h('div', { class: 'dv' },
+      h('h2', { class: 'dv-h' }, 'Entwicklungsstand'),
+      statsBand([
+        { label: 'Gesamtfortschritt', value: overall, suffix: ' %', detail: 'gewichteter Mittelwert', context: 'grosse Brocken zählen mehr' },
+        { label: 'Erreicht', value: count('erledigt'), suffix: '/' + ms.length, cls: 'good', detail: 'Meilensteine erledigt' },
+        { label: 'In Arbeit', value: running.length, detail: 'Meilensteine laufen', context: running.length ? 'im Mittel bei ' + Math.round(running.reduce((a, m) => a + m.progress, 0) / running.length) + ' %' : null,
+          visual: { kind: 'bars', values: running.map((m) => m.progress) } },
+        { label: 'Geplant', value: count('geplant') + count('pausiert'), detail: 'noch nicht begonnen' + (count('pausiert') ? ' oder pausiert' : '') },
+      ]),
+      h('div', { class: 'card dv-card' },
+        seg,
+        h('p', { class: 'muted small dv-note' }, 'Ein Abschnitt je Meilenstein, die Breite ist sein Gewicht. Fortschritt und Gewichte sind Schätzungen; Admins passen sie an.'),
+        milestoneBox(ms, reload)));
+  }
+  // Rassen: je Rasse eine Zelle mit Zähler und einem Quadrat pro geplanter Einheit oder Gebäude.
+  function racesSection(snap) {
+    if (!snap) return h('div', { class: 'dv' }, h('h2', { class: 'dv-h' }, 'Rassen'), h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Kommt mit dem ersten Projektstand.')));
+    const cell = (r, ri) => {
+      const built = [...(r.built['Einheiten'] || []), ...(r.built['Gebäude'] || [])];
+      const have = new Set(built);
+      const planned = Object.values(r.planned).flat();
+      const missing = planned.filter((x) => !have.has(x));
+      const extra = built.filter((x) => !planned.includes(x));
+      const research = r.built['Forschung'] || [];
+      const rest = missing.length ? 'Fehlt: ' + missing.join(', ') : 'Alles Geplante ist im Spiel';
+      const note = h('span', { class: 'rc-tip' }, rest);
+      const live = h('span', {}, String(r.core_done));
+      let k = 0;
+      const node = h('div', { class: 'rc', onmouseleave: () => { note.textContent = rest; } },
+        h('div', { class: 'rc-top' }, h('span', { class: 'sb-label' }, r.name), r.playable ? badge('✓ Spielbar', 'good') : badge(r.core_done ? 'Begonnen' : 'Geplant', r.core_done ? 'cy' : '')),
+        h('div', { class: 'sb-num' + (r.core_done === r.core_total ? ' good' : '') }, live, h('small', {}, '/' + r.core_total)),
+        Object.entries(r.planned).map(([grp, names]) => h('div', { class: 'rc-grp' }, h('span', { class: 'rc-gl' }, grp + ' · ' + names.filter((x) => have.has(x)).length + '/' + names.length),
+          h('div', { class: 'rc-sq' }, names.map((x) => h('i', { class: 'rc-c' + (have.has(x) ? ' ok' : ''), style: '--i:' + (k++), title: x + (have.has(x) ? ' – im Spiel' : ' – noch nicht gebaut'),
+            onmouseenter: () => { note.textContent = grp + ': ' + x + (have.has(x) ? ' – im Spiel' : ' – noch nicht gebaut'); } }))))),
+        h('p', { class: 'rc-note' }, note),
+        h('details', { class: 'rc-all' }, h('summary', {}, 'Alle Namen'),
+          h('ul', {}, planned.map((x) => h('li', { class: have.has(x) ? 'ok' : '' }, x))),
+          extra.length || research.length ? h('p', { class: 'muted small' }, extra.length ? 'Zusätzlich im Spiel: ' + extra.join(', ') + '. ' : '', research.length ? 'Forschung: ' + research.join(', ') + '.' : '') : null));
+      whenSeen(node, () => {
+        node.classList.add('in');
+        if (calm()) return;
+        const t0 = performance.now() + ri * 90;
+        const step = (now) => { const q = Math.min(1, Math.max(0, (now - t0) / 1400)); live.textContent = String(Math.round(r.core_done * (1 - Math.pow(1 - q, 4)))); if (q < 1) requestAnimationFrame(step); };
+        live.textContent = '0'; requestAnimationFrame(step);
+      });
+      return node;
+    };
+    return h('div', { class: 'dv' },
+      h('h2', { class: 'dv-h' }, 'Rassen'),
+      h('div', { class: 'card rc-band' }, snap.game.races.map(cell)),
+      statsBand([
+        { label: 'Karten', value: snap.game.maps, detail: 'spielbar' },
+        { label: 'Spieler', value: snap.game.max_players, prefix: 'bis ', detail: (snap.game.modes || []).join(' · ') },
+        { label: 'Bot-Stufen', value: snap.game.bot_levels.length, detail: snap.game.bot_levels.join(' · ') },
+        { label: 'Engine', text: 'UE ' + snap.engine, detail: 'Unreal Engine' },
+      ]));
+  }
+
+  async function cockpitView(main) {
+    const d = await api('GET', 'cockpit');
+    const snap = d.snapshot;
+    const reload = () => cockpitView(main);
+    const ms = d.milestones;
+    const wsum = ms.reduce((a, m) => a + (m.weight || 0), 0);
+    const overall = wsum ? Math.round(ms.reduce((a, m) => a + m.progress * (m.weight || 0), 0) / wsum) : 0;
+    const books = d.story.books || {};
+    const words = (b) => (books[b] ? books[b].words : 0);
+    const st = snap && snap.selftest;
+    const tile = (value, label, sub, cls, href, valueCls) => h(href ? 'a' : 'div', { class: 'card tile ' + (cls || ''), href: href || null },
+      h('b', { class: valueCls || '' }, value), h('span', {}, label), sub ? h('small', { class: 'tsub' }, sub) : null);
+
+    let yearDays = null;
+    try { yearDays = (await api('GET', 'dashboard')).days || null; } catch (e) { yearDays = null; }
+    const act = lastDays(Object.fromEntries(d.activity.map((x) => [x.d, x.n])), d.now, 30);
+    const commits = snap ? lastDays(snap.git.per_day || {}, snap.collected_at || snap.at, 30) : [];
+    const ideaItems = Object.keys(IDEA_STATUS).map((k) => ({ k, label: IDEA_STATUS[k], n: (d.ideas.by_status.find((x) => x.k === k) || {}).n || 0 })).filter((x) => x.n);
+    const bugsByBuild = Object.fromEntries(d.bugs.by_build.map((x) => [x.k, x.n]));
+    const fixed = d.bugs.fixed_days.slice().sort((a, b) => a - b);
+    const median = fixed.length ? fixed[Math.floor(fixed.length / 2)] : null;
+    const running = (list) => { let t = 0; return list.map((x) => (t += x.n)); };
+    const stats = [
+      { label: 'Offene Bugs', value: d.bugs.open, detail: 'von ' + nf(d.bugs.total) + ' gemeldeten', context: median != null ? 'behoben im Mittel nach ' + nf(median, 1) + ' Tagen' : null, href: '#/bugs',
+        visual: { kind: 'bars', values: d.bugs.open_by_area.map((x) => x.n) } },
+      { label: 'Ideen', value: d.ideas.total, detail: nf((d.ideas.by_status.find((x) => x.k === 'umgesetzt') || {}).n || 0) + ' umgesetzt', href: '#/ideen', visual: { kind: 'bars', values: ideaItems.map((x) => x.n) } },
+      { label: 'Wörter Story & Welt', value: words('story') + words('welt'), detail: 'Story ' + nf(words('story')) + ' · Welt ' + nf(words('welt')), href: '#/story', visual: { kind: 'bars', values: [words('story'), words('welt')] } },
+    ];
+    if (!snap) stats.push({ label: 'Neustes Paket', text: d.builds.length ? d.builds[0].label : '–', detail: d.builds.length ? fmtDate(d.builds[0].created_at, true) : 'noch keins', href: '#/builds' });
+    if (snap) {
+      const b = snap.budget || {};
+      stats.push(
+        { label: 'Commits', value: snap.git.commits, detail: snap.git.last ? 'zuletzt ' + fmtDate(snap.git.last.at, true) : '', context: nf(commits.reduce((t, x) => t + x.n, 0)) + ' in 30 Tagen', visual: { kind: 'trend', values: running(commits) } },
+        { label: 'Zeilen Code', value: snap.code.total, detail: nf(snap.git.added_30d) + ' neu in 30 Tagen', context: '+' + nf(snap.git.added_30d) + ' / −' + nf(snap.git.removed_30d) + ' Zeilen', visual: { kind: 'bars', values: snap.code.parts.map((c) => c.lines) } },
+        { label: 'Assets', value: snap.assets.total_mb, fmt: fmtMb, detail: nf(snap.assets.total) + ' Dateien in ' + snap.assets.folders.length + (snap.assets.folders.length === 1 ? ' Paket' : ' Paketen'), context: nf(snap.assets.ui_graphics) + ' eigene UI-Grafiken' },
+        st ? { label: 'Selbsttest', value: st.passed, suffix: '/' + (st.passed + st.failed), cls: st.failed ? 'bad' : 'good', detail: st.failed ? st.failed + ' fehlgeschlagen' : 'alles bestanden', context: fmtDate(st.at, true),
+          visual: { kind: 'bars', values: Array.from({ length: st.passed + st.failed }, () => 1), ink: (v, j) => j >= st.passed } }
+          : { label: 'Selbsttest', text: '–', detail: 'noch kein Lauf gefunden' },
+        { label: 'Budget ausgegeben', value: b.spent_chf || 0, prefix: 'CHF ', detail: 'von CHF ' + nf(b.total_chf), context: b.recommended_usd ? 'Einkaufsliste USD ' + nf(b.recommended_usd, 2) : null });
+    }
+    const workMap = Object.assign({}, yearDays || Object.fromEntries(d.activity.map((x) => [x.d, x.n])));
+    if (snap) Object.entries(snap.git.per_day || {}).forEach(([k, v]) => { workMap[k] = (workMap[k] || 0) + v; });
+
+    clear(main).append(
+      header('Cockpit', snap ? 'Projektstand vom ' + fmtDate(snap.collected_at || snap.at) + ' · Portal-Zahlen live' : 'Portal-Zahlen live · Projektstand vom Entwicklungsrechner fehlt noch'),
+      devSection(ms, overall, reload),
+      racesSection(snap),
+      h('h2', { class: 'dv-h' }, 'Projekt in Zahlen'),
+      statsBand(stats),
+      streakField({ days: lastDays(workMap, d.now, 364), label: 'Arbeit am Projekt · Portal und Commits', unit: 'Aktion', units: 'Aktionen' }),
+      h('div', { class: 'grid gh' },
+        chartCard('Offene Bugs', nf(d.bugs.open) + ' offen' + (median != null ? ' · behoben im Mittel nach ' + nf(median, 1) + ' Tagen' : ''),
+          h('div', {}, h('h3', { class: 'mini' }, 'Nach Schwere'), severityBar(d.bugs.open_by_severity), h('h3', { class: 'mini' }, 'Nach Bereich'),
+            hbars(d.bugs.open_by_area.map((x) => ({ k: x.k, n: x.n })), null, 'Keine offenen Bugs.')),
+          { head: ['Bereich', 'Offen'], rows: d.bugs.open_by_area.map((x) => [x.k, x.n]) }),
+        chartCard('Ideen', nf(d.ideas.total) + ' eingereicht',
+          h('div', {}, h('h3', { class: 'mini' }, 'Nach Status'), hbars(ideaItems, null, 'Noch keine Ideen.'),
+            d.ideas.top.length ? [h('h3', { class: 'mini' }, 'Meiste Stimmen'), h('ol', { class: 'toplist' }, d.ideas.top.map((i) => h('li', {}, h('a', { href: '#/ideen/' + i.id }, i.title), h('span', { class: 'muted small' }, ' ' + i.votes + ' ★ · ' + (IDEA_STATUS[i.status] || i.status)))))] : null),
+          { head: ['Status', 'Ideen'], rows: ideaItems.map((x) => [x.label, x.n]) })),
+      h('div', { class: 'grid gh' },
+        weekCard({ title: 'Aktivität im Portal', map: yearDays || Object.fromEntries(d.activity.map((x) => [x.d, x.n])), now: d.now, units: 'Einträge', note: nf(act.reduce((t, x) => t + x.n, 0)) + ' in 30 Tagen' }),
+        snap ? weekCard({ title: 'Commits', map: snap.git.per_day || {}, now: d.now, units: 'Commits',
+          note: '+' + nf(snap.git.added_30d) + ' / −' + nf(snap.git.removed_30d) + ' Zeilen in 30 Tagen' + (snap.git.uncommitted ? ' · ' + nf(snap.git.uncommitted) + ' Dateien nicht eingecheckt' : '') }) : h('div', {})),
+      snap ? h('div', { class: 'grid gh' },
+        chartCard('Assets', fmtMb(snap.assets.total_mb) + ' in ' + nf(snap.assets.total) + ' Dateien · ' + nf(snap.assets.ui_graphics) + ' eigene UI-Grafiken',
+          hbars(snap.assets.folders.slice().sort((a, b) => b.mb - a.mb).map((f) => ({ k: f.k, n: f.mb, sub: f.origin + ' · ' + nf(f.assets) + ' Dateien' })), fmtMb),
+          { head: ['Paket', 'Grösse', 'Dateien', 'Herkunft'], rows: snap.assets.folders.map((f) => [f.k, fmtMb(f.mb), nf(f.assets), f.origin]) },
+          h('p', { class: 'muted small tail' }, 'Gekauft: ' + (snap.budget && snap.budget.bought ? 'ja' : 'noch nichts') + ' · Einkaufsliste mit ' + nf(snap.budget ? snap.budget.items : 0) + ' Posten im Ordner Dokumente.')),
+        chartCard('Code', nf(snap.code.total) + ' Zeilen ohne Leerzeilen',
+          hbars(snap.code.parts.map((c) => ({ k: c.k, n: c.lines, sub: nf(c.files) + ' Dateien' }))),
+          { head: ['Teil', 'Umfang', 'Dateien'], rows: snap.code.parts.map((c) => [c.k, nf(c.lines) + ' Zeilen', nf(c.files)]).concat(snap.code.docs.map((x) => [x.k, nf(x.words) + ' Wörter', ''])) },
+          d.history.length >= 2 ? [h('h3', { class: 'mini' }, 'Zeilen Code im Verlauf'), trend(d.history.map((x) => ({ at: x.at, v: x.code })), 'Zeilen')] : null)) : null,
+      h('div', { class: 'grid gh' },
+        h('div', { class: 'card' }, h('h2', {}, 'Pakete'),
+          d.builds.length ? dataTable(['Paket', 'Datum', 'Grösse', 'Bugs'], d.builds.slice(0, 8).map((b) => [h('a', { href: '#/builds' }, b.label), fmtDate(b.created_at, true), fmtSize(b.size), nf(bugsByBuild[b.label] || 0)]))
+            : h('p', { class: 'muted' }, 'Noch keine Pakete.'),
+          snap && snap.package && snap.package.built_at ? h('p', { class: 'muted small tail' }, 'Auf dem Entwicklungsrechner: Paket vom ' + fmtDate(snap.package.built_at) + ', ' + nf(snap.package.zip_mb) + ' MB gepackt.') : null),
+        h('div', { class: 'card' }, h('h2', {}, 'Team'),
+          dataTable(['Name', 'Bugs', 'Ideen', 'Kommentare', 'Textarbeit', 'Zuletzt da'], d.team.map((u) => [
+            h('span', { class: 'byline' }, ava(people.byId.get(u.id) || u.display_name, 20), u.display_name, ' ', u.bot ? badge('KI', 'cy') : u.role === 'admin' ? badge('Admin') : null),
+            nf(u.bugs), nf(u.ideas), nf(u.comments), nf(u.suggestions + u.edits), seenTag(people.byId.get(u.id) || u)])),
+          h('p', { class: 'muted small tail' }, nf(d.notes.changelog) + ' Changelog-Einträge · ' + nf(d.notes.handover) + ' Übergaben · ' + nf(d.story.xrefs) + ' Querverweise · ' + nf(d.story.suggestions_open) + ' offene Textvorschläge'))));
+  }
+
+  async function playtestView(main, parts) {
+    const d = await api('GET', 'playtest' + (parts[0] ? '?build=' + encodeURIComponent(parts[0]) : ''));
+    if (!d.build) { clear(main).append(header('Testplan', null), h('div', { class: 'empty' }, 'Es ist noch kein Build eingetragen.')); return; }
+    const reload = () => playtestView(main, parts), bid = d.build.id, write = canWrite('test');
+    const setRes = async (it, result) => {
+      const same = it.mine && it.mine.result === result;
+      const note = !same && result === 'fehler' ? (prompt('Was ist schiefgegangen? (kurz, optional)') || '') : '';
+      if (await run(() => api('POST', 'playtest/result', { build_id: bid, item_id: it.id, result: same ? '' : result, note }))) reload();
+    };
+    const done = d.items.filter((i) => i.active && i.mine).length, total = d.items.filter((i) => i.active).length;
+    const newTitle = h('input', { type: 'text', placeholder: 'Neuer Prüfpunkt, z. B. «Partie gegen Bot bis zum Sieg»', maxlength: 200 });
+    const newBody = h('input', { type: 'text', placeholder: 'Hinweis dazu (optional)', maxlength: 1000 });
+    const newQ = h('input', { type: 'text', placeholder: 'Neue Frage', maxlength: 300 });
+    const newKind = select([['skala', 'Skala 1–5'], ['text', 'Freitext']], 'skala');
+    clear(main).append(
+      header('Testplan', 'Prüfliste und kurze Umfrage zu einem Build. Jeder hakt für sich ab.',
+        select(d.builds.map((b) => [b.id, b.label]), bid, { onchange: (e) => go('#/test/' + e.target.value) })),
+      h('div', { class: 'stack' },
+        h('div', { class: 'card' }, h('h2', {}, 'Prüfliste – ' + d.build.label),
+          h('p', { class: 'muted small' }, total ? 'Du hast ' + done + ' von ' + total + ' Punkten geprüft · ' + d.testers + (d.testers === 1 ? ' Person hat' : ' Personen haben') + ' diesen Build getestet.' : 'Noch keine Prüfpunkte.' + (isAdmin() ? ' Lege unten welche an.' : '')),
+          total ? h('div', { class: 'proj-bar', style: 'margin:8px 0 14px' }, h('i', { style: 'width:' + (total ? (done / total) * 100 : 0) + '%' })) : null,
+          h('ul', { class: 'tp' }, d.items.map((it) => h('li', { class: (it.active ? '' : 'off ') + (it.mine ? it.mine.result : '') },
+            h('div', { class: 'tp-t' }, h('b', {}, it.title), it.body ? h('small', {}, it.body) : null,
+              it.notes.length ? h('div', { class: 'tp-n' }, it.notes.map((n) => h('span', {}, h('b', {}, n.name + ': '), n.note || 'Fehler', ' '))) : null),
+            h('span', { class: 'tp-c' }, h('span', { class: 'ok' }, '✓ ' + it.ok), h('span', { class: 'bad' }, '✗ ' + it.fail)),
+            write && it.active ? h('span', { class: 'seg' }, btn('In Ordnung', () => setRes(it, 'ok'), it.mine && it.mine.result === 'ok' ? 'on' : ''), btn('Fehler', () => setRes(it, 'fehler'), it.mine && it.mine.result === 'fehler' ? 'on' : '')) : null,
+            it.mine && it.mine.result === 'fehler' ? h('a', { class: 'btn small', href: '#/bugs/neu' }, 'Bug melden') : null,
+            isAdmin() ? btn(it.active ? 'Ausblenden' : 'Einblenden', async () => { if (await run(() => api('PATCH', 'playtest/items/' + it.id, { active: !it.active }))) reload(); }, 'ghost small') : null))),
+          isAdmin() ? h('form', { class: 'row', style: 'margin-top:12px', onsubmit: async (e) => { e.preventDefault(); if (await run(() => api('POST', 'playtest/items', { title: newTitle.value, body: newBody.value }), 'Prüfpunkt angelegt.')) reload(); } },
+            newTitle, newBody, h('button', { type: 'submit' }, 'Hinzufügen')) : null),
+        h('div', { class: 'card' }, h('h2', {}, 'Umfrage – ' + d.build.label),
+          h('p', { class: 'muted small' }, 'Fünf kurze Fragen nach dem Spielen. Deine Antworten werden sofort gespeichert.'),
+          h('div', { class: 'sv' }, d.questions.map((qu) => h('div', { class: 'sv-q' + (qu.active ? '' : ' off') },
+            h('div', { class: 'sv-h' }, h('b', {}, qu.text), qu.kind === 'skala' ? h('span', { class: 'muted small' }, qu.avg != null ? 'Schnitt ' + nf(qu.avg, 1) + ' von 5 · ' + qu.n + (qu.n === 1 ? ' Antwort' : ' Antworten') : 'Noch keine Antwort') : null,
+              isAdmin() ? btn(qu.active ? 'Ausblenden' : 'Einblenden', async () => { if (await run(() => api('PATCH', 'playtest/questions/' + qu.id, { active: !qu.active }))) reload(); }, 'ghost small') : null),
+            qu.kind === 'skala'
+              ? h('div', { class: 'sv-s' }, h('span', { class: 'muted small' }, 'schlecht'), [1, 2, 3, 4, 5].map((v) => h('button', { type: 'button', disabled: !write, class: qu.mine && qu.mine.value === v ? 'on' : '',
+                onclick: async () => { if (await run(() => api('POST', 'playtest/answer', { build_id: bid, question_id: qu.id, value: qu.mine && qu.mine.value === v ? null : v }))) reload(); } }, String(v))), h('span', { class: 'muted small' }, 'sehr gut'))
+              : [h('textarea', { rows: 2, disabled: !write, placeholder: 'Deine Antwort …', maxlength: 2000, onchange: (e) => run(() => api('POST', 'playtest/answer', { build_id: bid, question_id: qu.id, text: e.target.value }), 'Gespeichert.') }, qu.mine ? qu.mine.text : ''),
+                qu.texts.length ? h('ul', { class: 'sv-a' }, qu.texts.map((t) => h('li', {}, h('b', {}, t.name + ': '), t.text))) : null]))),
+          isAdmin() ? h('form', { class: 'row', style: 'margin-top:12px', onsubmit: async (e) => { e.preventDefault(); if (await run(() => api('POST', 'playtest/questions', { text: newQ.value, kind: newKind.value }), 'Frage angelegt.')) reload(); } },
+            newQ, newKind, h('button', { type: 'submit' }, 'Frage hinzufügen')) : null)));
+  }
+
+  // Das Spiel öffnet diese Seite mit einem Einmal-Code; nach der Bestätigung holt es sich seinen Schlüssel ab.
+  async function linkGameView(main, parts) {
+    const code = parts[0] || '';
+    const box = h('div', { class: 'card stack', style: 'max-width:560px' },
+      h('h2', {}, 'Spiel mit dem Portal verbinden'),
+      h('p', {}, brand.name + ' möchte Meldungen in deinem Namen (', h('b', {}, state.user.display_name), ') ans Portal schicken: Bugs mit Bildschirmfoto und Protokoll per F8, Abstürze und anonyme Partiezahlen.'),
+      h('p', { class: 'muted small' }, 'Bestätige nur, wenn du gerade selbst im Spiel auf «Mit Portal verbinden» gedrückt hast.'),
+      /^[0-9a-fA-F]{24,64}$/.test(code)
+        ? btn('Verbinden', async () => { if (await run(() => api('POST', 'game/link', { code }))) add(clear(box), [h('h2', {}, 'Verbunden'), h('p', {}, 'Du kannst dieses Fenster schliessen und ins Spiel zurückkehren. Mit F8 meldest du dort einen Bug.')]); }, 'primary')
+        : h('div', { class: 'error' }, 'Der Verbindungscode fehlt oder ist ungültig. Bitte im Spiel neu auf «Mit Portal verbinden» drücken.'));
+    clear(main).append(header('Spiel verbinden', null), box);
+  }
+
+  async function matchesCard(main) {
+    let m; try { m = await api('GET', 'matches'); } catch (e) { return; }
+    const mmss = (sec) => Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    main.append(h('div', { class: 'card', style: 'margin-top:16px' }, h('h2', {}, 'Partien (Zahlen aus dem Spiel)'),
+      !m.count ? h('p', { class: 'muted' }, 'Noch keine Partiedaten. Sobald Tester mit einem verbundenen Spiel Partien beenden, erscheinen hier Dauer, Sieger und gebaute Einheiten.')
+        : [h('p', { class: 'muted small csub' }, m.count + (m.count === 1 ? ' Partie' : ' Partien') + ' · mittlere Dauer ' + mmss(m.avg_duration) + ' Min.'),
+          h('div', { class: 'grid g2' },
+            h('div', {}, h('h3', {}, 'Siegquote je Rasse'), hbars(Object.entries(m.races).map(([k, r]) => ({ label: k, sub: r.wins + ' von ' + r.games, n: Math.round((r.wins / r.games) * 100) })), (n) => n + ' %', 'Noch keine Rassen-Daten.')),
+            h('div', {}, h('h3', {}, 'Meistgebaute Einheiten'), hbars(m.units.map(([k, n]) => ({ label: k, n })), null, 'Noch keine Einheiten-Daten.'))),
+          h('details', { class: 'dtable' }, h('summary', {}, 'Letzte Partien'), dataTable(['Wann', 'Spieler', 'Build', 'Karte', 'Rasse', 'Ergebnis', 'Dauer'],
+            m.recent.map((r) => [fmtDate(r.created_at), r.player || '–', r.build || '–', r.map || '–', r.race || '–', r.result || r.winner || '–', mmss(r.duration)])))]));
+  }
+
+  // ------------------------------------------------------------ Aufgaben des Projektleiters
+  // Entscheide, Prüfpunkte und Fragen an einem Ort: Auswahl anklicken oder abhaken, Claude übernimmt es beim nächsten Abgleich.
+  const TASK_KIND = { entscheid: ['Entscheid', 'hot'], pruefen: ['Bitte prüfen', 'cy'], frage: ['Frage', 'warn'] };
+  let taskTab = 'offen', taskArea = '';
+  // Bereich einer Aufgabe: der Teil der Gruppe vor dem Gedankenstrich («Story – Konzern» gehört zu «Story»).
+  const areaOf = (t) => (t.grp || 'Allgemein').split(' – ')[0];
+  const storyHintText = () => (bell.story === 1 ? '1 Story-Aufgabe wartet auf dich' : bell.story + ' Story-Aufgaben warten auf dich');
+  async function tasksView(main, parts) {
+    if (parts && parts[0]) { taskArea = parts[0] === 'story' ? 'Story' : ''; history.replaceState(null, '', '#/aufgaben'); }
+    const tasks = (await api('GET', 'tasks')).tasks;
+    const reload = async () => { await tasksView(main); loadBell(); };
+    const save = async (t, body, okText) => { if (await run(() => api('PATCH', 'tasks/' + t.id, body), okText)) await reload(); };
+    const editForm = (t) => {
+      const title = h('input', { value: t ? t.title : '', maxlength: 160 }), body = h('textarea', { value: t ? t.body : '', style: 'min-height:80px' });
+      const grp = h('input', { value: t ? t.grp : '', maxlength: 60, placeholder: 'z. B. Spielregeln' }), link = h('input', { value: t ? t.link : '', placeholder: '#/bugs/56' });
+      const kind = select(Object.entries(TASK_KIND).map(([k, v]) => [k, v[0]]), t ? t.kind : 'entscheid');
+      const opts = h('input', { value: t ? t.options.join(' | ') : '', placeholder: 'Ja | Nein | Später' });
+      const box = h('div', { class: 'card stack task-edit' }, h('h2', {}, t ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'),
+        field('Titel', title), field('Beschreibung', body), h('div', { class: 'grid g2' }, field('Gruppe', grp), field('Art', kind)),
+        field('Auswahl', opts, 'Mögliche Antworten, getrennt mit |. Leer lassen für eine freie Antwort.'), field('Link', link, 'Seite im Portal (#/…) oder Adresse mit https://'),
+        h('div', { class: 'row' }, btn('Speichern', async () => {
+          const data = { title: title.value, body: body.value, grp: grp.value, kind: kind.value, link: link.value.trim(), options: opts.value.split('|').map((x) => x.trim()).filter(Boolean) };
+          if (await run(() => (t ? api('PATCH', 'tasks/' + t.id, data) : api('POST', 'tasks', data)), 'Gespeichert.')) await reload();
+        }, 'primary'), btn('Abbrechen', () => box.remove(), 'ghost'),
+        t ? btn('Löschen', async () => { if (confirm('Aufgabe «' + t.title + '» löschen?') && await run(() => api('DELETE', 'tasks/' + t.id))) await reload(); }, 'ghost danger') : null));
+      return box;
+    };
+    const card = (t) => {
+      const done = t.status === 'erledigt', [kindLabel, kindCls] = TASK_KIND[t.kind] || TASK_KIND.entscheid;
+      let choice = t.answer || '';
+      const note = h('textarea', { value: t.note || '', placeholder: t.options.length || t.kind === 'pruefen' ? 'Bemerkung (freiwillig)' : 'Deine Antwort', class: 'task-note' });
+      const optBox = h('div', { class: 'task-opts' });
+      const drawOpts = () => add(clear(optBox), t.options.map((o) => btn(o, () => { choice = choice === o ? '' : o; drawOpts(); }, 'task-opt' + (choice === o ? ' on' : ''))));
+      drawOpts();
+      const check = h('input', { type: 'checkbox', checked: done, title: done ? 'Wieder öffnen' : 'Als erledigt abhaken',
+        onchange: () => save(t, done ? { status: 'offen' } : { status: 'erledigt', answer: choice, note: note.value }, done ? 'Wieder offen.' : 'Erledigt.') });
+      const holder = h('div', {});
+      return h('div', { class: 'card task' + (done ? ' done' : '') },
+        h('div', { class: 'task-head' }, h('label', { class: 'task-check' }, check), h('div', { class: 'task-title' }, h('b', {}, t.title),
+          h('div', { class: 'row task-meta' }, badge(kindLabel, kindCls),
+            t.link ? h('a', { href: t.link, target: t.link.startsWith('#/') ? null : '_blank', rel: 'noopener', class: 'task-link' }, 'Öffnen →') : null,
+            done && t.processed_at ? badge('✓ Von Claude übernommen', 'good') : done ? badge('Wartet auf Claude', '') : null)),
+          btn('✎', () => { if (!holder.firstChild) holder.append(editForm(t)); }, 'ghost small')),
+        t.body ? h('div', { class: 'doc task-body' }, t.body.split(/\n[ \t]*\n+/).filter((b) => b.trim()).map((b) => renderBlock(b.trim()))) : null,
+        done
+          ? h('div', { class: 'task-answer' }, t.answer ? h('p', {}, h('b', {}, 'Entscheid: '), t.answer) : null, t.note ? h('p', {}, h('b', {}, 'Bemerkung: '), t.note) : null,
+            h('p', { class: 'muted small' }, 'Erledigt ' + fmtDate(t.done_at) + (t.done_name ? ' von ' + t.done_name : '')))
+          : [t.options.length ? optBox : null, note,
+            h('div', { class: 'row' }, btn(t.kind === 'pruefen' ? 'Geprüft, erledigt' : 'Entscheid speichern', () => {
+              if (t.options.length && !choice && !note.value.trim()) return toast('Bitte eine Antwort wählen oder eine Bemerkung schreiben.', true);
+              if (!t.options.length && t.kind !== 'pruefen' && !note.value.trim()) return toast('Bitte eine Antwort schreiben.', true);
+              save(t, { status: 'erledigt', answer: choice, note: note.value }, 'Gespeichert. Claude übernimmt es beim nächsten Abgleich.');
+            }, 'primary'))],
+        holder);
+    };
+    const areas = [...new Set(tasks.map(areaOf))];
+    if (taskArea && !areas.includes(taskArea)) taskArea = '';
+    const inArea = tasks.filter((t) => !taskArea || areaOf(t) === taskArea);
+    const open = inArea.filter((t) => t.status !== 'erledigt'), done = inArea.filter((t) => t.status === 'erledigt');
+    const list = taskTab === 'offen' ? open : done.slice().sort((a, b) => (b.done_at || '').localeCompare(a.done_at || ''));
+    const openIn = (a) => tasks.filter((t) => t.status !== 'erledigt' && (!a || areaOf(t) === a)).length;
+    const groups = [];
+    for (const t of list) { const g = t.grp || 'Allgemein'; let e = groups.find((x) => x[0] === g); if (!e) groups.push(e = [g, []]); e[1].push(t); }
+    const newHolder = h('div', {});
+    add(clear(main), [
+      header('Aufgaben', 'Was auf deinen Entscheid wartet. Antwort anklicken oder abhaken; Claude liest es beim nächsten Abgleich und führt Leistungsheft, Bugs und Ideen nach.',
+        btn('Neue Aufgabe', () => { if (!newHolder.firstChild) newHolder.append(editForm(null)); }, 'primary')),
+      h('div', { class: 'seg', style: 'margin-bottom:14px' },
+        btn('Offen (' + open.length + ')', () => { taskTab = 'offen'; tasksView(main); }, taskTab === 'offen' ? 'on' : ''),
+        btn('Erledigt (' + done.length + ')', () => { taskTab = 'erledigt'; tasksView(main); }, taskTab === 'erledigt' ? 'on' : '')),
+      areas.length > 1 ? h('div', { class: 'task-areas' }, [['', 'Alle'], ...areas.map((a) => [a, a])].map(([a, label]) =>
+        btn(label + ' (' + openIn(a) + ')', () => { taskArea = a; tasksView(main); }, 'task-area' + (taskArea === a ? ' on' : '')))) : null,
+      newHolder,
+      list.length ? groups.map(([g, items]) => h('section', { class: 'task-grp' }, h('h2', {}, g, h('span', { class: 'muted small' }, ' · ' + items.length)), items.map(card)))
+        : h('div', { class: 'card' }, h('p', { class: 'muted' }, taskTab === 'offen' ? 'Nichts offen. Alles entschieden.' : 'Noch nichts erledigt.'))]);
+  }
+  // Hinweis auf der Übersicht, solange Aufgaben offen sind (nur für Admins sichtbar).
+  async function homeView(main, parts) {
+    await dashboardView(main, parts);
+    // Der aktuelle Build gehört nach oben: gleich unter die Kopfzeile, über die ganze Breite.
+    const buildCard = [...main.querySelectorAll('.sc')].find((e) => e.textContent.trim().startsWith('Aktueller Build'));
+    const top = main.querySelector('.dash');
+    if (buildCard && top) { buildCard.classList.add('sc-top'); top.prepend(buildCard); }
+    if (!can('aufgaben')) return;
+    const hint = h('a', { href: '#/aufgaben', class: 'card taskhint', id: 'taskhint', style: bell.tasks ? '' : 'display:none' }, icon('check'),
+      h('span', {}, h('b', {}, bell.tasks === 1 ? '1 Aufgabe wartet auf dich' : bell.tasks + ' Aufgaben warten auf dich'), h('span', { class: 'muted' }, ' Entscheide und Prüfpunkte ansehen →')));
+    const head = main.querySelector('.head');
+    if (head) head.after(hint); else main.prepend(hint);
+  }
+
+  // Auf den Story-Seiten: Hinweis auf offene Story-Aufgaben (Fragen mit Vorschlägen, die Antworten wandern ins Dossier).
+  async function storyWithTasks(main, parts, book) {
+    await storyView(main, parts, book);
+    if (!can('aufgaben') || (book === 'story' && parts[0] === 'ideen')) return;
+    const hint = h('a', { href: '#/aufgaben/story', class: 'card taskhint', id: 'storyhint', style: bell.story ? '' : 'display:none' }, icon('check'),
+      h('span', {}, h('b', {}, storyHintText()), h('span', { class: 'muted' }, ' Fragen mit Vorschlägen beantworten, Claude schreibt die Antworten ins Dossier →')));
+    const head = main.querySelector('.head');
+    if (head) head.after(hint);
+  }
+
+  const VIEWS = { aufgaben: tasksView, test: playtestView, verbinden: linkGameView, '': homeView, cockpit: async (m, p) => { await cockpitView(m, p); await matchesCard(m); }, assets: assetsView, bugs: bugsView, ideen: ideasView, story: (m, p) => storyWithTasks(m, p, 'story'), welt: (m, p) => storyWithTasks(m, p, 'welt'), builds: buildsView, changelog: (m, p) => notesView(m, p, 'changelog'), uebergaben: (m, p) => notesView(m, p, 'uebergaben'), leistungsheft: (m, p) => notesView(m, p, 'leistungsheft'), team: teamView, konto: accountView, chat: chatView };
+
+  // ------------------------------------------------------------ Start
+
+  window.addEventListener('hashchange', render);
+  (async () => {
+    try { applyBrand(await api('GET', 'branding')); } catch (e) { applyBrand(); }
+    try { state.user = (await api('GET', 'me')).user; } catch (e) { state.user = null; }
+    render();
+  })();
+})();
