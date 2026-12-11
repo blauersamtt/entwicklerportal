@@ -1,0 +1,244 @@
+# Entwicklerportal
+
+**Ein Portal für kleine Spiel- und Softwareprojekte: Bugs, Ideen, Story, Builds und Testrunden an einem Ort – für dich und dein Testteam.**
+made by zerokool.ch · Lizenz: AGPL 3.0
+
+Das Portal ist entstanden, um ein Spiel zusammen mit Freunden zu entwickeln: Sie laden den neusten Build herunter, melden Fehler
+mit Bild, schlagen Ideen vor und schreiben an der Geschichte mit. Der Projektleiter sieht auf einen Blick, was offen ist.
+Du kannst es für dein eigenes Projekt aufsetzen, umbenennen, mit eigenem Logo versehen und nach Belieben umbauen.
+
+- **Keine Abhängigkeiten:** ein einziges Python-Programm (`server.py`) plus der Ordner `static`. Nur Python-Standardbibliothek,
+  kein Node, kein Build-Schritt, keine Datenbank-Installation (SQLite-Datei).
+- **Läuft überall:** lokal auf Windows, Linux, macOS, als Docker-Container, auf Unraid.
+- **Einrichtungsassistent:** Beim ersten Start führt er dich durch Admin-Konto, Name, Logo und Farbe.
+- **Sprache der Oberfläche:** Deutsch.
+
+## Was es kann
+
+| Bereich | Was drin ist |
+|---|---|
+| **Übersicht** | Was ist neu, was ist offen, Aktivität des Teams |
+| **Bugs** | Melden mit Bildern und Protokollen, Schweregrad, Priorität, Zuständige, Status, «Ich auch», eigene Filter, Kanban, Duplikate zusammenführen |
+| **Ideen** | Vorschlagen, abstimmen, diskutieren, einplanen oder ablehnen |
+| **Story und Weltdossier** | Kapitel im Editor schreiben; Mitarbeiter schlagen Änderungen pro Absatz vor, ein Admin nimmt an oder lehnt ab; Fassungen |
+| **Builds** | Pakete zum Herunterladen (die neusten drei bleiben), Notizen je Build, jede Meldung gehört zu einem Build |
+| **Testplan** | Prüfliste und Umfrage je Build |
+| **Aufgaben** | Offene Entscheide und Prüfpunkte für den Projektleiter zum Anklicken |
+| **Changelog, Übergaben, Leistungsheft** | Texte, die das Team lesen soll, mit Fassungen |
+| **Chat** | Kanäle fürs Team |
+| **Team** | Konten nur per Einladung oder direkt angelegt, Rollen (Admin, Mitarbeiter), Seitenrechte, Passwort-Links |
+| **Schnittstelle** | Alles geht auch per HTTP-Schnittstelle (`api/…`, Beschreibung unter `api/openapi.json`), mit API-Schlüsseln für Skripte und KI-Assistenten |
+| **Mitteilungen und Suche** | Glocke bei Statuswechseln und Kommentaren, Suche über alles |
+
+Einige Seiten («Cockpit», «Assets») und die Anbindung «Bug melden aus dem Spiel» werden über die Schnittstelle von
+eigenen Werkzeugen gefüllt. In einer neuen Installation sind sie leer, bis du selbst Daten schickst – oder du baust sie um.
+
+## Anpassen ohne Code
+
+Als Admin auf der Seite **Team → Erscheinungsbild** (und schon im Einrichtungsassistenten):
+
+- **Name des Portals** (Seitenkopf, Browser-Titel, Einladungen)
+- **Untertitel**
+- **Logo** (PNG, JPG oder WEBP, bis 1 MB; wird auch das Symbol im Browser-Tab)
+- **Akzentfarbe**
+- **Text auf der Anmeldeseite**
+- Helles oder dunkles Design wählt jede Person selbst.
+
+Fest eingebaut und nicht einstellbar ist nur die Fusszeile «made by zerokool.ch · AGPL 3.0 · Quellcode».
+
+---
+
+## Installation A: lokal (ohne Docker)
+
+### Voraussetzung
+
+Python **3.9 oder neuer**. Prüfen:
+
+```
+python --version
+```
+
+- **Windows:** von [python.org](https://www.python.org/downloads/) installieren und beim Installieren «Add python.exe to PATH» ankreuzen.
+- **Linux:** meist schon da (`python3 --version`), sonst z. B. `sudo apt install python3`.
+- **macOS:** von python.org oder `brew install python`.
+
+### Schritt für Schritt
+
+1. **Herunterladen:** oben auf «Code → Download ZIP» und entpacken, oder
+   ```
+   git clone https://github.com/blauersamtt/entwicklerportal.git
+   cd entwicklerportal
+   ```
+2. **Adresse einstellen:** Datei `standalone/start.bat` (Windows) bzw. `standalone/start.sh` (Linux, macOS) in einem Texteditor öffnen.
+   Wichtig ist `K9_URL`: die Adresse, unter der **deine Leute** das Portal im Browser öffnen. Daraus entstehen die Einladungslinks.
+   - Nur du auf diesem Rechner: `http://localhost:8090` (Vorgabe) passt.
+   - Andere im selben Netz: die Adresse deines Rechners, z. B. `http://192.168.1.20:8090`.
+3. **Starten:**
+   - Windows: `standalone\start.bat` doppelklicken.
+   - Linux, macOS: `sh standalone/start.sh`
+4. Im Fenster erscheint eine Zeile wie
+   ```
+   EINRICHTUNG: Noch kein Admin. Einrichtungscode: AbC…
+   Einrichtungslink: http://localhost:8090/#/einladung/AbC…
+   ```
+   Den **Einrichtungslink** im Browser öffnen (oder `http://localhost:8090` öffnen und den Code eintippen).
+   Derselbe Link steht in der Datei `standalone/data/ERSTER-ADMIN.txt`.
+5. Der **Einrichtungsassistent** führt dich durch: Admin-Konto anlegen → Name, Logo, Farbe → fertig.
+6. Unter **Team** deine Leute einladen.
+
+Das Portal läuft, solange das Fenster offen ist. Beenden mit `Strg+C` oder Fenster schliessen.
+
+### Andere im Netz zulassen
+
+- In der Firewall des Rechners den Port (Vorgabe 8090) für eingehende Verbindungen freigeben.
+- `K9_URL` auf die Adresse setzen, die die anderen eintippen (siehe Schritt 2), und neu starten.
+
+### Dauerhaft laufen lassen (Linux, systemd)
+
+`/etc/systemd/system/entwicklerportal.service`:
+
+```
+[Unit]
+Description=Entwicklerportal
+After=network.target
+
+[Service]
+User=portal
+WorkingDirectory=/opt/entwicklerportal
+Environment=K9_URL=http://192.168.1.20:8090
+Environment=K9_DATA=/var/lib/entwicklerportal
+ExecStart=/usr/bin/python3 /opt/entwicklerportal/server.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Dann `sudo systemctl enable --now entwicklerportal`. Den Einrichtungscode zeigt `journalctl -u entwicklerportal`.
+
+---
+
+## Installation B: Docker
+
+### Voraussetzung
+
+Docker mit Compose (Docker Desktop auf Windows/macOS, `docker` und `docker compose` auf Linux).
+
+### Mit Docker Compose (empfohlen)
+
+1. Repository holen:
+   ```
+   git clone https://github.com/blauersamtt/entwicklerportal.git
+   cd entwicklerportal/standalone
+   ```
+2. In `docker-compose.yml` die Zeile `K9_URL` auf die Adresse setzen, unter der deine Leute das Portal erreichen
+   (z. B. `http://192.168.1.20:8090`). Anderer Port: links in `"8090:8090"` ändern, z. B. `"9000:8090"`, und in `K9_URL` denselben Port nennen.
+3. Bauen und starten:
+   ```
+   docker compose up -d --build
+   ```
+4. Einrichtungscode ansehen:
+   ```
+   docker compose logs portal
+   ```
+   Den Einrichtungslink im Browser öffnen und dem Assistenten folgen.
+
+Die Daten liegen in `standalone/data` (Datenbank `portal.db`, Bilder, Builds).
+
+### Ohne Compose
+
+Im Hauptordner des Repositorys:
+
+```
+docker build -f standalone/Dockerfile -t entwicklerportal:latest .
+docker run -d --name entwicklerportal --restart unless-stopped \
+  -p 8090:8090 \
+  -e K9_URL=http://192.168.1.20:8090 \
+  -v /pfad/zu/daten:/data \
+  entwicklerportal:latest
+docker logs entwicklerportal
+```
+
+Der Container läuft als Benutzer `99:100`. Der Datenordner auf dem Host muss für ihn beschreibbar sein
+(`chown -R 99:100 /pfad/zu/daten`).
+
+### Unraid
+
+1. Repository auf den Server holen (Unraid-Terminal):
+   ```
+   cd /mnt/user/appdata
+   git clone https://github.com/blauersamtt/entwicklerportal.git entwicklerportal-src
+   cd entwicklerportal-src
+   docker build -f standalone/Dockerfile -t entwicklerportal:latest .
+   ```
+   (Ohne `git`: das ZIP von GitHub nach `/mnt/user/appdata/entwicklerportal-src` entpacken.)
+2. Vorlage kopieren:
+   ```
+   cp standalone/unraid-entwicklerportal.xml /boot/config/plugins/dockerMan/templates-user/
+   ```
+3. Im Unraid-Menü **Docker → Container hinzufügen**, unter «Vorlage» **Entwicklerportal** wählen.
+4. Prüfen: **Web-Port** (8090), **Daten** (`/mnt/user/appdata/entwicklerportal`), **Adresse** (z. B. `http://tower:8090` oder die IP des Servers). **Anwenden**.
+5. Beim Container auf das Symbol klicken → **Protokoll**: dort steht der Einrichtungslink. Öffnen und dem Assistenten folgen.
+
+`99:100` ist auf Unraid `nobody:users`, die Rechte im appdata-Ordner passen damit von selbst.
+
+### Aktualisieren
+
+```
+git pull
+docker compose up -d --build        # bzw. docker build … und Container neu starten
+```
+
+Die Daten im Volume bleiben erhalten; neue Tabellen legt das Portal beim Start selbst an.
+
+---
+
+## Einstellungen (Umgebungsvariablen)
+
+| Variable | Bedeutung | Vorgabe |
+|---|---|---|
+| `K9_URL` | Adresse, unter der die Leute das Portal erreichen, ohne Schrägstrich am Ende. Grundlage der Einladungslinks. | `http://localhost:8090` |
+| `K9_PORT` | Port, auf dem das Programm lauscht | `8090` |
+| `K9_DATA` | Datenordner (Datenbank, Bilder, Builds) | `data` neben `server.py`, im Container `/data` |
+| `K9_NAME` | Name des Portals, solange im Portal keiner eingestellt ist | `Mein Projekt` in den Startskripten |
+| `K9_BUILDS` | Eigener Ordner für die Build-Pakete | `<Daten>/builds` |
+| `K9_SENDMAIL` | Pfad zu `sendmail` für Einladungen per Mail (freiwillig; ohne verschickst du die Links selbst) | `/usr/sbin/sendmail` |
+| `K9_MAIL_FROM` | Absender der Mails | `noreply@<Host aus K9_URL>` |
+
+## Betrieb
+
+- **Sicherung:** den Datenordner kopieren, am sichersten bei gestopptem Portal.
+- **Aus dem Internet erreichbar:** Das Portal spricht selbst nur HTTP. Setze einen Reverse-Proxy mit HTTPS davor
+  (Caddy, Nginx Proxy Manager, Traefik oder ein Tunnel) und stelle `K9_URL` auf die öffentliche `https://`-Adresse.
+  Ohne HTTPS gehören Anmeldungen nicht ins Internet.
+- **Kein Admin mehr da / Passwort verloren:** Portal stoppen, starten – gibt es keinen aktiven Admin, erscheint wieder
+  ein Einrichtungscode im Protokoll und in `ERSTER-ADMIN.txt`.
+
+## Für dich umbauen
+
+Der Code ist bewusst einfach gehalten, damit man ihn ändern kann:
+
+| Datei | Inhalt |
+|---|---|
+| `server.py` | Alles Serverseitige: Tabellen (Abschnitt `SCHEMA`), Schnittstelle (Funktion `dispatch`, ein `case` je Endpunkt), Anmeldung, Dateien |
+| `static/app.js` | Die ganze Oberfläche in reinem JavaScript: Navigation (`NAV`), eine Funktion je Seite (`…View`), Tabelle `VIEWS` |
+| `static/style.css` | Aussehen; Farben als CSS-Variablen ganz oben (`:root`), helles Design unter `[data-theme="light"]` |
+| `static/editor.js`, `widgets.js`, `dictate.js`, `theme.js` | Texteditor, Schaubilder, Diktieren, Design-Umschalter |
+| `standalone/` | Startskripte, Dockerfile, Compose-Datei, Unraid-Vorlage |
+
+Typische Umbauten:
+
+- **Seite ausblenden:** Eintrag aus `NAV` in `app.js` nehmen.
+- **Eigene Seite:** Funktion `meineView(main)` schreiben, in `VIEWS` und `NAV` eintragen; dazu ein `case` in `dispatch`.
+- **Begriffe ändern** (z. B. «Story» → «Dokumentation»): Texte in `app.js` anpassen.
+- **Andere Sprache:** Die Texte stehen direkt im Code; es gibt keine Sprachdateien.
+
+Nach einer Änderung genügt ein Neustart des Programms bzw. `docker compose up -d --build`.
+
+## Lizenz
+
+GNU Affero General Public License, Version 3 (`AGPL-3.0-only`), siehe `LICENSE` und `NOTICE.md`.
+
+Kurz: benutzen, ändern und weitergeben ist erlaubt. Wer eine veränderte Fassung weitergibt oder anderen übers Netz
+anbietet, stellt sie ebenfalls unter die AGPL 3.0 und bietet den Quelltext an – der Link «Quellcode» in der Fusszeile
+erledigt das. Der Hinweis **«made by zerokool.ch»** bleibt in jeder Fassung erhalten.

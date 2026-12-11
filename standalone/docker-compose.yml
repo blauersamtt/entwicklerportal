@@ -1,0 +1,15 @@
+# Start aus dem Ordner "Portal/standalone":  docker compose up -d --build
+services:
+  portal:
+    build:
+      context: ..
+      dockerfile: standalone/Dockerfile
+    image: entwicklerportal:latest
+    container_name: entwicklerportal
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      K9_URL: "http://localhost:8090"       # Adresse, unter der die Leute das Portal erreichen (fuer Einladungslinks)
+    volumes:
+      - ./data:/data                        # Datenbank, Bilder, Spielpakete: diesen Ordner sichern
