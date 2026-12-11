@@ -1,0 +1,7 @@
+.git
+data
+standalone/data
+**/__pycache__
+*.pyc
+*.db
+dist

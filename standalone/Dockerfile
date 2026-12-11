@@ -1,4 +1,4 @@
-# Entwicklerportal als Container. Bauen aus dem Ordner "Portal":
+# Dominion Entwicklerportal als Container. Bauen aus dem Hauptordner des Repositorys:
 #   docker build -f standalone/Dockerfile -t entwicklerportal .
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
@@ -10,8 +10,10 @@ WORKDIR /app
 COPY server.py /app/server.py
 COPY static /app/static
 # Lizenz und Installationsdateien gehoeren zum Quelltext, den das Portal ueber den Link "Quellcode" anbietet (AGPL 3.0).
-COPY LICENSE /app/LICENSE
+COPY LICENSE NOTICE.md README.md README.en.md /app/
 COPY standalone /app/standalone
+COPY docs /app/docs
+COPY tools /app/tools
 # Das Portal braucht nur die Python-Standardbibliothek. Eigener Benutzer, Daten liegen im Volume /data.
 RUN useradd --uid 99 --gid 100 --no-create-home --shell /usr/sbin/nologin portal 2>/dev/null || true \
  && mkdir -p /data && chown 99:100 /data

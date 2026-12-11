@@ -1,4 +1,4 @@
-# Entwicklerportal
+# Dominion Entwicklerportal
 
 **Ein Portal für kleine Spiel- und Softwareprojekte: Bugs, Ideen, Story, Builds und Testrunden an einem Ort – für dich und dein Testteam.**
 made by zerokool.ch · Lizenz: AGPL 3.0 · 🇬🇧 [English README](README.en.md)
@@ -144,7 +144,13 @@ Docker mit Compose (Docker Desktop auf Windows/macOS, `docker` und `docker compo
    ```
    Den Einrichtungslink im Browser öffnen und dem Assistenten folgen.
 
-Die Daten liegen in `standalone/data` (Datenbank `portal.db`, Bilder, Builds).
+Die Daten (Datenbank `portal.db`, Bilder, Builds) liegen im Docker-Volume `portal-data`. Sichern:
+
+```
+docker run --rm -v standalone_portal-data:/data -v "$PWD":/backup alpine tar czf /backup/portal-daten.tar.gz -C /data .
+```
+
+Lieber ein gewöhnlicher Ordner? In `docker-compose.yml` steht die Variante mit `./data`; den Ordner vorher anlegen und dem Container-Benutzer geben (`mkdir -p data && sudo chown 99:100 data`), sonst kann das Portal nicht schreiben.
 
 ### Ohne Compose
 
