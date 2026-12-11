@@ -1,7 +1,7 @@
 # Entwicklerportal
 
 **Ein Portal für kleine Spiel- und Softwareprojekte: Bugs, Ideen, Story, Builds und Testrunden an einem Ort – für dich und dein Testteam.**
-made by zerokool.ch · Lizenz: AGPL 3.0
+made by zerokool.ch · Lizenz: AGPL 3.0 · 🇬🇧 [English README](README.en.md)
 
 Das Portal ist entstanden, um ein Spiel zusammen mit Freunden zu entwickeln: Sie laden den neusten Build herunter, melden Fehler
 mit Bild, schlagen Ideen vor und schreiben an der Geschichte mit. Der Projektleiter sieht auf einen Blick, was offen ist.
@@ -11,7 +11,8 @@ Du kannst es für dein eigenes Projekt aufsetzen, umbenennen, mit eigenem Logo v
   kein Node, kein Build-Schritt, keine Datenbank-Installation (SQLite-Datei).
 - **Läuft überall:** lokal auf Windows, Linux, macOS, als Docker-Container, auf Unraid.
 - **Einrichtungsassistent:** Beim ersten Start führt er dich durch Admin-Konto, Name, Logo und Farbe.
-- **Sprache der Oberfläche:** Deutsch.
+- **Zweisprachig:** Deutsch und Englisch, umschaltbar mit einem Klick; die Vorgabe folgt der Browsersprache.
+- **KI-Anschluss:** Claude, ChatGPT, Gemini und andere arbeiten über MCP oder die REST-Schnittstelle mit – siehe [docs/KI-ANBINDUNG.md](docs/KI-ANBINDUNG.md).
 
 ## Was es kann
 
@@ -27,7 +28,7 @@ Du kannst es für dein eigenes Projekt aufsetzen, umbenennen, mit eigenem Logo v
 | **Changelog, Übergaben, Leistungsheft** | Texte, die das Team lesen soll, mit Fassungen |
 | **Chat** | Kanäle fürs Team |
 | **Team** | Konten nur per Einladung oder direkt angelegt, Rollen (Admin, Mitarbeiter), Seitenrechte, Passwort-Links |
-| **Schnittstelle** | Alles geht auch per HTTP-Schnittstelle (`api/…`, Beschreibung unter `api/openapi.json`), mit API-Schlüsseln für Skripte und KI-Assistenten |
+| **Schnittstelle und KI** | Alles geht auch per HTTP-Schnittstelle (`api/…`, Beschreibung unter `api/openapi.json`) und per MCP (`api/mcp`), mit API-Schlüsseln für Skripte und KI-Assistenten |
 | **Mitteilungen und Suche** | Glocke bei Statuswechseln und Kommentaren, Suche über alles |
 
 Einige Seiten («Cockpit», «Assets») und die Anbindung «Bug melden aus dem Spiel» werden über die Schnittstelle von
@@ -42,7 +43,7 @@ Als Admin auf der Seite **Team → Erscheinungsbild** (und schon im Einrichtungs
 - **Logo** (PNG, JPG oder WEBP, bis 1 MB; wird auch das Symbol im Browser-Tab)
 - **Akzentfarbe**
 - **Text auf der Anmeldeseite**
-- Helles oder dunkles Design wählt jede Person selbst.
+- Helles oder dunkles Design und die Sprache (Deutsch/English) wählt jede Person selbst.
 
 Fest eingebaut und nicht einstellbar ist nur die Fusszeile «made by zerokool.ch · AGPL 3.0 · Quellcode».
 
@@ -193,6 +194,21 @@ Die Daten im Volume bleiben erhalten; neue Tabellen legt das Portal beim Start s
 
 ---
 
+## KI-Assistenten anbinden
+
+Das Portal bringt einen MCP-Anschluss (`<Adresse>/api/mcp`) und eine OpenAPI-Beschreibung (`<Adresse>/api/openapi.json`) mit.
+Kurzfassung:
+
+1. Unter **Team** ein Konto für die KI anlegen (Rolle Mitarbeiter empfohlen).
+2. Unter **Team → KI-Zugänge** einen Schlüssel erzeugen.
+3. Im KI-Programm eintragen, zum Beispiel Claude Code:
+   ```
+   claude mcp add --transport http portal https://DEIN-PORTAL/api/mcp --header "X-Api-Key: DEIN-SCHLÜSSEL"
+   ```
+
+Die ausführliche Anleitung für Claude (Code, Desktop, claude.ai), ChatGPT (eigener GPT, Connector), Gemini (CLI, API),
+Cursor, VS Code und eigene Skripte steht in **[docs/KI-ANBINDUNG.md](docs/KI-ANBINDUNG.md)**.
+
 ## Einstellungen (Umgebungsvariablen)
 
 | Variable | Bedeutung | Vorgabe |
@@ -213,6 +229,7 @@ Die Daten im Volume bleiben erhalten; neue Tabellen legt das Portal beim Start s
   Ohne HTTPS gehören Anmeldungen nicht ins Internet.
 - **Kein Admin mehr da / Passwort verloren:** Portal stoppen, starten – gibt es keinen aktiven Admin, erscheint wieder
   ein Einrichtungscode im Protokoll und in `ERSTER-ADMIN.txt`.
+- **E-Mails** (Einladungen, Passwort-Links) verschickt das Portal derzeit auf Deutsch.
 
 ## Für dich umbauen
 
@@ -224,6 +241,9 @@ Der Code ist bewusst einfach gehalten, damit man ihn ändern kann:
 | `static/app.js` | Die ganze Oberfläche in reinem JavaScript: Navigation (`NAV`), eine Funktion je Seite (`…View`), Tabelle `VIEWS` |
 | `static/style.css` | Aussehen; Farben als CSS-Variablen ganz oben (`:root`), helles Design unter `[data-theme="light"]` |
 | `static/editor.js`, `widgets.js`, `dictate.js`, `theme.js` | Texteditor, Schaubilder, Diktieren, Design-Umschalter |
+| `static/i18n.js`, `static/lang-en.js` | Sprachumschaltung und englische Texte |
+| `tools/` | Hilfsskripte: neue Texte im Code für die Übersetzung markieren |
+| `docs/` | Anleitung zur KI-Anbindung |
 | `standalone/` | Startskripte, Dockerfile, Compose-Datei, Unraid-Vorlage |
 
 Typische Umbauten:
@@ -231,7 +251,8 @@ Typische Umbauten:
 - **Seite ausblenden:** Eintrag aus `NAV` in `app.js` nehmen.
 - **Eigene Seite:** Funktion `meineView(main)` schreiben, in `VIEWS` und `NAV` eintragen; dazu ein `case` in `dispatch`.
 - **Begriffe ändern** (z. B. «Story» → «Dokumentation»): Texte in `app.js` anpassen.
-- **Andere Sprache:** Die Texte stehen direkt im Code; es gibt keine Sprachdateien.
+- **Weitere Sprache:** Deutsch ist die Quellsprache im Code; jeder sichtbare Text steht in `T('…')`. `static/lang-en.js` kopieren (z. B. als `lang-fr.js`), die Werte übersetzen, die Datei in `index.html` laden und in `static/i18n.js` unter `LANGS` eintragen. Fehlt eine Übersetzung, erscheint der deutsche Text.
+- **Neue Texte:** Im Code einfach deutsch schreiben, dann `python tools/i18n_wrap.py static/app.js` laufen lassen (setzt `T('…')` um neue Texte) und die englische Fassung in `lang-en.js` ergänzen.
 
 Nach einer Änderung genügt ein Neustart des Programms bzw. `docker compose up -d --build`.
 

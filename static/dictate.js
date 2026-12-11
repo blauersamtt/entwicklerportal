@@ -5,13 +5,13 @@
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return;
 
-  const IDLE = '🎤 Diktieren';
+  const IDLE = T('🎤 Diktieren');
   const ERRORS = {
-    'not-allowed': 'Das Mikrofon ist für diese Seite nicht erlaubt. Im Browser links neben der Adresse freigeben.',
-    'service-not-allowed': 'Die Spracherkennung ist in diesem Browser gesperrt.',
-    'audio-capture': 'Kein Mikrofon gefunden.',
-    network: 'Die Spracherkennung ist gerade nicht erreichbar. In Chrome oder Edge klappt es am besten.',
-    'language-not-supported': 'Deutsch wird von der Spracherkennung dieses Browsers nicht unterstützt.',
+    'not-allowed': T('Das Mikrofon ist für diese Seite nicht erlaubt. Im Browser links neben der Adresse freigeben.'),
+    'service-not-allowed': T('Die Spracherkennung ist in diesem Browser gesperrt.'),
+    'audio-capture': T('Kein Mikrofon gefunden.'),
+    network: T('Die Spracherkennung ist gerade nicht erreichbar. In Chrome oder Edge klappt es am besten.'),
+    'language-not-supported': T('Deutsch wird von der Spracherkennung dieses Browsers nicht unterstützt.'),
   };
   let active = null;
 
@@ -46,7 +46,7 @@
   function start(ta, btn, hint) {
     const rec = new SR();
     const me = { rec, wanted: true, failed: false };
-    rec.lang = 'de-CH';
+    rec.lang = T(k9Lang.locale);
     rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = (ev) => {
@@ -55,13 +55,13 @@
         if (ev.results[i].isFinal) insert(ta, ev.results[i][0].transcript);
         else interim += ev.results[i][0].transcript;
       }
-      hint.textContent = interim || 'Sprich jetzt …';
+      hint.textContent = interim || T('Sprich jetzt …');
     };
     rec.onerror = (ev) => {
       if (ev.error === 'no-speech' || ev.error === 'aborted') return;
       me.failed = true;
       me.wanted = false;
-      hint.textContent = ERRORS[ev.error] || 'Diktieren hat nicht geklappt (' + ev.error + ').';
+      hint.textContent = ERRORS[ev.error] || T('Diktieren hat nicht geklappt (') + ev.error + ').';
     };
     rec.onend = () => {
       // Der Browser beendet nach einer Sprechpause von selbst; solange gewünscht, weiterhören.
@@ -75,9 +75,9 @@
     };
     active = me;
     btn.classList.add('on');
-    btn.textContent = '■ Diktat beenden';
-    hint.textContent = 'Sprich jetzt …';
-    try { rec.start(); } catch (e) { me.wanted = false; hint.textContent = 'Diktieren hat nicht geklappt.'; rec.onend(); }
+    btn.textContent = T('■ Diktat beenden');
+    hint.textContent = T('Sprich jetzt …');
+    try { rec.start(); } catch (e) { me.wanted = false; hint.textContent = T('Diktieren hat nicht geklappt.'); rec.onend(); }
     ta.focus();
   }
 
@@ -91,7 +91,7 @@
     btn.type = 'button';
     btn.className = 'mic';
     btn.textContent = IDLE;
-    btn.title = 'Text sprechen statt tippen. Satzzeichen ansagen: «Punkt», «Komma», «neue Zeile».';
+    btn.title = T('Text sprechen statt tippen. Satzzeichen ansagen: «Punkt», «Komma», «neue Zeile».');
     btn.onclick = (ev) => {
       ev.preventDefault();
       const mine = btn.classList.contains('on');
