@@ -24,7 +24,7 @@ Du musst nicht alles einrichten. Der Installer fragt bei jedem Werkzeug, ob du e
 
 ## Was du selbst mitbringen musst
 
-- **Python 3.9 oder neuer** (kostenlos, Schritt 1).
+- **Python 3.9 oder neuer** (kostenlos, Schritt 1). Das Portal selbst braucht 3.10; die Werkzeuge laufen schon ab 3.9.
 - **Einen Schlüssel aus dem Portal** (Schritt 2).
 - **Dein KI-Werkzeug**, wenn ein Agent arbeiten soll: z. B. Claude Code (`claude`), Codex (`codex`) oder ein lokales Modell
   mit Ollama. Es muss auf deinem Rechner installiert und angemeldet sein. Gildwerk benutzt dein eigenes Abo; es schickt
@@ -51,12 +51,15 @@ Oder von https://www.python.org/downloads/ herunterladen; beim Installieren unbe
 ## Schritt 2: Schlüssel im Portal holen
 
 1. Im Portal oben rechts das richtige Projekt wählen.
-2. Seite **Anbindung** öffnen, Abschnitt «3. KI-Agenten».
-3. **«Schlüssel für Agenten erzeugen»** drücken und den Schlüssel kopieren. Er wird nur dieses eine Mal angezeigt.
+2. Oben rechts auf dein **Profilbild** klicken und **Meinen Agenten verbinden** wählen (oder Seite **Agenten** › bei deinem
+   Agenten **Schlüssel erzeugen**).
+3. Den Schlüssel kopieren. Er wird nur dieses eine Mal angezeigt.
 
-Der Schlüssel hat die Rechte deines Kontos in diesem Projekt. Für KI-Verbrauch, Testrechner, A.I Testspieler,
-Memory-Abgleich und Gesamtbild braucht es den Schlüssel eines **Admins**. Leg den Schlüssel nie ins Repo, nie ins Spiel
-und schick ihn niemandem – jeder Entwickler erzeugt seinen eigenen.
+Ein **Agenten-Schlüssel** hat die Seitenrechte deines Kontos in diesem Projekt, aber nie Admin-Rechte. Das genügt für alle
+Werkzeuge: Runner und Brücke brauchen die Seite KI-Aufträge, Memory-Abgleich die Seite Memory, Testrechner die Seite
+Testrechner, A.I Testspieler die Seite A.I Testspieler, Gesamtbild die Seite Gesamtbild. Welche Seiten dein Konto hat, legt
+ein Admin unter Team › Rollen & Rechte fest. Leg den Schlüssel nie ins Repo, nie ins Spiel und schick ihn niemandem – jeder
+Entwickler erzeugt seinen eigenen.
 
 ## Schritt 3: Installer holen und starten
 
@@ -91,11 +94,23 @@ Der Installer prüft zuerst Python und kopiert die Werkzeuge nach `<Benutzerordn
 Die Antworten stehen danach in `<Benutzerordner>/.gildwerk/config.json`. Diese Datei gehört nur dir; sie liegt nicht im
 Repo und wird nie hochgeladen.
 
+**Ohne Fragen (für Skripte und Testrechner):** Den Schlüssel in die Umgebungsvariable `GILDWERK_KEY` legen (nie in die
+Befehlszeile) und den Installer so starten:
+
+```
+install.cmd -Unbeaufsichtigt -Url https://portal.example.com -Werkzeuge runner,memory -Aufgaben runner
+bash install.sh --unbeaufsichtigt --url https://portal.example.com --werkzeuge runner,memory --dienste runner
+```
+
+Weitere Angaben: `-Projekt`/`--projekt`, `-Name`/`--name`. Fehlt etwas Nötiges, bricht der Installer mit einer Meldung ab,
+statt zu warten. Dasselbe direkt: `python gildwerk_config.py einrichten --ja --werkzeuge runner,memory`.
+
 ## Schritt 5: Prüfen, ob alles läuft
 
 **So siehst du, dass es läuft:**
 
-1. Am Ende des Installers erscheint `OK  Angemeldet als <dein Name> (admin)` und `Alles bereit.`
+1. Am Ende des Installers prüft er jedes eingerichtete Werkzeug: `OK  <Werkzeug> …` oder `--  <Werkzeug> … – geht nicht: <Grund>`
+   (z. B. fehlt dem Konto eine Seite). Zum Schluss steht `Bereit fuer die eingerichteten Werkzeuge.`
 2. Später jederzeit: im Ordner `<Benutzerordner>/.gildwerk` doppelt auf `start-pruefen.cmd` klicken (Mac/Linux: `bash ~/.gildwerk/start-pruefen.sh`).
 3. Automatisch gestartete Werkzeuge: Windows › Aufgabenplanung › Ordner **Gildwerk** › Status «Wird ausgeführt». Linux: `systemctl --user status 'gildwerk-*'`. Mac: `launchctl list | grep gildwerk`.
 4. Protokolle: `<Benutzerordner>/.gildwerk/logs/<werkzeug>.log` – dort steht jede Aktion mit Uhrzeit.
@@ -162,7 +177,7 @@ zustimmst. Danach den Schlüssel im Portal zurücknehmen (Team › KI-Zugänge).
 | «Keine Verbindung eingerichtet» | `start-einrichten` ausführen bzw. den Installer noch einmal. |
 | «Portal nicht erreichbar» | Adresse im Browser testen. Stimmt `https://` und der Name? Läuft das Portal? Firmen-VPN nötig? |
 | «Der Schlüssel wird nicht angenommen» / «Fehler 401» | Schlüssel falsch kopiert, gelöscht oder von einem anderen Portal: neuen erzeugen und `start-einrichten` ausführen. |
-| «Fehler 403 … keine Rechte» | Ein Spielschlüssel oder ein Schlüssel ohne Admin-Rechte. Einen Agentenschlüssel eines Admins nehmen. |
+| «Fehler 403 … keine Rechte» | Ein Spielschlüssel, oder deinem Konto fehlt die Seite des Werkzeugs. `start-pruefen` zeigt, welche; ein Admin gibt sie unter Team › Rollen & Rechte frei. |
 | «Fehler 404 … Weg nicht gefunden» | Das Portal ist älter als die Werkzeuge, oder der Kurzname des Projekts ist falsch. |
 | «Für runner fehlt die Einstellung cmd» | `gildwerk_config.py setzen runner.cmd "claude -p"` oder `start-einrichten`. |
 | Aufgabe in der Aufgabenplanung startet nicht | Protokoll `logs/<werkzeug>.log` lesen; das Fenster `start-<werkzeug>` von Hand starten und die Meldung lesen. |

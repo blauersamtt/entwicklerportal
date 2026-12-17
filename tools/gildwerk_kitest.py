@@ -94,6 +94,17 @@ def once(cmd):
     return True
 
 
+def beat_forever():
+    """<gw-runde3:ktbeat> Herzschlag jede Minute, auch waehrend ein Spiel laeuft: Das Portal zeigt «verbunden» und gibt
+    «Neuer Auftrag» und «Jetzt spielen» frei."""
+    while True:
+        try:
+            call("POST", "kitest/herzschlag", {"rechner": socket.gethostname()})
+        except BaseException:  # call() beendet bei Fehlern mit SystemExit; der Herzschlag darf den Spieler nie stoppen
+            pass
+        time.sleep(60)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cmd", help="Spieler-Befehl je Durchlauf")
@@ -106,6 +117,9 @@ def main():
         return
     if not a.cmd:
         ap.error("--cmd fehlt")
+    if a.dauernd:
+        import threading
+        threading.Thread(target=beat_forever, daemon=True).start()
     while True:
         if not once(a.cmd) and not a.dauernd:
             print("Nichts freigegeben.")

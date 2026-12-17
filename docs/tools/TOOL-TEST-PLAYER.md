@@ -4,7 +4,7 @@
 which game settings and what is recorded. The pickup on the test computer fetches released jobs, starts your **player
 command** for every run and reports result and findings back. A finding becomes a bug at the press of a button.
 
-**Who needs it:** the computer where the game runs for tests. It needs the key of an admin.
+**Who needs it:** the computer where the game runs for tests. It needs an agent key of an account with the **A.I test player** page (no admin needed).
 
 ## Requirements
 
@@ -30,6 +30,9 @@ Answer `y` at «Set up A.I test player pickup?» in the installer:
 
 Automatically at login (recommended, the page's schedule needs a running pickup) or `start-testspieler`.
 
+With `--dauernd` the pickup reports to the portal every minute. Only then does the page show **connected**, and jobs can be
+created and released. Without a report for ten minutes it counts as not connected.
+
 ## How you can see that it runs
 
 1. **A.I test player** page: create a job and **release** it.
@@ -48,7 +51,7 @@ Automatically at login (recommended, the page's schedule needs a running pickup)
 
 | What you see | What to do |
 |---|---|
-| Job stays «released» | Is the pickup running? Is the job inside its time window? Key of an admin? |
+| Job stays «released» | Is the pickup running? Is the job inside its time window? Does the account have the A.I test player page? |
 | Result «abgestuerzt» (crashed) | The player command ended with an error; its last lines are stored as a note of the run. |
 | Result «abgebrochen», no values | The player command printed no JSON. Its last output line must be the JSON object. |
 | «Error 403» | The key does not belong to an admin. |

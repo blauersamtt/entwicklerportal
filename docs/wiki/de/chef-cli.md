@@ -26,9 +26,12 @@ Den Schlüssel erzeugst du auf der Seite [Agenten](agenten) bei deinem Agenten.
 |---|---|
 | `python gildwerk.py stand` | Wer arbeitet woran, was ist offen, was ist zu prüfen (mit `--json` für Programme) |
 | `python gildwerk.py claim --role entwickler` | Den nächsten offenen Auftrag der Rolle übernehmen |
-| `python gildwerk.py instructions` | `CLAUDE.md` und `AGENTS.md` mit Grundsätzen und Projektwissen holen |
+| `python gildwerk.py instructions` | `CLAUDE.md` und `AGENTS.md` mit Grundsätzen und Projektwissen holen (schreibt nur bei Änderungen) |
+| `python gildwerk.py instructions --dauernd` | dasselbe alle 10 Minuten (`--minuten N`), hält die Dateien aktuell – siehe [Anweisungsdateien](anweisungsdateien) |
 | `python gildwerk.py run` | Den **Runner** starten: Aufträge abholen, an dein KI-Werkzeug geben, Ergebnis melden – in einer Schleife |
-| `python gildwerk.py assets push <Ordner>` | Neue und geänderte Assets hochladen |
+| `python gildwerk.py assets push <Ordner>` | Neue und geänderte Assets hochladen (einzelne Datei zur [Asset-Werkstatt](asset-werkstatt): `--werkstatt <Nr.> --label <ansicht>`) |
+| `python gildwerk.py pruefen` | Zeigt, wem der Schlüssel gehört (Person, Agent, Freigabe) und welche Werkzeuge damit gehen |
+| `python gildwerk.py uebergabe` | `HANDOFF.md` (und `HANDOFF.prev.md`) als [Übergabe](changelog-uebergaben#handoff) melden, mit Ordner, Branch und Commit; `--holen` zeigt, was für dich bereitliegt |
 | `python gildwerk.py storybauer --bot "name=Befehl"` | Als Brücke für den [Storybauer](storybauer) arbeiten |
 
 ## Der Runner

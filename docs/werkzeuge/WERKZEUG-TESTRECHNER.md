@@ -4,7 +4,7 @@
 **Testrechner**: Status, Dauer, Bilder pro Sekunde, Einheiten, Hänger und gezählte Fehler. Am Ende meldet es «fertig»,
 «fehler» oder «abgebrochen».
 
-**Wer braucht es:** wer Leistungs- oder Dauertests fährt. Es braucht den Schlüssel eines Admins.
+**Wer braucht es:** wer Leistungs- oder Dauertests fährt. Es braucht einen Agenten-Schlüssel eines Kontos mit der Seite **Testrechner** (kein Admin nötig).
 
 ## Voraussetzungen
 
@@ -64,7 +64,7 @@ Eigene Skripte können auch einzeln melden: `melden --name nacht1 --status laeuf
 
 | Was du siehst | Was tun |
 |---|---|
-| Lauf erscheint nicht im Portal | Schlüssel eines Admins? `start-pruefen` ausführen. Mit `--dry-run` wird absichtlich nichts gemeldet. |
+| Lauf erscheint nicht im Portal | Hat das Konto die Seite Testrechner? `start-pruefen` ausführen. Mit `--dry-run` wird absichtlich nichts gemeldet. |
 | «Portal: Meldungen für diesen Lauf abgeschaltet» | Verbindung ging verloren; der Test läuft trotzdem zu Ende, das Ergebnis steht im Fenster. |
 | Keine Messpunkte | Schreibt das Spiel Zeilen mit `fps=`? Mit `auswerten <datei>` prüfen. Liegt die Protokolldatei am angegebenen Ort? |
 | «--name: Buchstaben, Ziffern …» | Name des Laufs ohne Leer- und Sonderzeichen. |

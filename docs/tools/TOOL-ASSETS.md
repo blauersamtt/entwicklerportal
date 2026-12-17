@@ -21,6 +21,16 @@ Then upload for real (without `--dry-run`). More options:
 
 The tools read address and key from your settings (`~/.gildwerk/config.json`).
 
+**Asset workshop:** a single file goes up as a new version of a workshop asset – concept images with the view as label, 3D
+models (FBX, GLB, OBJ) without:
+
+```
+python ~/.gildwerk/werkzeuge/gildwerk.py assets push vorne.png --werkstatt 12 --label vorne --job 34
+python ~/.gildwerk/werkzeuge/gildwerk.py assets push anchor.fbx --werkstatt 12 --job 35
+```
+
+The numbers are in the workshop job. More in the wiki article "Asset workshop".
+
 ## How you can see that it runs
 
 1. The dry run shows «wuerde hochladen (neu): …» (would upload, new) for every new file.

@@ -48,7 +48,7 @@ python tools/wiki_check.py
 python tools/wiki_build.py
 ```
 
-The finished wiki is in `dist/wiki/`. To look at it: `python -m http.server 8000 -d dist/wiki` and open `http://127.0.0.1:8000`.
+The finished wiki is in `dist/wiki/`. To look at it: `python -m http.server 8000 --bind 127.0.0.1 -d dist/wiki` and open `http://127.0.0.1:8000`.
 
 ## Redoing the screenshots
 

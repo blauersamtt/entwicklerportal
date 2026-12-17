@@ -10,13 +10,18 @@ Measures play time per session and reports it to a Gildwerk portal, the same way
   events  optional counters               POST <PORTAL>/api/game/events   {"session": ..., "events": [{"name": "level_start", "value": 1}]}
 
 Fields of game/session: session (random id), seconds (played, without pause/background), open_seconds (game open),
-build, version, platform, engine, errors (count), matches (count), player (shown name, optional), test (true = trial run).
+build, version, platform, engine, errors (count), matches (count), player (shown name, optional), test (true = trial run),
+started (UTC start of the session, e.g. 2026-12-17T09:30:00Z; reports sent later from the queue keep their real date).
+Each event carries an id: sent twice (e.g. after a timeout), it is counted once.
 
 Key: the key the player got when linking the game (F8 > connect); for internal test builds the restricted game key of the
-project is fine. Never put any other key into a game. Without network, reports are kept in a queue file and sent later.
+project is fine. Never put any other key into a game. Without network, reports are kept in a queue file and sent later,
+always in their original order (a report never overtakes an older one, so events never arrive before their session start).
+end() works the same: offline, the end report waits in the queue and the session is closed correctly at the next start.
+Time uses time.monotonic(); gaps longer than 5 minutes (standby, debugger) are not counted.
 Privacy: Telemetry(..., enabled=False) or set_enabled(False) sends nothing and deletes the queue.
 
-  python gildwerk_telemetry.py --url http://localhost:8080 --key <GAME_KEY> --seconds 70 --test
+  python gildwerk_telemetry.py --url http://localhost:8090 --key <GAME_KEY> --seconds 70 --test
 """
 import argparse
 import json
@@ -29,6 +34,7 @@ import urllib.request
 import uuid
 
 QUEUE_MAX = 200
+MAX_GAP = 300.0  # seconds; longer gaps (standby, debugger) are not counted
 
 
 class Telemetry:
@@ -40,12 +46,15 @@ class Telemetry:
         self.folder = folder
         self.enabled = bool(enabled)
         self.session = ""
-        self.started = self.played = 0.0
+        self.started = self.played = self.opened = 0.0
+        self.started_utc = ""  # wall clock of the session start (UTC), for reports delivered later
         self.paused = False
         self._last = 0.0
         self.errors = self.matches = 0
         self._stop = threading.Event()
         self._lock = threading.Lock()
+        self._io = threading.RLock()  # one report at a time: keeps the order and the queue file consistent
+        self._thread = None
 
     # ---------- files: queue (offline buffer) and marker (crash detection)
     def _path(self, name):
@@ -116,26 +125,36 @@ class Telemetry:
             return False
 
     def _send(self, path, body):
+        """True = delivered (or rejected for good). Older queued reports always go first."""
         if not self.enabled or not self.key:
             return False
-        if self._post(path, body):
-            self._queue_flush()
-            return True
-        self._queue_add(path, body)
-        return False
+        with self._io:
+            if os.path.isfile(self._path("gildwerk_queue.jsonl")):
+                self._queue_add(path, body)
+                self._queue_flush()
+                return not os.path.isfile(self._path("gildwerk_queue.jsonl"))
+            if self._post(path, body):
+                return True
+            self._queue_add(path, body)
+            return False
 
     # ---------- public
     def _tick(self):
         t = time.monotonic()
-        if not self.paused:
-            self.played += t - self._last
+        step = t - self._last
+        if 0 <= step <= MAX_GAP:
+            self.opened += step
+            if not self.paused:
+                self.played += step
         self._last = t
 
     def body(self, state):
         with self._lock:
             self._tick()
-            b = dict(self.info, session=self.session, state=state, seconds=int(self.played), open_seconds=int(time.monotonic() - self.started),
+            b = dict(self.info, session=self.session, state=state, seconds=int(self.played), open_seconds=int(self.opened),
                      errors=self.errors, matches=self.matches, test=self.test)
+        if self.started_utc:
+            b["started"] = self.started_utc
         if self.player:
             b["player"] = self.player
         return b
@@ -152,11 +171,14 @@ class Telemetry:
             self._send("game/session", dict(old, state="crash"))
         self.session = uuid.uuid4().hex
         self.started = self._last = time.monotonic()
-        self.played = 0.0
+        self.started_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        self.played = self.opened = 0.0
         self._send("game/session", self.body("start"))
         self._marker(self.body("beat"))
         if background:
-            threading.Thread(target=self._loop, daemon=True).start()
+            self._stop.clear()
+            self._thread = threading.Thread(target=self._loop, daemon=True)
+            self._thread.start()
 
     def _loop(self):
         while not self._stop.wait(self.beat_seconds):
@@ -180,10 +202,14 @@ class Telemetry:
         self.matches += 1
 
     def event(self, name, value=1):
-        return self._send("game/events", {"session": self.session, "events": [{"name": str(name)[:40], "value": float(value)}]})
+        ev = {"id": uuid.uuid4().hex[:24], "name": str(name)[:40], "value": float(value)}
+        return self._send("game/events", {"session": self.session, "events": [ev]})
 
     def end(self):
+        """Clean quit. Offline the end report is queued and sent at the next start (the session is then closed there)."""
         self._stop.set()
+        if self._thread and self._thread is not threading.current_thread():
+            self._thread.join(timeout=15)
         ok = self._send("game/session", self.body("end"))
         self._marker(None)
         return ok
@@ -215,8 +241,8 @@ def main():
     a = ap.parse_args()
     t = Telemetry(a.url, a.key, build=a.build, version=a.version, platform=a.platform, folder=a.folder, test=a.test, project=a.project)
     t.start(background=False)
-    t.played = t.started = 0  # simulated time for the demo
-    t.started, t._last = time.monotonic() - a.seconds, time.monotonic() - a.seconds
+    t.played = t.opened = a.seconds  # simulated time for the demo
+    t._last = time.monotonic()
     t.beat()
     for e in a.event:
         t.event(e)

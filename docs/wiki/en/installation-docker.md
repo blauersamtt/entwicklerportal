@@ -20,6 +20,8 @@ With Docker, Gildwerk runs sealed off in a container. This is handy on a server 
    ```
 2. In `docker-compose.yml`, set the `K9_URL` line to the address your people use to reach the portal,
    e.g. `http://192.168.1.20:8090`. For a different port, change the left side of `"8090:8090"` (e.g. `"9000:8090"`) and use the same port in `K9_URL`.
+   Do not change `K9_HOST` inside the container (it stays `0.0.0.0`). If the portal should only be reachable on this machine,
+   publish the port like this: `"127.0.0.1:8090:8090"`.
 3. Build and start:
    ```
    docker compose up -d --build
@@ -61,3 +63,10 @@ docker compose up -d --build
 ```
 
 The data in the volume is kept; the portal creates new tables by itself on startup. See also [Backing up and updating](sichern-aktualisieren).
+
+## Moving from "entwicklerportal" {#umstieg}
+
+Older versions were called `entwicklerportal` (image and container). With Compose the `portal-data` volume stays the same,
+so the data is kept: `docker compose up -d --build` starts the new container `gildwerk`; then remove the old one once
+(`docker rm -f entwicklerportal`). Without Compose, start the new container with the **same** data folder
+(`-v /path/to/data:/data`). Environment variables such as `K9_URL` keep working; `GILDWERK_URL` works too.

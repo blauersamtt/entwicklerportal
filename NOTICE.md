@@ -1,6 +1,6 @@
 # Herkunft und Lizenz
 
-**Entwicklerportal – made by zerokool.ch**
+**Gildwerk – made by zerokool.ch**
 Copyright (C) 2026 zerokool.ch · SPDX-License-Identifier: `AGPL-3.0-only`
 
 Freie Software unter der GNU Affero General Public License, Version 3 (voller Text in `LICENSE`).

@@ -48,7 +48,7 @@ python tools/wiki_check.py
 python tools/wiki_build.py
 ```
 
-Das fertige Wiki liegt in `dist/wiki/`. Zum Anschauen: `python -m http.server 8000 -d dist/wiki` und `http://127.0.0.1:8000` öffnen.
+Das fertige Wiki liegt in `dist/wiki/`. Zum Anschauen: `python -m http.server 8000 --bind 127.0.0.1 -d dist/wiki` und `http://127.0.0.1:8000` öffnen.
 
 ## Bildschirmfotos neu machen
 

@@ -11,6 +11,11 @@ Mehrere Projekte: GILDWERK_PROFILE=name nimmt ~/.gildwerk/config-name.json; GILD
   python gildwerk_config.py pruefen        Verbindung zum Portal testen
   python gildwerk_config.py setzen runner.cmd "claude -p"    einen Wert setzen
   python gildwerk_config.py loeschen       Datei entfernen (z. B. beim Deinstallieren)
+
+Ohne Fragen (Skripte, Testrechner): GILDWERK_URL und GILDWERK_KEY setzen (optional GILDWERK_PROJECT, GILDWERK_NAME,
+GILDWERK_SPRACHE) und  python gildwerk_config.py einrichten --ja [--werkzeuge runner,memory]  aufrufen. Der Schluessel
+kommt dann aus GILDWERK_KEY oder mit --key-stdin aus der ersten Zeile der Eingabe; verdeckt gefragt wird nur in einem
+echten Konsolenfenster.
 """
 import argparse
 import getpass
@@ -237,7 +242,27 @@ def request(method, path, body=None, timeout=60):
 
 
 # ---------------------------------------------------------------- Befehle
+UNATTENDED = False  # <gw-runde4:f4> --ja oder keine Konsole: keine Fragen, Vorgaben bzw. Umgebung gelten
+
+
+def interactive():
+    """Nur in einem echten Konsolenfenster fragen. Unter Windows meldet auch NUL isatty(); dort zaehlt der Konsolenmodus."""
+    try:
+        if UNATTENDED or sys.stdin is None or not sys.stdin.isatty():
+            return False
+        if os.name == "nt":
+            import ctypes
+            import msvcrt
+            mode = ctypes.c_uint32()
+            return bool(ctypes.windll.kernel32.GetConsoleMode(msvcrt.get_osfhandle(sys.stdin.fileno()), ctypes.byref(mode)))
+        return True
+    except (AttributeError, ValueError, OSError):
+        return False
+
+
 def ask(prompt, default=""):
+    if not interactive():
+        return default
     shown = " [%s]" % default if default else ""
     try:
         v = input("%s%s: " % (prompt, shown)).strip()
@@ -279,13 +304,28 @@ TOOL_LABEL = {"runner": ("Runner (Agent erledigt Auftraege)", "Runner (agent wor
 
 
 def cmd_einrichten(a):
+    global UNATTENDED
+    UNATTENDED = bool(getattr(a, "ja", False))
     c = load()
+    env = lambda k: (os.environ.get(k) or "").strip()
+    if not a.url and env("GILDWERK_URL"):
+        a.url = env("GILDWERK_URL")
+    if a.project is None and os.environ.get("GILDWERK_PROJECT") is not None:
+        a.project = env("GILDWERK_PROJECT")
+    if a.name is None and env("GILDWERK_NAME"):
+        a.name = env("GILDWERK_NAME")
+    if not a.sprache and env("GILDWERK_SPRACHE"):
+        a.sprache = env("GILDWERK_SPRACHE")
     print(t("Gildwerk-Werkzeuge einrichten. Enter uebernimmt den Wert in [Klammern].",
             "Set up the Gildwerk tools. Enter keeps the value in [brackets]."))
     print(t("Datei: ", "File: ") + config_path())
     c["url"] = (a.url or ask(t("Adresse des Portals (z. B. https://portal.example.com)", "Portal address (e.g. https://portal.example.com)"), c.get("url", ""))).rstrip("/")
     if a.key_stdin:
         key = sys.stdin.readline().strip()
+    elif env("GILDWERK_KEY"):
+        key = env("GILDWERK_KEY")  # aus der Umgebung, nie angezeigt
+    elif not interactive():
+        key = ""  # ohne Konsole nie verdeckt fragen (wuerde haengen); vorhandener Schluessel bleibt
     else:
         try:
             key = getpass.getpass(t("API-Schluessel (Anbindung › Schluessel fuer Agenten; Eingabe bleibt unsichtbar, Enter = behalten): ",
@@ -299,11 +339,18 @@ def cmd_einrichten(a):
     c["sprache"] = a.sprache or ask(t("Sprache der Werkzeuge (de/en)", "Language of the tools (de/en)"), c.get("sprache", "") or lang())
     if not c.get("url") or not c.get("key"):
         raise GildwerkError(t("Adresse und Schluessel sind noetig.", "Address and key are required."))
+    chosen = [x.strip() for x in (getattr(a, "werkzeuge", None) or "").split(",") if x.strip()]
+    bad = [x for x in chosen if x not in TOOLS]
+    if bad:
+        raise GildwerkError(t("Unbekannte Werkzeuge: %s (moeglich: %s)", "Unknown tools: %s (possible: %s)") % (", ".join(bad), ", ".join(TOOLS)))
     if not a.ohne_werkzeuge:
         tools = c.setdefault("werkzeuge", {})
         for name in TOOLS:
             label = TOOL_LABEL[name][1 if lang() == "en" else 0]
-            if not yes(t("%s einrichten?", "Set up %s?") % label, name in tools):
+            if chosen or not interactive():
+                if name not in chosen and name not in tools:
+                    continue
+            elif not yes(t("%s einrichten?", "Set up %s?") % label, name in tools):
                 continue
             s = tools.setdefault(name, {})
             for field, de, en, default in TOOL_QUESTIONS[name]:
@@ -348,10 +395,32 @@ def cmd_pruefen(_a):
         print("OK  " + t("KI-Auftraege lesbar: %d offen", "AI jobs readable: %d open") % len(jobs))
     except GildwerkError as e:
         print("--  " + t("KI-Auftraege nicht lesbar: %s", "AI jobs not readable: %s") % e)
-    if me.get("role") != "admin":
-        print("--  " + t("Kein Admin-Schluessel: KI-Verbrauch, Testrechner und Gesamtbild brauchen einen Schluessel eines Admins.",
-                         "Not an admin key: AI usage, test machine and overview need a key of an admin."))
-    print(t("Alles bereit.", "All set."))
+    info = request("GET", "me").get("schluessel") or {}  # <gw-runde4:f1> ehrlich: was geht mit diesem Schluessel?
+    missing = []
+    if info:
+        ag = info.get("agent") or {}
+        if ag:
+            print("OK  " + t("Agenten-Schluessel fuer «%s» (Rolle %s)%s", "Agent key for «%s» (role %s)%s")
+                  % (ag.get("name"), ag.get("rolle"), "" if ag.get("aktiv", True) else t(" – PAUSIERT", " – PAUSED")))
+            if not ag.get("freigegeben", True):
+                print("--  " + t("Der Agent wartet auf die Freigabe eines Admins (erscheint bis dahin nicht in CLAUDE.md/AGENTS.md).",
+                                 "The agent waits for an admin's approval (until then it is not listed in CLAUDE.md/AGENTS.md)."))
+            print("    " + t("Agenten-Schluessel haben nie Admin-Rechte; es gelten die Seitenrechte deines Kontos.",
+                             "Agent keys never have admin rights; the page rights of your account apply."))
+        mine = set(TOOLS) & set((load().get("werkzeuge") or {}).keys())
+        for w in info.get("werkzeuge") or []:
+            mark = "OK  " if w.get("ok") else "--  "
+            used = w.get("werkzeug") in mine or (w.get("werkzeug") in ("runner", "assets", "bugs") and "runner" in mine)
+            print(mark + "%-13s %s%s" % (w.get("werkzeug"), w.get("was"), "" if w.get("ok") else " – " + t("geht nicht: ", "not possible: ") + (w.get("grund") or "")))
+            if not w.get("ok") and used:
+                missing.append(w.get("werkzeug"))
+    elif me.get("role") != "admin":
+        print("--  " + t("Aelteres Portal: welche Werkzeuge mit diesem Schluessel gehen, ist unbekannt.", "Older portal: unknown which tools work with this key."))
+    if missing:
+        print(t("Nicht alles bereit: eingerichtete Werkzeuge ohne Recht: %s. Ein Admin gibt deinem Konto die Seite frei (Team › Rollen & Rechte).",
+                "Not everything is ready: set-up tools without permission: %s. An admin grants your account the page (Team › Roles & rights).") % ", ".join(missing))
+        sys.exit(2)
+    print(t("Bereit fuer die eingerichteten Werkzeuge.", "Ready for the tools that are set up."))
 
 
 def cmd_setzen(a):
@@ -396,6 +465,11 @@ def main():
     p.add_argument("--url"); p.add_argument("--project", default=None); p.add_argument("--name", default=None); p.add_argument("--sprache", default=None)
     p.add_argument("--key-stdin", action="store_true", help=t("Schluessel aus der ersten Zeile der Eingabe lesen (fuer Skripte)", "read the key from the first input line (for scripts)"))
     p.add_argument("--ohne-werkzeuge", action="store_true", help=t("nur Verbindung, keine Fragen zu den Werkzeugen", "connection only, no questions about the tools"))
+    p.add_argument("--ja", "--yes", "--unbeaufsichtigt", dest="ja", action="store_true",
+                   help=t("keine Fragen: Werte aus Optionen bzw. GILDWERK_URL, GILDWERK_KEY, GILDWERK_PROJECT, GILDWERK_NAME, sonst Vorgaben",
+                          "no questions: values from options or GILDWERK_URL, GILDWERK_KEY, GILDWERK_PROJECT, GILDWERK_NAME, else defaults"))
+    p.add_argument("--werkzeuge", "--tools", dest="werkzeuge", default=None,
+                   help=t("diese Werkzeuge einrichten, z. B. runner,memory (mit Vorgaben, ohne Fragen)", "set up these tools, e.g. runner,memory (with defaults, no questions)"))
     sub.add_parser("zeigen", help=t("Einstellungen anzeigen", "show settings"))
     sub.add_parser("pruefen", help=t("Verbindung testen", "test connection"))
     p = sub.add_parser("setzen", help=t("einen Wert setzen, z. B. runner.cmd", "set one value, e.g. runner.cmd"))

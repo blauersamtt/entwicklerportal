@@ -2,19 +2,30 @@
 titel: Anbindung (Schritt-Assistent)
 thema: agenten
 reihenfolge: 5
-kurz: Spiel und KI-Agenten in vier Schritten mit dem Projekt verbinden – erledigte Schritte erkennt das Portal selbst.
-stichworte: Anbindung, Spielschlüssel, Meldefunktion, verbinden, Werkzeuge herunterladen, MCP, Assistent
+kurz: Spiel und KI-Agenten in sechs Schritten mit dem Projekt verbinden – erledigte Schritte erkennt das Portal selbst.
+stichworte: Anbindung, Spielschlüssel, Meldefunktion, verbinden, Werkzeuge herunterladen, MCP, Assistent, Erweiterungen, Handoff
 ---
-Die Seite **Anbindung** führt dich in vier Schritten durch alles, was das Projekt mit der Aussenwelt verbindet. Haken setzt
+Die Seite **Anbindung** führt dich in sechs Schritten durch alles, was das Projekt mit der Aussenwelt verbindet. Haken setzt
 das Portal selbst, nur der nächste offene Schritt ist aufgeklappt.
 
-![Die Anbindung mit vier Schritten](bild:anbindung)
+![Die Anbindung mit ihren Schritten](bild:anbindung)
 
-1. **Spielschlüssel erzeugen**: Damit darf dein Spiel Bugs und Ideen an dieses Projekt schicken.
+1. **Spielschlüssel erzeugen**: Damit darf dein Spiel Bugs und Ideen an dieses Projekt schicken. Der eben erzeugte Schlüssel
+   steht danach gleich im Auftrag und im PowerShell-Test von Schritt 2, und der Schritt zeigt sofort «erledigt».
 2. **Meldefunktion ins Spiel einbauen**: Engine wählen, fertigen Auftrag (Prompt) kopieren und von Claude Code oder Codex
    einbauen lassen; Beispielcode und ein PowerShell-Test sind dabei. Details: [Spiel anbinden](spiel-anbinden).
-3. **KI-Agenten verbinden**: Jeder Entwickler verbindet eigene Agenten mit eigenem Schlüssel (siehe [Agenten](agenten)). Hier stehen auch die MCP-Adresse und die Befehle für Claude Code und die Chef-CLI.
+3. **KI-Agenten verbinden**: Jeder Entwickler verbindet eigene Agenten mit eigenem Schlüssel. Am schnellsten mit dem Knopf
+   **Meinen Agenten verbinden** (siehe [Eigenen Agenten verbinden](agenten#verbinden)). Hier stehen auch die MCP-Adresse und die
+   Befehle für Claude Code und die Chef-CLI.
 4. **Werkzeuge installieren**: Pakete für Windows sowie Mac/Linux mit Installer herunterladen (siehe [Werkzeuge](werkzeuge)).
+5. **Messen einrichten**: Spielzeit, KI-Nutzung, Arbeitszeit und Ausgaben (siehe [unten](#messen-einrichten)).
+6. **Weitere KI-Zugänge** (nur Admins): ChatGPT, Gemini, Claude Desktop … (siehe [unten](#ki-zugaenge)).
+
+Darunter folgt die Karte [Empfohlene Erweiterungen](#erweiterungen).
+
+> [!TIPP]
+> Darunter erklärt der Hinweis **Abo oder API-Schlüssel?**, welcher Weg für welche Aufgabe passt – z. B. ein API-Schlüssel für
+> das [Gesamtbild](gesamtbild). Mehr: [Abo oder API-Schlüssel?](abo-oder-api).
 
 > [!WARNUNG]
 > Der Spielschlüssel darf nur Meldungen schicken (Bugs, Ideen, Abstürze, Spielzeit). Trotzdem: nie in den Quelltext oder in
@@ -49,7 +60,7 @@ anderen Schlüssel mit seiner **Art**: Spielschlüssel, «Agent: Name», Projekt
 Feld **Art** filterst du die Liste. **Widerrufen** macht einen Schlüssel sofort ungültig; Agenten-Schlüssel erneuerst oder
 sperrst du am besten auf der Karte des Agenten.
 
-## Messen einrichten
+## Messen einrichten {#messen-einrichten}
 
 Schritt 5 der Anbindung richtet ein, was [Cockpit](cockpit#kennzahlen) und [Statistik](statistik) messen:
 
@@ -59,3 +70,24 @@ Schritt 5 der Anbindung richtet ein, was [Cockpit](cockpit#kennzahlen) und [Stat
 4. **Ausgaben**: nur mit Recht «Finanzen» (siehe [Ausgaben und Budget](ausgaben-budget)).
 
 Eine Checkliste zeigt, was schon ankommt.
+
+## Empfohlene Erweiterungen {#erweiterungen}
+
+![Die Karte Empfohlene Erweiterungen](bild:erweiterungen)
+
+Die Karte **Empfohlene Erweiterungen** steht unter den Schritten. Darin liegt die **Handoff-Mod für Claude Code**: Geht eine
+Sitzung zu Ende, schreibt sie eine `HANDOFF.md` mit dem Arbeitsstand (Ziel, Erledigt, Offen, Entscheide, Stolpersteine,
+Nächster Schritt). Die nächste Sitzung – oder ein anderer Agent – macht genau dort weiter.
+
+1. **ZIP herunterladen** (auch in den Werkzeug-Paketen für Windows und Linux/Mac enthalten, Ordner `extras/handoff-mod`).
+2. ZIP entpacken und die angezeigten Befehle im Terminal ausführen (**Befehle kopieren**).
+3. Arbeiten wie immer. Vor dem Aufhören `python gildwerk.py uebergabe` – dann steht die Übergabe im Portal unter
+   [Übergaben](changelog-uebergaben#handoff).
+
+**Regel «Übergabe» in den Anweisungsdateien** (nur Admins ändern sie, von Anfang an ein): Sie steht in CLAUDE.md und
+AGENTS.md und sagt den Agenten, dass sie vor dem Aufhören eine HANDOFF.md schreiben, sie melden und beim Start nach einer
+Übergabe für sich fragen.
+
+> [!HINWEIS]
+> Die Handoff-Mod stammt aus dem Gildwerk-Team und liegt unverändert im Ordner `extras/handoff-mod`. Eine Lizenz liegt ihr noch nicht
+> bei; bis das geklärt ist, ist sie als Beigabe gekennzeichnet und nicht Teil von Gildwerk selbst.

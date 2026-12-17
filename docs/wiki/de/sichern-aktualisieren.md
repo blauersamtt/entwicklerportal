@@ -14,7 +14,7 @@ Wer diesen Ordner sichert, hat alles.
 |---|---|
 | **Lokal** | Portal stoppen und den Ordner `standalone/data` (bzw. deinen `K9_DATA`) kopieren |
 | **Docker** | Volume `portal-data` als Archiv sichern (Befehl unter [Docker](installation-docker)) |
-| **Unraid** | Ordner `/mnt/user/appdata/entwicklerportal` mit deiner üblichen Sicherung erfassen |
+| **Unraid** | Ordner `/mnt/user/appdata/gildwerk` (ältere Installationen: `appdata/entwicklerportal`) mit deiner üblichen Sicherung erfassen |
 
 > [!TIPP]
 > Sichere am besten nachts automatisch und bewahre mehrere Stände auf. Ein Stand im laufenden Betrieb ist meist brauchbar,

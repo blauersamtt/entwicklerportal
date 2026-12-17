@@ -30,8 +30,9 @@ Gildwerk bringt Vorlagen für **Unreal Engine 5** (C++), **Unity** (ab 2021.3) u
 6. Spiel starten, F8 drücken, Bug senden. Die Anbindung hakt den Schritt selbst ab.
 
 > [!HINWEIS]
-> Die Vorlagen liegen im Ordner `integrations/` (Unreal, Unity, Godot). Sie sind Ausgangspunkte: Jedes Spiel ist anders, darum
-> lässt man sie am besten per Auftrag einbauen.
+> Die Vorlagen liegen im Ordner `integrations/` (Unreal, Unity, Godot). Geprüft sind sie in Unreal 5.8 und 5.9, Godot 4.8
+> und Unity 6000.7. Sie sind Ausgangspunkte: Jedes Spiel ist anders, darum lässt man sie am besten per
+> Auftrag einbauen.
 
 > [!WARNUNG]
 > Den Schlüssel **nie** in den Quelltext, in eine Konfigurationsdatei im Repository oder in einen ausgelieferten Build schreiben.
@@ -61,6 +62,9 @@ In bash, macOS und Linux die Backslashes vor den Anführungszeichen weglassen.
 - Titel 3–160 Zeichen, Beschreibung bis 7000 Zeichen. Zu lange Felder lehnt das Portal ab (die Vorlagen kürzen vorher).
 - Bilder (PNG, JPEG, WebP, GIF) und Textprotokolle bis 12 MB je Datei.
 - Antwortet das Portal mit 401 oder 403, ist der Schlüssel ungültig oder dem Konto fehlt das Recht «Bugs bearbeiten»: neu verbinden.
+- Unreal: `PortalUrl` in `Config/DefaultGame.ini` in Anführungszeichen schreiben (`PortalUrl="https://…"`), sonst liest
+  Unreal `//` als Kommentar. In der `Build.cs` braucht es `HTTP`, `Json`, `JsonUtilities`, `Slate`, `SlateCore`, `InputCore`
+  und `ImageCore`; ein Beispiel liegt in `integrations/unreal/GildwerkExample.Build.cs.txt`.
 
 ## Spielzeit messen
 

@@ -344,6 +344,7 @@ def main():
             e["model"] = part[1][:80]
         if a.abrechnung:
             e["billing"] = a.abrechnung
+        e["person"] = True  # <gw-runde4:f5> Verbrauch dieser Person, nicht ihres Agenten (auch mit Agenten-Schluessel)
     made = changed = 0
     path = "stats/ki"  # neuere Portale: jedes Konto meldet fuer sich; aeltere: stats/import (Admin)
     try:

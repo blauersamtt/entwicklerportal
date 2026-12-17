@@ -210,6 +210,10 @@ def main():
     if not (adm.call("GET", "testrechner") or {}).get("laeufe"):
         adm.call("POST", "testrechner/lauf", {"name": "nacht-1", "status": "laeuft", "rechner": "Testrechner 1", "soll_s": 600, "build": "0.6-beta"})
         adm.call("POST", "testrechner/probe", {"name": "nacht-1", "proben": [{"t": i * 10, "fps": 55 + (i * 7) % 12, "einheiten": 20 + i} for i in range(30)]})
+    # <gw-runde3:demo> Testspieler und Gesamtbild-Wache melden sich (sonst sind Neuer Auftrag und Neu analysieren gesperrt)
+    adm.call("POST", "kitest/herzschlag", {"rechner": "Testrechner 1"})
+    adm.call("POST", "gesamtbild/herzschlag", {"weg": "api", "name": "Demo-Wache", "modell": "claude-sonnet-5-5"})
+    adm.call("POST", "gesamtbild/plan", {"modus": "taeglich", "zeit": "07:00", "zone": "Europe/Zurich"})
     if not (adm.call("GET", "kitest") or {}).get("jobs"):
         adm.call("POST", "kitest", {"title": "Speichern und Laden im Hafen", "goal": "Speichere dreimal und lade wieder. Achte auf verlorene Gegenstände.",
                                     "status": "offen"})
@@ -233,6 +237,31 @@ def main():
     import hashlib
     adm.call("POST", "memory/sync", {"rechner": "Demo-PC", "roots": [{"key": "Claude", "label": "Claude-Notizen"}],
                                      "files": [{"path": "Claude/hafen-notizen.md", "content": txt, "sha": hashlib.sha256(txt.encode()).hexdigest()}]})
+    # <gw-runde3:demo> eigene Punkte im Generator (einer freigegeben, einer wartet), Portal-Assistent abgeschlossen,
+    # zweites Projekt ohne verbundene Agenten (fuer die Bilder der Einrichtungs-Karten)
+    if not (adm.call("GET", "agents/eigene") or {}).get("items"):
+        adm.call("POST", "agents/eigene", {"liste": "p", "t": "Speicherstände immer mit Versionsnummer"})
+        adm.call("POST", "agents/eigene", {"liste": "entwickler|c", "t": "Neue Einstellungen im Optionsmenü dokumentieren"})
+        if "jonas" in clients:
+            clients["jonas"].call("POST", "agents/eigene", {"liste": "tester|f", "t": "Controller-Steuerung prüfen"})
+    adm.call("POST", "einrichtung", {"genre": "rts"})
+    adm.call("POST", "portal/einrichtung", {"status": "fertig", "schritte": {"aussehen": True, "portal": True, "konto": True, "projekt": True, "team": True}})
+    if not any(p["slug"] == "neues-spiel" for p in (adm.call("GET", "projects") or {}).get("projects", [])):
+        adm.call("POST", "projects", {"name": "Neues Spiel", "slug": "neues-spiel", "engine": "godot"})
+    # <gw-runde4:demo> Übergabe mit Herkunft (HANDOFF.md) und ein Wunsch in der Asset-Werkstatt mit Konzeptbildern
+    adm.call("POST", "uebergaben", {"datei": "HANDOFF.md", "ordner": "sternenhafen", "branch": "hafen-speichern", "commit": "a1b2c3d",
+                                    "rechner": "Demo-PC", "inhalt": "## Ziel\nSpeichern im Hafen absichern\n\n## Erledigt\n- Prüfsumme beim Speichern\n\n"
+                                    "## Offen\n- Laden alter Spielstände\n\n## Entscheide\n- Spielstände bekommen eine Versionsnummer\n\n"
+                                    "## Stolpersteine\n- Testrechner braucht neuen Build\n\n## Nächster Schritt\n- Ladefunktion für Version 1 schreiben\n"})
+    ws = (adm.call("GET", "assets/werkstatt") or {}).get("items") or []
+    if not ws:
+        it = adm.call("POST", "assets/werkstatt", {"name": "Anker der Werft", "beschreibung": "Schwerer Eisenanker mit Rost, etwa mannshoch, steht vor der Werft.",
+                                                   "category": "Requisite", "ansichten": ["vorne", "seitlich", "hinten", "oben"]}) or {}
+        wid = (it.get("item") or it).get("id")
+        if wid:
+            for view, col in (("vorne", (110, 120, 130)), ("seitlich", (100, 110, 125)), ("hinten", (95, 105, 120)), ("oben", (120, 125, 135))):
+                adm.call("PUT", "assets/upload?werkstatt=%d&filename=%s.png&label=%s&review=1" % (wid, view, view), raw=png(160, 160, col), ctype="image/png")
+        adm.call("POST", "assets/werkstatt", {"name": "Laterne am Steg", "beschreibung": "Alte Öllaterne, warmes Licht.", "category": "Requisite"})
     print("Demodaten fertig.")
 
 

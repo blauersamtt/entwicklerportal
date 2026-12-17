@@ -24,7 +24,7 @@ You do not have to set up everything. The installer asks for each tool whether y
 
 ## What you bring yourself
 
-- **Python 3.9 or newer** (free, step 1).
+- **Python 3.9 or newer** (free, step 1). The portal itself needs 3.10; the tools already run on 3.9.
 - **A key from the portal** (step 2).
 - **Your AI tool**, if an agent should work: e.g. Claude Code (`claude`), Codex (`codex`) or a local model with Ollama. It must be installed and signed in on your computer. Gildwerk uses your own subscription; it never sends AI requests to a provider in your name.
 - **Your game repo** (the folder with your game's code), if an agent should work in it.
@@ -49,12 +49,14 @@ Or download it from https://www.python.org/downloads/; while installing be sure 
 ## Step 2: get a key in the portal
 
 1. In the portal, pick the right project at the top right.
-2. Open the **Connection** page, section «3. AI agents».
-3. Press **«Create key for agents»** and copy the key. It is shown only this once.
+2. Click your **profile picture** top right and choose **Connect my agent** (or page **Agents** › **Generate key** on your
+   agent).
+3. Copy the key. It is shown only this once.
 
-The key has the rights of your account in this project. AI usage, test rig, A.I test player, memory sync and the overall picture
-need the key of an **admin**. Never put the key in the repo or in the game and never send it to anybody – every developer
-creates their own.
+An **agent key** has the page rights of your account in this project, but never admin rights. That is enough for all tools:
+runner and bridge need the AI jobs page, memory sync the Memory page, test rig the Test rig page, A.I test player the A.I test
+player page, overall picture the Overall picture page. An admin decides which pages your account has under Team › Roles &
+rights. Never put the key in the repo or in the game and never send it to anybody – every developer creates their own.
 
 ## Step 3: get the installer and start it
 
@@ -89,11 +91,23 @@ The installer checks Python first and copies the tools to `<home folder>/.gildwe
 The answers end up in `<home folder>/.gildwerk/config.json`. This file is yours only; it is not in the repo and is never
 uploaded.
 
+**Without questions (for scripts and test machines):** put the key into the environment variable `GILDWERK_KEY` (never on the
+command line) and start the installer like this:
+
+```
+install.cmd -Unbeaufsichtigt -Url https://portal.example.com -Werkzeuge runner,memory -Aufgaben runner
+bash install.sh --unbeaufsichtigt --url https://portal.example.com --werkzeuge runner,memory --dienste runner
+```
+
+More: `-Projekt`/`--projekt`, `-Name`/`--name`. If something required is missing, the installer stops with a message instead
+of waiting. The same directly: `python gildwerk_config.py einrichten --ja --werkzeuge runner,memory`.
+
 ## Step 5: check that everything runs
 
 **How you can see that it runs:**
 
-1. At the end of the installer you see `OK  Signed in as <your name> (admin)` and `All set.`
+1. At the end the installer checks every tool you set up: `OK  <tool> …` or `--  <tool> … – does not work: <reason>` (e.g. the
+   account lacks a page). At the very end it says it is ready for the tools you set up.
 2. Any time later: in the folder `<home folder>/.gildwerk` double-click `start-pruefen.cmd` (Mac/Linux: `bash ~/.gildwerk/start-pruefen.sh`).
 3. Tools started automatically: Windows › Task Scheduler › folder **Gildwerk** › status «Running». Linux: `systemctl --user status 'gildwerk-*'`. Mac: `launchctl list | grep gildwerk`.
 4. Logs: `<home folder>/.gildwerk/logs/<tool>.log` – every action with its time.
@@ -160,7 +174,7 @@ the key in the portal (Team › AI access).
 | «No connection set up» | Run `start-einrichten` or the installer again. |
 | «Portal not reachable» | Test the address in the browser. Is `https://` and the name right? Is the portal running? Company VPN needed? |
 | «The key is not accepted» / «Error 401» | Key copied wrongly, deleted or from another portal: create a new one and run `start-einrichten`. |
-| «Error 403 … lacks the rights» | A game key or a key without admin rights. Use an agent key of an admin. |
+| «Error 403 … lacks the rights» | A game key, or your account lacks the tool's page. `start-pruefen` shows which one; an admin grants it under Team › Roles & rights. |
 | «Error 404 … Not found» | The portal is older than the tools, or the project short name is wrong. |
 | «Setting runner is missing cmd» | `gildwerk_config.py setzen runner.cmd "claude -p"` or `start-einrichten`. |
 | Task in Task Scheduler does not start | Read the log `logs/<tool>.log`; start the window `start-<tool>` by hand and read the message. |

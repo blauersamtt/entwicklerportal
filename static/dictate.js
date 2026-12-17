@@ -1,4 +1,4 @@
-// Dominion - Entwicklerportal: Diktieren in jedes mehrzeilige Textfeld.
+// Gildwerk: Diktieren in jedes mehrzeilige Textfeld.
 // Nutzt die Spracherkennung des Browsers (Chrome, Edge, Safari). Wo es sie nicht gibt, erscheint kein Knopf.
 (() => {
   'use strict';
@@ -101,7 +101,22 @@
     const bar = document.createElement('div');
     bar.className = 'micbar';
     bar.append(btn, hint);
-    ta.after(bar);
+    anchorOf(ta).after(bar);
+  }
+
+  // <gw-runde3:dictate> Die Leiste kommt UNTER das Feld, nie daneben oder darüber: Steht das Feld in einer waagrechten
+  // Reihe (Flex-Reihe, Raster mit Spalten, Editor mit Zeilennummern), geht sie hinter die ganze Reihe.
+  function anchorOf(ta) {
+    let a = ta;
+    for (let i = 0; i < 4; i++) {
+      const p = a.parentElement;
+      if (!p || p.matches('.main, body, form, .stack, .card, label, .field, .rt, .rt-pad')) break;
+      const cs = getComputedStyle(p);
+      const row = (cs.display.includes('flex') && !cs.flexDirection.startsWith('column')) || (cs.display.includes('grid') && cs.gridTemplateColumns.trim().split(/\s+/).length > 1);
+      if (!row) break;
+      a = p;
+    }
+    return a;
   }
 
   const scan = () => document.querySelectorAll('textarea, [data-dictate]').forEach(enhance);

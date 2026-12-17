@@ -5,12 +5,12 @@ reihenfolge: 2
 kurz: Start Gildwerk without Docker on Windows, macOS or Linux – step by step.
 stichworte: install, Windows, Mac, Linux, Python, start.bat, local, port, systemd
 ---
-Gildwerk is a single Python program. All you need is **Python 3.9 or newer** – no database, no Node, no extra packages.
+Gildwerk is a single Python program. All you need is **Python 3.10 or newer** – no database, no Node, no extra packages.
 
 ## What you need
 
 - A computer with Windows, macOS or Linux.
-- Python version 3.9 or later. This is how you check it in the Command Prompt (Windows) or in the Terminal (Mac, Linux):
+- Python version 3.10 or later (the server uses newer language features). This is how you check it in the Command Prompt (Windows) or in the Terminal (Mac, Linux):
 
 ```
 python --version
@@ -66,12 +66,13 @@ WantedBy=multi-user.target
 
 Then run `sudo systemctl enable --now gildwerk`. `journalctl -u gildwerk` shows the setup link.
 
-## Settings at startup
+## Settings at startup {#einstellungen-beim-start}
 
 | Variable | Meaning | Default |
 |---|---|---|
 | `K9_URL` | Address for your people, without a trailing slash | `http://localhost:8090` |
 | `K9_PORT` | Port the portal listens on | `8090` |
+| `K9_HOST` | Address the portal binds to: `127.0.0.1` = only this machine (e.g. behind a reverse proxy), `0.0.0.0` = reachable on the network | `0.0.0.0` |
 | `K9_DATA` | Data folder (database, images, builds) | `data` next to `server.py` |
 | `K9_NAME` | Name of the portal, as long as none is set in the portal | `Mein Projekt` |
 | `K9_BUILDS` | Separate folder for build packages | `<data>/builds` |

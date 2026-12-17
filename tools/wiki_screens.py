@@ -28,6 +28,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Name, Adresse im Portal (nach #/), Hoehe, JavaScript nach dem Laden (optional; darf ein Promise liefern).
 # Neue Seite im Portal? Hier eine Zeile ergaenzen und im Wiki-Artikel ![...](bild:name) einsetzen.
+# <gw-runde3:helpers> Abschnitt ins Bild holen; Generator oeffnen und etwas tun; Schritt im Assistenten waehlen.
+SCROLL = "(async()=>{await new Promise(r=>setTimeout(r,800));const e=document.querySelector(%s);if(e){e.scrollIntoView({block:'start'});window.scrollBy(0,-80);window.__gwKeep=1;}await new Promise(r=>setTimeout(r,400));return !!e})()"
+GEN = ("(async()=>{const b=[...document.querySelectorAll('button')].find(x=>/^(Generator öffnen|Open generator|Team zusammenstellen|Assemble the team)$/.test(x.textContent.trim()));"
+       "if(b)b.click();await new Promise(r=>setTimeout(r,1500));%s await new Promise(r=>setTimeout(r,500));return 1})()")
+WIZ = ("(async()=>{await new Promise(r=>setTimeout(r,800));const b=[...document.querySelectorAll('.gwh-wiz-bar button')][%d];if(b)b.click();"
+       "await new Promise(r=>setTimeout(r,1500));window.scrollTo(0,0);return !!b})()")
+# </gw-runde3:helpers>
 CLICK = "(async()=>{const b=[...document.querySelectorAll('button,a')].find(x=>%s.test(x.textContent.trim()));if(b)b.click();await new Promise(r=>setTimeout(r,900));return 1})()"
 SHOTS = [
     ("uebersicht", "", 900, None),
@@ -68,7 +75,7 @@ SHOTS = [
     ("agenten-menue", "agenten/uebersicht", 900, "(async()=>{const b=document.querySelector('.tb-agbtn');if(b)b.click();await new Promise(r=>setTimeout(r,900));return 1})()"),
     ("agent-freigabe", "agenten", 900, "(async()=>{await new Promise(r=>setTimeout(r,600));const e=document.querySelector('.gw-sec2-pend');if(e){const c=e.closest('.card,.gw-card,tr,li')||e;c.scrollIntoView({block:'center'});window.__gwKeep=1;e.style.outline='2px solid #7dff9a';e.style.outlineOffset='4px';e.style.borderRadius='6px';}await new Promise(r=>setTimeout(r,500));return !!e})()"),
     ("rollen", "agenten/rollen", 1000, None),
-    ("generator", "agenten/rollen", 1100, CLICK % "/^(Generator öffnen|Open generator|Team zusammenstellen|Assemble the team)$/"),
+    ("generator", "agenten/rollen", 1100, GEN % "const r=document.querySelector('.r3-role[data-role=entwickler] .r3-tg');if(r)r.click();const s=document.querySelector('#r3-gen-2');if(s)s.scrollIntoView();"),  # <gw-runde3:gen>
     ("auftragsbrett", "auftraege", 900, None),
     ("anbindung", "anbindung", 1100, None),
     ("ki-zugaenge", "anbindung/ki", 1100, "(async()=>{await new Promise(r=>setTimeout(r,1200));const e=document.getElementById('ki-zugaenge');if(e){e.open=true;const d=e.querySelector('.kz-all');if(d)d.open=true;e.scrollIntoView({block:'start'});window.scrollBy(0,-70);window.__gwKeep=1;}await new Promise(r=>setTimeout(r,600));return !!e})()"),  # <gw-kizugang:shot>
@@ -76,6 +83,28 @@ SHOTS = [
     ("projekt-assistent", "projekte/start", 1000, None),
     ("erscheinungsbild", "team", 1200, "(async()=>{const d=[...document.querySelectorAll('details')].find(x=>/Erscheinungsbild|Appearance/.test(x.textContent));if(d){d.open=true;d.scrollIntoView();}await new Promise(r=>setTimeout(r,600));return 1})()"),
     ("suche", "", 900, "(async()=>{const b=document.querySelector('.tb-r button[aria-label]');document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true}));await new Promise(r=>setTimeout(r,500));const i=document.querySelector('dialog.search input');if(i){i.value='Karte';i.dispatchEvent(new Event('input'));}await new Promise(r=>setTimeout(r,900));return 1})()"),
+    # <gw-runde3:shots> Runde 3: Rollen & Rechte, Verbinden-Pflicht, Generator, Assistenten. 6. Feld = Projekt (optional).
+    ("kitest-verbinden", "kitest", 1000, None, 1440, "neues-spiel"),
+    ("gesamtbild-verbinden", "gesamtbild", 1100, None, 1440, "neues-spiel"),
+    ("gesamtbild-zeitplan", "gesamtbild", 900, SCROLL % "'.r3-plan'"),
+    ("abo-api", "agenten/uebersicht", 1000, "(async()=>{await new Promise(r=>setTimeout(r,800));const d=document.querySelector('details.r3-abo');if(d){d.open=true;d.scrollIntoView({block:'start'});window.scrollBy(0,-80);window.__gwKeep=1;}await new Promise(r=>setTimeout(r,400));return !!d})()"),
+    ("generator-regeln", "agenten/rollen", 1000, GEN % "document.querySelector('#r3-gen-3')&&document.querySelector('#r3-gen-3').scrollIntoView();"),
+    ("assistent-dateien", "projekte/start", 1000, WIZ % 2, 1440, "neues-spiel"),
+    ("anweisungen-sprache", "agenten/rollen", 760, GEN % "const s=document.querySelector('#r3-gen-1');if(s)s.scrollIntoView();"),  # <gw-runde4:lang>
+    ("assistent-einladen", "projekte/start", 1100, WIZ % 3, 1440, "neues-spiel"),
+    ("assistent-messen", "projekte/start", 1100, WIZ % 4, 1440, "neues-spiel"),
+    ("assistent-zusammenfassung", "projekte/start", 1100, WIZ % 5, 1440, "neues-spiel"),
+    ("portal-assistent", "einrichten", 1000, WIZ % 1),
+    # </gw-runde3:shots>
+    # <gw-runde4:shots> Eigenen Agenten verbinden (Assistent über das Profilbild), Erweiterungen, Asset-Werkstatt
+    ("agent-verbinden", "", 1000, "(async()=>{await new Promise(r=>setTimeout(r,800));const a=document.querySelector('a.tb-me');if(a)a.click();await new Promise(r=>setTimeout(r,400));"
+     "const b=[...document.querySelectorAll('#r4me a,#r4me button')].find(x=>/Meinen Agenten verbinden|Connect my agent/.test(x.textContent));if(b)b.click();"
+     "await new Promise(r=>setTimeout(r,800));const t=document.querySelector('.r4-tool');if(t)t.click();await new Promise(r=>setTimeout(r,400));return !!b})()"),
+    ("erweiterungen", "anbindung", 1000, SCROLL % "'#erweiterungen'"),
+    ("asset-werkstatt", "assets/werkstatt", 1000, None),
+    ("asset-werkstatt-detail", "assets/werkstatt", 1100, "(async()=>{await new Promise(r=>setTimeout(r,800));const a=[...document.querySelectorAll('a[href^=\"#/assets/werkstatt/\"]')].find(x=>/Anker|anchor/i.test(x.textContent))"
+     "||document.querySelector('a[href^=\"#/assets/werkstatt/\"]');if(a)location.hash=a.getAttribute('href');await new Promise(r=>setTimeout(r,1500));window.scrollTo(0,0);return !!a})()"),
+    # </gw-runde4:shots>
     ("handy-start", "", 844, None, 390),
     ("handy-mehr", "", 844, "(async()=>{const b=[...document.querySelectorAll('.mob-tabs a, .mob-tabs button, nav button')].find(x=>/Mehr|More/.test(x.textContent));if(b)b.click();await new Promise(r=>setTimeout(r,800));return 1})()", 390),
 ]
@@ -240,11 +269,19 @@ def main():
                 json.dumps(args.theme), json.dumps(lang), json.dumps(args.project)))
             if args.setup_url and (not only or "einrichtung" in only):
                 shoot_setup(ws, args, lang, out)
+            cur = args.project
             for spec in SHOTS:
                 name, hsh, height, js = spec[:4]
                 width = spec[4] if len(spec) > 4 else 1440
                 if only and name not in only:
                     continue
+                proj = spec[5] if len(spec) > 5 else args.project  # <gw-runde3:proj> Bild aus einem anderen Projekt
+                if proj != cur:
+                    ws.send("Network.setCookie", name="gw_p", value=proj, domain=host, path="/")
+                    ws.send("Page.navigate", url=base + "/")
+                    time.sleep(1.0)
+                    ws.send("Runtime.evaluate", expression="localStorage.setItem('gw-project',%s);1" % json.dumps(proj))
+                    cur = proj
                 mobile = width < 768
                 ws.send("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1 if not mobile else 2, mobile=mobile)
                 ws.send("Page.navigate", url="about:blank")

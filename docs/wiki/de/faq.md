@@ -10,7 +10,7 @@ Die häufigsten Fragen auf einen Blick. Klick auf eine Frage, um die Antwort zu 
 ## Installation und Betrieb
 
 ?? Was brauche ich, um Gildwerk zu betreiben?
-Nur Python ab 3.9 – oder Docker. Keine Datenbank, keine Zusatzpakete. Siehe [Installation auf dem eigenen Rechner](installation-lokal).
+Nur Python ab 3.10 – oder Docker (die Werkzeuge auf den Entwicklerrechnern laufen schon ab 3.9). Keine Datenbank, keine Zusatzpakete. Siehe [Installation auf dem eigenen Rechner](installation-lokal).
 
 ?? Ich habe den Einrichtungscode verloren. Was jetzt?
 Er steht in der Datei `ERSTER-ADMIN.txt` im Datenordner und im Startprotokoll. Solange es keinen aktiven Admin gibt, erscheint er bei jedem Start neu.
@@ -38,6 +38,10 @@ Ein Admin erzeugt dir unter Team einen neuen **Passwort-Link**. Bist du selbst d
 ?? Warum sehe ich bestimmte Seiten nicht?
 Deine [Teamrolle](teamrollen) gibt sie nicht frei. Frag einen Admin. A.I Testspieler, A.I Memory, Gesamtbild, Team-Aufgaben und
 Projekte gehören nicht zu «Alle Seiten» – sie müssen ausdrücklich vergeben werden.
+
+?? Wo lege ich fest, wer was sieht?
+Unter **Team › Rollen & Rechte** (Matrix «Wer sieht was?») und bei jeder Person mit **Rolle & Rechte**. Admin ist der erste
+Chip und darf alles. Siehe [Rollen & Rechte](teamrollen).
 
 ?? Kann jemand mehrere Rollen haben?
 Ja. Ein Konto kann mehrere Teamrollen haben; es gilt die Summe der Rechte.
@@ -69,6 +73,14 @@ mit Hinweis in der Glocke. **KI-Aufträge** (Menü Agenten oben rechts, früher 
 
 ?? Brauche ich ein KI-Abo, um Gildwerk zu nutzen?
 Nein. Bugs, Ideen, Story, Builds und Chat funktionieren ohne KI. Agenten, Storybauer, Gesamtbild und A.I Testspieler brauchen ein KI-Werkzeug oder ein lokales Modell.
+
+?? Abo oder API-Schlüssel – was brauche ich?
+Für Arbeit am Code reicht ein KI-Abo (Claude Code, Codex). Für Daueraufgaben ohne dich, etwa das [Gesamtbild](gesamtbild) nach
+Zeitplan, ist ein API-Schlüssel oft besser. Siehe [Abo oder API-Schlüssel?](abo-oder-api).
+
+?? Warum ist «Neu analysieren» oder «Neuer Auftrag» gesperrt?
+Gesamtbild und A.I Testspieler arbeiten nur mit einem verbundenen Agenten. Die Seite zeigt, wie du ihn startest; nach
+spätestens einer Minute steht dort «verbunden». Siehe [Gesamtbild](gesamtbild#verbinden) und [A.I Testspieler](ki-testspieler#verbinden).
 
 ?? Bezahlt das Portal die KI?
 Nein. Jeder Entwickler verbindet seine eigenen Agenten mit seinem eigenen Abo. Die [Statistik](statistik) zeigt den Verbrauch.

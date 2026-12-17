@@ -250,8 +250,11 @@ public class GildwerkReport : MonoBehaviour
     static string Cut(string s, int max) => string.IsNullOrEmpty(s) ? "" : (s.Length <= max ? s : s.Substring(0, max));
 
     // JsonUtility serializes every field; empty strings are fine for the portal.
+    // The response classes are filled by JsonUtility via reflection (no CS0649 for projects with warnings as errors).
+#pragma warning disable 0649
     [Serializable] class ReportBody { public string title, description, severity = "mittel", build, want, system, kind = "bug", signature; }
     [Serializable] class ReportResponse { public int id; public bool known, reopened, idea; public string url; }
     [Serializable] class LinkResponse { public bool ready; public string key, name; }
     [Serializable] class ErrorResponse { public string error; }
+#pragma warning restore 0649
 }

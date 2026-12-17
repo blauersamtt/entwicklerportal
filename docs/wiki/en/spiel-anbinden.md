@@ -30,8 +30,9 @@ Gildwerk comes with templates for **Unreal Engine 5** (C++), **Unity** (2021.3 a
 6. Start the game, press F8, send a bug. The Connection page ticks off the step by itself.
 
 > [!NOTE]
-> The templates are in the `integrations/` folder (Unreal, Unity, Godot). They are starting points: every game is different, so
-> it's best to have them built in via a job.
+> The templates are in the `integrations/` folder (Unreal, Unity, Godot). They are tested in Unreal 5.8 and 5.9, Godot 4.8
+> and Unity 6000.7. They are starting points: every game is different, so it's best to have them built in via
+> a job.
 
 > [!WARNING]
 > **Never** write the key into the source code, into a configuration file in the repository or into a shipped build.
@@ -61,6 +62,9 @@ In bash, macOS and Linux, leave out the backslashes before the quotation marks.
 - Title 3–160 characters, description up to 7000 characters. The portal rejects fields that are too long (the templates shorten them beforehand).
 - Images (PNG, JPEG, WebP, GIF) and text logs up to 12 MB per file.
 - If the portal answers with 401 or 403, the key is invalid or the account lacks the permission "Edit bugs": connect again.
+- Unreal: write `PortalUrl` in `Config/DefaultGame.ini` in quotes (`PortalUrl="https://…"`), otherwise Unreal reads `//` as
+  a comment. The `Build.cs` needs `HTTP`, `Json`, `JsonUtilities`, `Slate`, `SlateCore`, `InputCore` and `ImageCore`; there is
+  an example in `integrations/unreal/GildwerkExample.Build.cs.txt`.
 
 ## Measuring play time
 

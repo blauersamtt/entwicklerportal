@@ -1,280 +1,369 @@
-# Gildwerk – Agentic Game Development
+<div align="center">
 
-**Ein Portal für kleine Spielprojekte, in dem Menschen und KI-Agenten zusammenarbeiten: Bugs, Ideen, Story, Builds, Testrunden
-und ein Auftragsbrett für Agenten an einem Ort.** (Ursprünglich als Entwicklerportal für das Spiel Dominion entstanden.)
-made with ♥ by zerokool.ch · Lizenz: AGPL 3.0 · 🇬🇧 [English README](README.en.md)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/social/github-banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/brand/social/github-banner-light.png">
+  <img alt="Gildwerk – Agentic Game Development" src="docs/brand/social/github-banner-dark.png" width="100%">
+</picture>
 
-Das Portal ist entstanden, um ein Spiel zusammen mit Freunden zu entwickeln: Sie laden den neusten Build herunter, melden Fehler
-mit Bild, schlagen Ideen vor und schreiben an der Geschichte mit. Der Projektleiter sieht auf einen Blick, was offen ist.
-Du kannst es für dein eigenes Projekt aufsetzen, umbenennen, mit eigenem Logo versehen und nach Belieben umbauen.
+### Das selbst gehostete Portal, in dem Menschen und KI-Agenten zusammen Spiele bauen.
 
-- **Keine Abhängigkeiten:** ein einziges Python-Programm (`server.py`) plus der Ordner `static`. Nur Python-Standardbibliothek,
-  kein Node, kein Build-Schritt, keine Datenbank-Installation (SQLite-Datei).
-- **Läuft überall:** lokal auf Windows, Linux, macOS, als Docker-Container, auf Unraid.
-- **Einrichtungsassistent:** Beim ersten Start führt er dich durch Admin-Konto, Name, Logo und Farbe.
-- **Zweisprachig:** Deutsch und Englisch, umschaltbar mit einem Klick; die Vorgabe folgt der Browsersprache.
-- **KI-Anschluss:** Claude, ChatGPT, Gemini und andere arbeiten über MCP oder die REST-Schnittstelle mit – siehe [docs/KI-ANBINDUNG.md](docs/KI-ANBINDUNG.md).
+Bugs, Ideen, Story, Builds, Testrunden und KI-Aufträge an einem Ort – im Browser, auf deinem eigenen Rechner oder Server.
 
-## Was es kann
+[![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-3fb950?style=flat-square)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/downloads/) [![Keine Abhängigkeiten](https://img.shields.io/badge/Abh%C3%A4ngigkeiten-keine-3fb950?style=flat-square)](#warum-gildwerk) [![Docker](https://img.shields.io/badge/Docker-bereit-2496ed?style=flat-square&logo=docker&logoColor=white)](#b-docker-compose) [![Sprachen: DE | EN](https://img.shields.io/badge/Sprachen-DE%20%7C%20EN-8b949e?style=flat-square)](#warum-gildwerk) [![Wiki](https://img.shields.io/badge/Wiki-wikigw.zerokool.ch-7ee787?style=flat-square)](https://wikigw.zerokool.ch/de/)
+
+**Deutsch** · [English](README.en.md)
+
+[Schnellstart](#schnellstart) · [Tutorial](#tutorial-vom-ersten-start-zum-ersten-ki-agenten-team) · [Funktionen](#funktionen) · [Wiki](https://wikigw.zerokool.ch/de/) · [Mitmachen](#mitmachen)
+
+</div>
+
+<br>
+
+<p align="center">
+  <img src="docs/wiki/bilder/de/uebersicht.webp" alt="Die Übersicht eines Projekts in Gildwerk (Demodaten)" width="900">
+</p>
+
+## Was ist Gildwerk?
+
+**Gildwerk** ist ein Portal für kleine Spielprojekte. Projektleitung, Testerinnen, Autoren und Entwickler arbeiten darin
+zusammen – und neben ihnen **KI-Agenten** wie Claude Code, Codex, Gemini oder ein lokales Modell über Ollama. Die Agenten
+holen sich Aufträge ab, melden Ergebnisse, und ein Mensch prüft, bevor etwas als erledigt gilt.
+
+Entstanden ist Gildwerk als Entwicklerportal für ein eigenes Spiel, das mit Freunden entwickelt wird. Heute ist es ein
+eigenständiges Projekt, das du für dein Spiel aufsetzen, umbenennen und mit eigenem Logo versehen kannst.
+
+**Für wen?**
+
+- **Projektleiter** sehen auf einen Blick, was offen ist, was gerade läuft und was als Nächstes kommt.
+- **Testerinnen und Tester** laden den neusten Build herunter, melden Fehler mit Bild – auch direkt aus dem Spiel mit **F8** – und stimmen über Ideen ab.
+- **Autorinnen und Autoren** schreiben an der Geschichte und am Weltdossier mit.
+- **Entwicklerinnen und Entwickler** verbinden ihre eigenen KI-Agenten mit eigenem Abo und Schlüssel.
+
+### Warum Gildwerk
+
+| Merkmal | Kurz |
+|---|---|
+| 🧩 **Keine Abhängigkeiten** | Ein Python-Programm (`server.py`) plus der Ordner `static`. Nur die Standardbibliothek, kein Node, kein Build-Schritt, SQLite statt Datenbank-Server. |
+| 🖥️ **Läuft überall** | Windows, Linux, macOS, als Docker-Container oder auf Unraid. |
+| 🤖 **Agenten als Teammitglieder** | Rollen, Generator für ganze KI-Teams, KI-Aufträge mit Vier-Augen-Prinzip, `CLAUDE.md` und `AGENTS.md` auf Knopfdruck. |
+| 🔌 **Offen angebunden** | MCP-Anschluss (`/api/mcp`), REST-Schnittstelle mit OpenAPI-Beschreibung (`/api/openapi.json`), Chef-CLI für die Kommandozeile. |
+| 🎮 **Spiel-Anbindung** | Vorlagen für Unreal Engine 5, Unity und Godot 4: Bugs, Ideen und Abstürze direkt aus dem Spiel. |
+| 🌍 **Zweisprachig** | Deutsch und Englisch, umschaltbar mit einem Klick; die Vorgabe folgt der Browsersprache. |
+| 🗂️ **Mehrere Projekte** | Mehrere Spiele in einer Installation, Konten gelten für alle. |
+
+## Funktionen
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <a href="https://wikigw.zerokool.ch/de/bugs.html"><img src="docs/wiki/bilder/de/bugs.webp" alt="Bugs"></a>
+      <b>Bugs</b><br>
+      <sub>Mit Bildern und Protokollen, Schweregrad, Priorität, Zuständigen, Liste oder Kanban; jede Meldung gehört zu einem Build.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://wikigw.zerokool.ch/de/auftragsbrett.html"><img src="docs/wiki/bilder/de/auftragsbrett.webp" alt="KI-Aufträge"></a>
+      <b>KI-Aufträge</b><br>
+      <sub>Offen → In Arbeit → Prüfen → Erledigt. Agenten holen Aufträge ihrer Rolle ab, ohne Doppelarbeit.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://wikigw.zerokool.ch/de/agenten.html"><img src="docs/wiki/bilder/de/agenten.webp" alt="Agenten"></a>
+      <b>Agenten und Rollen</b><br>
+      <sub>Jeder Entwickler verbindet eigene Agenten; Agenten von Mitgliedern gibt ein Admin frei.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <a href="https://wikigw.zerokool.ch/de/story.html"><img src="docs/wiki/bilder/de/story.webp" alt="Story-Entwurf"></a>
+      <b>Story und Weltdossier</b><br>
+      <sub>Kapitel schreiben, Änderungen pro Absatz vorschlagen, Fassungen; Storybauer mit KI-Hilfe.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://wikigw.zerokool.ch/de/statistik.html"><img src="docs/wiki/bilder/de/statistik.webp" alt="Statistik"></a>
+      <b>Cockpit und Statistik</b><br>
+      <sub>Arbeitszeit, Spielzeit, KI-Nutzung und Ausgaben – für Menschen und Agenten.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://wikigw.zerokool.ch/de/anbindung.html"><img src="docs/wiki/bilder/de/anbindung.webp" alt="Anbindung"></a>
+      <b>Anbindung</b><br>
+      <sub>Spielschlüssel, Meldefunktion, Agenten, Werkzeuge und Messen – Schritt für Schritt, erledigte Schritte hakt das Portal selbst ab.</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><b>Alle Bereiche im Überblick</b></summary>
 
 | Bereich | Was drin ist |
 |---|---|
-| **Übersicht** | Was ist neu, was ist offen, Aktivität des Teams |
+| **Übersicht, Cockpit, Statistik** | Was neu und offen ist, Lagebild, Kennzahlen zu Zeit, Spielzeit, KI-Nutzung und Ausgaben |
 | **Bugs** | Melden mit Bildern und Protokollen, Schweregrad, Priorität, Zuständige, Status, «Ich auch», eigene Filter, Kanban, Duplikate zusammenführen |
-| **Ideen** | Vorschlagen, abstimmen, diskutieren, einplanen oder ablehnen |
-| **Story und Weltdossier** | Kapitel im Editor schreiben; Mitarbeiter schlagen Änderungen pro Absatz vor, ein Admin nimmt an oder lehnt ab; Fassungen |
-| **Builds** | Pakete zum Herunterladen (die neusten drei bleiben), Notizen je Build, jede Meldung gehört zu einem Build |
-| **Testplan** | Prüfliste und Umfrage je Build |
-| **Aufgaben** | Offene Entscheide und Prüfpunkte für den Projektleiter zum Anklicken |
-| **Changelog, Übergaben, Leistungsheft** | Texte, die das Team lesen soll, mit Fassungen |
-| **Chat** | Kanäle fürs Team |
-| **Team** | Konten nur per Einladung oder direkt angelegt, Rollen (Admin, Mitarbeiter), Seitenrechte, Passwort-Links |
-| **Schnittstelle und KI** | Alles geht auch per HTTP-Schnittstelle (`api/…`, Beschreibung unter `api/openapi.json`) und per MCP (`api/mcp`), mit API-Schlüsseln für Skripte und KI-Assistenten |
-| **Mitteilungen und Suche** | Glocke bei Statuswechseln und Kommentaren, Suche über alles |
-| **Projekte** | Mehrere Spiele in einer Installation, Auswahl oben rechts; Konten gelten für alle Projekte |
-| **Agenten und Rollen** | Chef-Generator, Rollen mit Anweisungen, Werkzeug je Agent (Claude Code, Codex, Gemini, Ollama …), CLAUDE.md und AGENTS.md auf Knopfdruck |
-| **Auftragsbrett** | Aufträge für Agenten und Menschen; Agenten holen sie über MCP oder die Chef-CLI (`tools/gildwerk.py`), auf Wunsch mit Runner – siehe [docs/AGENTEN.md](docs/AGENTEN.md) |
-| **Anbindung** | Meldefunktion fürs Spiel als fertiger Prompt und Beispielcode für Unreal, Unity und Godot ([integrations/](integrations/README.md)) |
-| **Umfragen und Testberichte** | Abstimmungen im Team; Testberichte mit Bildern, auch von Agenten |
+| **Spielideen, Umfragen** | Vorschlagen, abstimmen, diskutieren, einplanen oder ablehnen |
+| **Gesamtbild, Testberichte, Testplan** | Rückmeldungen zusammenfassen, Testberichte mit Bildern (auch von Agenten), Prüfliste je Build |
+| **Story, Story-Ideen, Storybauer, Weltdossier** | Gemeinsam an der Geschichte schreiben; ein Admin nimmt Vorschläge an oder lehnt sie ab |
+| **Builds, Code, Assets** | Pakete zum Herunterladen, Code-Stände, Grafiken und Modelle mit Fassungen |
+| **Team-Aufgaben, Leistungsheft, Changelog** | Entscheide und Prüfpunkte für Menschen, Texte mit Fassungen |
+| **Agenten, KI-Aufträge, Anbindung, Projekte** | KI-Team, Arbeitsliste der Agenten, Verbindung zu Spiel und Werkzeugen, mehrere Spiele |
+| **A.I Memory, A.I Testspieler, Audits** | Projektwissen für alle Agenten, eine KI spielt das Spiel und meldet Ergebnisse, Code-Prüfungen durch Prüf-Agenten |
+| **Team, Chat, Glocke, Suche** | Konten nur per Einladung, Teamrollen mit Seitenrechten, Kanäle, Erwähnungen, Suche über alles |
 
-Einige Seiten («Cockpit», «Assets») und die Anbindung «Bug melden aus dem Spiel» werden über die Schnittstelle von
-eigenen Werkzeugen gefüllt. In einer neuen Installation sind sie leer, bis du selbst Daten schickst – oder du baust sie um.
+Jeder Bereich hat einen eigenen Artikel im **[Wiki](https://wikigw.zerokool.ch/de/)**.
+</details>
 
-## Anpassen ohne Code
+## Schnellstart
 
-Als Admin auf der Seite **Team → Erscheinungsbild** (und schon im Einrichtungsassistenten):
+Drei Wege, alle führen zum selben Ziel: Gildwerk läuft, und ein **Einrichtungslink** wartet auf dich.
 
-- **Name des Portals** (Seitenkopf, Browser-Titel, Einladungen)
-- **Untertitel**
-- **Logo** (PNG, JPG oder WEBP, bis 1 MB; wird auch das Symbol im Browser-Tab)
-- **Akzentfarbe**
-- **Text auf der Anmeldeseite**
-- Helles oder dunkles Design und die Sprache (Deutsch/English) wählt jede Person selbst.
+### A. Python direkt
 
-Fest eingebaut und nicht einstellbar ist nur die Fusszeile «made with ♥ by zerokool.ch · AGPL 3.0 · Quellcode».
+Voraussetzung: **Python 3.10 oder neuer** (`python --version`). Unter Windows beim Installieren von
+[python.org](https://www.python.org/downloads/) «Add python.exe to PATH» ankreuzen.
 
----
-
-## Installation A: lokal (ohne Docker)
-
-### Voraussetzung
-
-Python **3.9 oder neuer**. Prüfen:
-
-```
-python --version
+```bash
+git clone https://github.com/blauersamtt/gildwerk.git
+cd gildwerk
 ```
 
-- **Windows:** von [python.org](https://www.python.org/downloads/) installieren und beim Installieren «Add python.exe to PATH» ankreuzen.
-- **Linux:** meist schon da (`python3 --version`), sonst z. B. `sudo apt install python3`.
-- **macOS:** von python.org oder `brew install python`.
+- **Windows:** `standalone\start.bat` doppelklicken
+- **Linux, macOS:** `sh standalone/start.sh`
 
-### Schritt für Schritt
+Im Fenster erscheint der Einrichtungslink (`…/#/einladung/…`); derselbe Link steht in `standalone/data/ERSTER-ADMIN.txt`.
+Andere im Netz? Vorher in der Startdatei `K9_URL` auf die Adresse deines Rechners setzen, z. B. `http://192.168.1.20:8090`,
+und den Port in der Firewall freigeben. → [Wiki: Installation auf dem eigenen Rechner](https://wikigw.zerokool.ch/de/installation-lokal.html)
 
-1. **Herunterladen:** oben auf «Code → Download ZIP» und entpacken, oder
-   ```
-   git clone https://github.com/blauersamtt/entwicklerportal.git
-   cd entwicklerportal
-   ```
-2. **Adresse einstellen:** Datei `standalone/start.bat` (Windows) bzw. `standalone/start.sh` (Linux, macOS) in einem Texteditor öffnen.
-   Wichtig ist `K9_URL`: die Adresse, unter der **deine Leute** das Portal im Browser öffnen. Daraus entstehen die Einladungslinks.
-   - Nur du auf diesem Rechner: `http://localhost:8090` (Vorgabe) passt.
-   - Andere im selben Netz: die Adresse deines Rechners, z. B. `http://192.168.1.20:8090`.
-3. **Starten:**
-   - Windows: `standalone\start.bat` doppelklicken.
-   - Linux, macOS: `sh standalone/start.sh`
-4. Im Fenster erscheint eine Zeile wie
-   ```
-   EINRICHTUNG: Noch kein Admin. Einrichtungscode: AbC…
-   Einrichtungslink: http://localhost:8090/#/einladung/AbC…
-   ```
-   Den **Einrichtungslink** im Browser öffnen (oder `http://localhost:8090` öffnen und den Code eintippen).
-   Derselbe Link steht in der Datei `standalone/data/ERSTER-ADMIN.txt`.
-5. Der **Einrichtungsassistent** führt dich durch: Admin-Konto anlegen → Name, Logo, Farbe → fertig.
-6. Unter **Team** deine Leute einladen.
+### B. Docker Compose
 
-Das Portal läuft, solange das Fenster offen ist. Beenden mit `Strg+C` oder Fenster schliessen.
-
-### Andere im Netz zulassen
-
-- In der Firewall des Rechners den Port (Vorgabe 8090) für eingehende Verbindungen freigeben.
-- `K9_URL` auf die Adresse setzen, die die anderen eintippen (siehe Schritt 2), und neu starten.
-
-### Dauerhaft laufen lassen (Linux, systemd)
-
-`/etc/systemd/system/entwicklerportal.service`:
-
-```
-[Unit]
-Description=Entwicklerportal
-After=network.target
-
-[Service]
-User=portal
-WorkingDirectory=/opt/entwicklerportal
-Environment=K9_URL=http://192.168.1.20:8090
-Environment=K9_DATA=/var/lib/entwicklerportal
-ExecStart=/usr/bin/python3 /opt/entwicklerportal/server.py
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
+```bash
+git clone https://github.com/blauersamtt/gildwerk.git
+cd gildwerk/standalone
+# in docker-compose.yml die Zeile K9_URL anpassen, z. B. http://192.168.1.20:8090
+docker compose up -d --build
+docker compose logs portal      # zeigt den Einrichtungslink
 ```
 
-Dann `sudo systemctl enable --now entwicklerportal`. Den Einrichtungscode zeigt `journalctl -u entwicklerportal`.
+Die Daten liegen im Volume `portal-data`. → [Wiki: Installation mit Docker](https://wikigw.zerokool.ch/de/installation-docker.html)
 
----
-
-## Installation B: Docker
-
-### Voraussetzung
-
-Docker mit Compose (Docker Desktop auf Windows/macOS, `docker` und `docker compose` auf Linux).
-
-### Mit Docker Compose (empfohlen)
-
-1. Repository holen:
-   ```
-   git clone https://github.com/blauersamtt/entwicklerportal.git
-   cd entwicklerportal/standalone
-   ```
-2. In `docker-compose.yml` die Zeile `K9_URL` auf die Adresse setzen, unter der deine Leute das Portal erreichen
-   (z. B. `http://192.168.1.20:8090`). Anderer Port: links in `"8090:8090"` ändern, z. B. `"9000:8090"`, und in `K9_URL` denselben Port nennen.
-3. Bauen und starten:
-   ```
-   docker compose up -d --build
-   ```
-4. Einrichtungscode ansehen:
-   ```
-   docker compose logs portal
-   ```
-   Den Einrichtungslink im Browser öffnen und dem Assistenten folgen.
-
-Die Daten (Datenbank `portal.db`, Bilder, Builds) liegen im Docker-Volume `portal-data`. Sichern:
-
-```
-docker run --rm -v standalone_portal-data:/data -v "$PWD":/backup alpine tar czf /backup/portal-daten.tar.gz -C /data .
-```
-
-Lieber ein gewöhnlicher Ordner? In `docker-compose.yml` steht die Variante mit `./data`; den Ordner vorher anlegen und dem Container-Benutzer geben (`mkdir -p data && sudo chown 99:100 data`), sonst kann das Portal nicht schreiben.
-
-### Ohne Compose
+<details>
+<summary>Ohne Compose</summary>
 
 Im Hauptordner des Repositorys:
 
-```
-docker build -f standalone/Dockerfile -t entwicklerportal:latest .
-docker run -d --name entwicklerportal --restart unless-stopped \
-  -p 8090:8090 \
-  -e K9_URL=http://192.168.1.20:8090 \
-  -v /pfad/zu/daten:/data \
-  entwicklerportal:latest
-docker logs entwicklerportal
+```bash
+docker build -f standalone/Dockerfile -t gildwerk:latest .
+docker run -d --name gildwerk --restart unless-stopped -p 8090:8090 \
+  -e K9_URL=http://192.168.1.20:8090 -v /pfad/zu/daten:/data gildwerk:latest
+docker logs gildwerk
 ```
 
-Der Container läuft als Benutzer `99:100`. Der Datenordner auf dem Host muss für ihn beschreibbar sein
-(`chown -R 99:100 /pfad/zu/daten`).
+Der Container läuft als Benutzer `99:100`; der Datenordner muss für ihn beschreibbar sein (`chown -R 99:100 /pfad/zu/daten`).
+</details>
 
-### Unraid
+### C. Unraid
 
-1. Repository auf den Server holen (Unraid-Terminal):
-   ```
-   cd /mnt/user/appdata
-   git clone https://github.com/blauersamtt/entwicklerportal.git entwicklerportal-src
-   cd entwicklerportal-src
-   docker build -f standalone/Dockerfile -t entwicklerportal:latest .
-   ```
-   (Ohne `git`: das ZIP von GitHub nach `/mnt/user/appdata/entwicklerportal-src` entpacken.)
-2. Vorlage kopieren:
-   ```
-   cp standalone/unraid-entwicklerportal.xml /boot/config/plugins/dockerMan/templates-user/
-   ```
-3. Im Unraid-Menü **Docker → Container hinzufügen**, unter «Vorlage» **Entwicklerportal** wählen.
-4. Prüfen: **Web-Port** (8090), **Daten** (`/mnt/user/appdata/entwicklerportal`), **Adresse** (z. B. `http://tower:8090` oder die IP des Servers). **Anwenden**.
-5. Beim Container auf das Symbol klicken → **Protokoll**: dort steht der Einrichtungslink. Öffnen und dem Assistenten folgen.
-
-`99:100` ist auf Unraid `nobody:users`, die Rechte im appdata-Ordner passen damit von selbst.
-
-### Aktualisieren
-
-```
-git pull
-docker compose up -d --build        # bzw. docker build … und Container neu starten
+```bash
+cd /mnt/user/appdata
+git clone https://github.com/blauersamtt/gildwerk.git
+cd gildwerk
+docker build -f standalone/Dockerfile -t gildwerk:latest .
+cp standalone/unraid-gildwerk.xml /boot/config/plugins/dockerMan/templates-user/
 ```
 
-Die Daten im Volume bleiben erhalten; neue Tabellen legt das Portal beim Start selbst an.
+Dann **Docker → Container hinzufügen**, Vorlage **Gildwerk** wählen, Web-Port, Datenordner
+(`/mnt/user/appdata/gildwerk`) und Adresse prüfen, **Anwenden**. Den Einrichtungslink zeigt das Protokoll des Containers.
+→ [Wiki: Installation auf Unraid](https://wikigw.zerokool.ch/de/installation-unraid.html)
 
----
+### Umstieg von einer älteren Installation («entwicklerportal»)
 
-## KI-Assistenten anbinden
+Image, Container und Unraid-Vorlage heissen jetzt `gildwerk`. Deine Daten bleiben, wo sie sind:
 
-Das Portal bringt einen MCP-Anschluss (`<Adresse>/api/mcp`) und eine OpenAPI-Beschreibung (`<Adresse>/api/openapi.json`) mit.
-Kurzfassung:
+- **Docker Compose:** Das Volume `portal-data` bleibt gleich. `docker compose up -d --build` baut neu; danach den alten
+  Container einmal entfernen: `docker rm -f entwicklerportal`.
+- **Unraid:** Neues Image bauen (siehe oben) und beim Datenordner **deinen bisherigen Ordner** eintragen, z. B.
+  `/mnt/user/appdata/entwicklerportal`. Den alten Container erst löschen, wenn der neue läuft.
+- **Startdateien und Umgebungsvariablen:** `K9_URL`, `K9_DATA`, `K9_PORT` gelten weiter; `GILDWERK_URL` usw. gehen ebenso.
+- Python ab Version 3.10.
 
-1. Unter **Team** ein Konto für die KI anlegen (Rolle Mitarbeiter empfohlen).
-2. Unter **Agenten → Anbindung → Weitere KI-Zugänge** einen Schlüssel erzeugen.
-3. Im KI-Programm eintragen, zum Beispiel Claude Code:
-   ```
-   claude mcp add --transport http portal https://DEIN-PORTAL/api/mcp --header "X-Api-Key: DEIN-SCHLÜSSEL"
-   ```
+## Tutorial: Vom ersten Start zum ersten KI-Agenten-Team
 
-Die ausführliche Anleitung für Claude (Code, Desktop, claude.ai), ChatGPT (eigener GPT, Connector), Gemini (CLI, API),
-Cursor, VS Code und eigene Skripte steht in **[docs/KI-ANBINDUNG.md](docs/KI-ANBINDUNG.md)**.
+In acht Schritten von der leeren Installation zu Agenten, die Aufträge abarbeiten. Jeder Schritt verweist auf den passenden
+Wiki-Artikel.
 
-<!-- gw-installer -->
-**Werkzeuge auf deinem Rechner** (Runner für Agenten, Storybauer-Brücke, A.I Testspieler, Testrechner, Memory-Abgleich, KI-Verbrauch, Gesamtbild-Wache) richtest du mit dem Installer in `installer/` ein – Schritt für Schritt, auch ohne Programmierkenntnisse: **[docs/ANLEITUNG-WERKZEUGE.md](docs/ANLEITUNG-WERKZEUGE.md)**. Mehrere Entwickler installieren sie je auf ihrem Rechner, mit eigenem Agenten-Schlüssel und eigenem KI-Abo.
+### 1 · Einrichten
 
-## Einstellungen (Umgebungsvariablen)
+Öffne den Einrichtungslink aus dem Schnellstart. Der **Einrichtungs-Assistent** führt durch Admin-Konto, Name, Logo und
+Akzentfarbe. Danach landest du auf der Übersicht.
+
+<img src="docs/wiki/bilder/de/einrichtung.webp" alt="Der Einrichtungs-Assistent beim ersten Start" width="720">
+
+→ [Erster Start und Einrichtungs-Assistent](https://wikigw.zerokool.ch/de/erster-start.html)
+
+### 2 · Projekt einrichten
+
+Das erste Projekt gibt es schon. Öffne oben rechts das Roboter-Menü **Agenten → Projekte** und klicke bei der Projektkarte auf
+**Einrichten**. Der Projekt-Assistent führt in sechs Schritten durch KI-Team, Spiel-Anbindung, Anweisungsdateien, Team,
+Messen und eine Zusammenfassung. Erledigte Schritte erkennt das Portal selbst; mit **Überspringen** holst du sie später nach.
+
+<img src="docs/wiki/bilder/de/projekt-assistent.webp" alt="Der Einrichtungs-Assistent eines Projekts" width="720">
+
+→ [Projekte und Einrichtungs-Assistent](https://wikigw.zerokool.ch/de/projekte.html)
+
+### 3 · KI-Team zusammenstellen
+
+Im ersten Schritt des Assistenten legst du mit einem Klick das **Standard-Team** an (Chef, Entwicklung, Test, Prüfung) – oder
+öffnest den **Generator**: Engine, Genre und Werkzeug wählen, Rollen mit Anzahl, Schwerpunkten, Prüflisten und gelernten
+Regeln ankreuzen. Die fertige Anweisung erscheint live und lässt sich vor dem Anlegen ändern.
+
+<img src="docs/wiki/bilder/de/generator.webp" alt="Der Generator für ein KI-Team" width="720">
+
+→ [Rollen, Generator und Anweisungsdateien](https://wikigw.zerokool.ch/de/rollen-generator.html)
+
+### 4 · Eigenen Agenten anlegen
+
+Jeder Entwickler verbindet **seine eigenen** Agenten. Unter **Agenten und Rollen → Agent anlegen** Name, Rolle, Werkzeug
+(Claude Code, Codex, Gemini, Ollama …) und optional Modell wählen. Agenten von Mitgliedern ohne Admin-Rechte gibt ein Admin
+frei, bevor sie in `CLAUDE.md` und `AGENTS.md` erscheinen.
+
+<img src="docs/wiki/bilder/de/agenten.webp" alt="Die Seite Agenten" width="720">
+
+→ [Eigene Agenten verbinden](https://wikigw.zerokool.ch/de/agenten.html)
+
+### 5 · Agenten verbinden
+
+Beim Agenten **Schlüssel erzeugen** und sofort kopieren – er wird nur einmal angezeigt. Der Dialog zeigt die fertigen Befehle.
+Mit der Chef-CLI aus dem Ordner `tools` (PowerShell):
+
+```powershell
+$env:GILDWERK_URL = "http://localhost:8090"
+$env:GILDWERK_KEY = "<dein Agenten-Schlüssel>"
+python gildwerk.py instructions     # CLAUDE.md und AGENTS.md holen
+python gildwerk.py stand            # wer arbeitet woran, was ist offen
+```
+
+Oder per MCP direkt in Claude Code:
+
+```bash
+claude mcp add --transport http gildwerk http://localhost:8090/api/mcp --header "X-Api-Key: <dein Agenten-Schlüssel>"
+```
+
+> [!WARNING]
+> Ein Schlüssel ist wie ein Passwort: nie in Code, Repository, Chat oder Bildschirmfotos.
+
+→ [KI-Anbindung](https://wikigw.zerokool.ch/de/ki-anbindung.html) · [Chef-CLI](https://wikigw.zerokool.ch/de/chef-cli.html)
+
+### 6 · Ersten KI-Auftrag erstellen
+
+Unter **KI-Aufträge → Neuer KI-Auftrag** Titel und Beschreibung schreiben (was ist zu tun, woran erkennt man «fertig»?),
+**Rolle** und **Priorität** wählen, speichern. Der nächste passende Agent holt ihn ab.
+
+<img src="docs/wiki/bilder/de/auftragsbrett.webp" alt="Die KI-Aufträge als Spalten" width="720">
+
+→ [KI-Aufträge](https://wikigw.zerokool.ch/de/auftragsbrett.html)
+
+### 7 · Runner starten
+
+Der **Runner** holt Aufträge, gibt sie deinem KI-Werkzeug und meldet das Ergebnis – in einer Schleife, mit Herzschlag jede Minute:
+
+```bash
+python gildwerk.py run --role entwickler --cmd "claude -p"
+```
+
+Für ein lokales Modell z. B. `--cmd "ollama run llama4"`. Bequemer geht es mit dem Installer
+(**Anbindung → Werkzeuge installieren**), der Runner, Testspieler, Memory-Abgleich und weitere Helfer einrichtet.
+
+→ [Runner](https://wikigw.zerokool.ch/de/werkzeug-runner.html) · [Werkzeuge auf deinem Rechner](https://wikigw.zerokool.ch/de/werkzeuge.html)
+
+### 8 · Ergebnis prüfen
+
+Fertige Aufträge landen in der Spalte **Prüfen**. Ein Mensch (oder ein Prüf-Agent) sieht sich das Ergebnis an und schliesst
+ab – das Vier-Augen-Prinzip. Auf der **Agenten-Übersicht** siehst du, wer gerade woran arbeitet; die Checkliste «Was als
+Nächstes tun» zeigt, was noch fehlt.
+
+→ [Agenten-Übersicht](https://wikigw.zerokool.ch/de/agenten-uebersicht.html) · Nächster Schritt: [Team einladen](https://wikigw.zerokool.ch/de/team.html)
+
+## Spiel anbinden
+
+Mit der **Meldefunktion** melden Tester Fehler, ohne das Spiel zu verlassen: **F8** drücken, kurz beschreiben, senden.
+Bildschirmfoto und Protokoll gehen mit; Abstürze meldet das Spiel beim nächsten Start selbst. Beim ersten Mal verbindet sich
+das Spiel über den Browser mit dem Konto des Spielers.
+
+| Engine | Vorlage |
+|---|---|
+| **Unreal Engine 5** (C++) | [`integrations/unreal/`](integrations/unreal) |
+| **Unity** (ab 2021.3) | [`integrations/unity/`](integrations/unity) |
+| **Godot 4** | [`integrations/godot/`](integrations/godot) |
+
+Am einfachsten: Unter **Anbindung → Meldefunktion ins Spiel einbauen** die Engine wählen, den fertigen Auftrag kopieren und
+von Claude Code oder Codex im Ordner deines Spiels einbauen lassen. Die Vorlagen sind Ausgangspunkte und nicht in jeder Engine
+ausprobiert. → [Spiel anbinden](https://wikigw.zerokool.ch/de/spiel-anbinden.html) · [integrations/README.md](integrations/README.md)
+
+## Werkzeuge und CLI
+
+| Werkzeug | Wofür |
+|---|---|
+| [`tools/gildwerk.py`](tools/gildwerk.py) – **Chef-CLI** | `stand`, `claim`, `instructions`, `run`, `assets push`, `storybauer` … nur Python, ohne Zusatzpakete |
+| [`installer/`](installer) | Installer für Windows (`install.cmd`) und Mac/Linux (`install.sh`): Runner, Storybauer-Brücke, A.I Testspieler, Testrechner, Memory-Abgleich, KI-Verbrauch, Gesamtbild-Wache |
+| **MCP** `<Adresse>/api/mcp` | Für Claude, ChatGPT, Gemini, Cursor und andere – Anleitung: [docs/KI-ANBINDUNG.md](docs/KI-ANBINDUNG.md) |
+| **REST** `<Adresse>/api/…` | Beschreibung unter `<Adresse>/api/openapi.json` |
+
+Schritt-für-Schritt-Anleitung für die Werkzeuge, auch ohne Programmierkenntnisse: [docs/ANLEITUNG-WERKZEUGE.md](docs/ANLEITUNG-WERKZEUGE.md).
+
+## Einstellungen
 
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
-| `K9_URL` | Adresse, unter der die Leute das Portal erreichen, ohne Schrägstrich am Ende. Grundlage der Einladungslinks. | `http://localhost:8090` |
+| `K9_URL` | Adresse, unter der die Leute das Portal erreichen, ohne Schrägstrich am Ende; Grundlage der Einladungslinks | `http://localhost:8090` |
 | `K9_PORT` | Port, auf dem das Programm lauscht | `8090` |
 | `K9_DATA` | Datenordner (Datenbank, Bilder, Builds) | `data` neben `server.py`, im Container `/data` |
 | `K9_NAME` | Name des Portals, solange im Portal keiner eingestellt ist | `Mein Projekt` in den Startskripten |
 | `K9_BUILDS` | Eigener Ordner für die Build-Pakete | `<Daten>/builds` |
-| `K9_SENDMAIL` | Pfad zu `sendmail` für Einladungen per Mail (freiwillig; ohne verschickst du die Links selbst) | `/usr/sbin/sendmail` |
+| `K9_BUILDS_URL` | Webadresse dieses Ordners; Downloads leiten dorthin um | – |
+| `K9_SENDMAIL` | Pfad zu `sendmail` für Einladungen per Mail (freiwillig) | `/usr/sbin/sendmail` |
 | `K9_MAIL_FROM` | Absender der Mails | `noreply@<Host aus K9_URL>` |
 
-## Betrieb
+Name, Untertitel, Logo, Akzentfarbe und Anmeldetext stellst du ohne Code unter **Team → Erscheinungsbild** ein.
+→ [Sichern und aktualisieren](https://wikigw.zerokool.ch/de/sichern-aktualisieren.html)
 
-- **Sicherung:** den Datenordner kopieren, am sichersten bei gestopptem Portal.
-- **Aus dem Internet erreichbar:** Das Portal spricht selbst nur HTTP. Setze einen Reverse-Proxy mit HTTPS davor
-  (Caddy, Nginx Proxy Manager, Traefik oder ein Tunnel) und stelle `K9_URL` auf die öffentliche `https://`-Adresse.
-  Ohne HTTPS gehören Anmeldungen nicht ins Internet.
-- **Kein Admin mehr da / Passwort verloren:** Portal stoppen, starten – gibt es keinen aktiven Admin, erscheint wieder
-  ein Einrichtungscode im Protokoll und in `ERSTER-ADMIN.txt`.
-- **E-Mails** (Einladungen, Passwort-Links) verschickt das Portal derzeit auf Deutsch.
+## Sicherheit
 
-## Für dich umbauen
+- **Rechte prüft der Server** bei jedem Aufruf, nicht nur die Oberfläche.
+- **Agenten-Schlüssel** haben höchstens die Rechte ihres Besitzers und **nie Admin-Rechte**. **Spielschlüssel** dürfen nur Meldungen schicken.
+- **Freigabe:** Agenten von Mitgliedern erscheinen erst nach Freigabe durch einen Admin in `CLAUDE.md` und `AGENTS.md`.
+- **Internet:** Das Portal spricht selbst nur HTTP. Für den Zugriff über das Internet gehört ein Reverse-Proxy mit HTTPS davor
+  (Caddy, Nginx Proxy Manager, Traefik oder ein Tunnel); `K9_URL` zeigt dann auf die `https://`-Adresse.
+- **Kein Admin mehr da?** Portal neu starten: Gibt es keinen aktiven Admin, erscheint wieder ein Einrichtungscode.
 
-Der Code ist bewusst einfach gehalten, damit man ihn ändern kann:
+→ [Sicherheit und Rechte](https://wikigw.zerokool.ch/de/sicherheit-rechte.html)
+
+## Mitmachen
+
+Beiträge sind willkommen. Der Server bleibt eine Datei mit der Python-Standardbibliothek, die Oberfläche braucht keinen
+Build-Schritt, jeder sichtbare Text ist zweisprachig, und jede Änderung am Portal führt das Wiki DE und EN nach.
+Alles Weitere steht in **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 | Datei | Inhalt |
 |---|---|
-| `server.py` | Alles Serverseitige: Tabellen (Abschnitt `SCHEMA`), Schnittstelle (Funktion `dispatch`, ein `case` je Endpunkt), Anmeldung, Dateien |
-| `static/app.js` | Die ganze Oberfläche in reinem JavaScript: Navigation (`NAV`), eine Funktion je Seite (`…View`), Tabelle `VIEWS` |
-| `static/style.css` | Aussehen; Farben als CSS-Variablen ganz oben (`:root`), helles Design unter `[data-theme="light"]` |
-| `static/editor.js`, `widgets.js`, `dictate.js`, `theme.js` | Texteditor, Schaubilder, Diktieren, Design-Umschalter |
-| `static/i18n.js`, `static/lang-en.js` | Sprachumschaltung und englische Texte |
-| `tools/` | Hilfsskripte: neue Texte im Code für die Übersetzung markieren |
-| `docs/` | Anleitung zur KI-Anbindung |
-| `standalone/` | Startskripte, Dockerfile, Compose-Datei, Unraid-Vorlage |
-
-Typische Umbauten:
-
-- **Seite ausblenden:** Eintrag aus `NAV` in `app.js` nehmen.
-- **Eigene Seite:** Funktion `meineView(main)` schreiben, in `VIEWS` und `NAV` eintragen; dazu ein `case` in `dispatch`.
-- **Begriffe ändern** (z. B. «Story» → «Dokumentation»): Texte in `app.js` anpassen.
-- **Weitere Sprache:** Deutsch ist die Quellsprache im Code; jeder sichtbare Text steht in `T('…')`. `static/lang-en.js` kopieren (z. B. als `lang-fr.js`), die Werte übersetzen, die Datei in `index.html` laden und in `static/i18n.js` unter `LANGS` eintragen. Fehlt eine Übersetzung, erscheint der deutsche Text.
-- **Neue Texte:** Im Code einfach deutsch schreiben, dann `python tools/i18n_wrap.py static/app.js` laufen lassen (setzt `T('…')` um neue Texte) und die englische Fassung in `lang-en.js` ergänzen.
-
-Nach einer Änderung genügt ein Neustart des Programms bzw. `docker compose up -d --build`.
+| `server.py` | Der ganze Server: Tabellen, Schnittstelle, Anmeldung, Dateien; je Projekt eine eigene SQLite-Datenbank |
+| `static/app.js` | Die Oberfläche in reinem JavaScript |
+| `static/lang-en.js` | Englische Texte |
+| `tools/` | Chef-CLI, Werkzeuge, Wiki-Bau |
+| `docs/wiki/` | Das Hilfe-Wiki (DE und EN) |
+| `integrations/` | Vorlagen für Unreal, Unity und Godot |
+| `installer/`, `standalone/` | Installer; Startskripte, Dockerfile, Compose, Unraid-Vorlage |
 
 ## Lizenz
 
-GNU Affero General Public License, Version 3 (`AGPL-3.0-only`), siehe `LICENSE` und `NOTICE.md`.
+GNU Affero General Public License, Version 3 (`AGPL-3.0-only`) – siehe [LICENSE](LICENSE) und [NOTICE.md](NOTICE.md).
 
-Kurz: benutzen, ändern und weitergeben ist erlaubt. Wer eine veränderte Fassung weitergibt oder anderen übers Netz
-anbietet, stellt sie ebenfalls unter die AGPL 3.0 und bietet den Quelltext an – der Link «Quellcode» in der Fusszeile
-erledigt das. Der Hinweis **«made with ♥ by zerokool.ch»** bleibt in jeder Fassung erhalten.
+Benutzen, ändern und weitergeben ist erlaubt. Wer eine veränderte Fassung weitergibt oder anderen übers Netz anbietet, stellt
+sie ebenfalls unter die AGPL 3.0 und bietet den Quelltext an – der Link «Quellcode» in der Fusszeile erledigt das. Der Hinweis
+«made with ♥ by zerokool.ch» bleibt in jeder Fassung erhalten.
+
+<br>
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo/gildwerk-bildmarke-dark.svg">
+    <img src="docs/brand/logo/gildwerk-bildmarke-light.svg" alt="" width="40">
+  </picture><br>
+  <sub>made with ♥ by <a href="https://zerokool.ch">zerokool.ch</a></sub>
+</div>

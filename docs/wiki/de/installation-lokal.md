@@ -5,12 +5,12 @@ reihenfolge: 2
 kurz: Gildwerk ohne Docker auf Windows, macOS oder Linux starten – Schritt für Schritt.
 stichworte: installieren, Windows, Mac, Linux, Python, start.bat, lokal, Port, systemd
 ---
-Gildwerk ist ein einziges Python-Programm. Du brauchst nur **Python 3.9 oder neuer** – keine Datenbank, kein Node, keine Zusatzpakete.
+Gildwerk ist ein einziges Python-Programm. Du brauchst nur **Python 3.10 oder neuer** – keine Datenbank, kein Node, keine Zusatzpakete.
 
 ## Was du brauchst
 
 - Einen Rechner mit Windows, macOS oder Linux.
-- Python ab Version 3.9. So prüfst du es in der Eingabeaufforderung (Windows) oder im Terminal (Mac, Linux):
+- Python ab Version 3.10 (der Server nutzt neuere Sprachmittel). So prüfst du es in der Eingabeaufforderung (Windows) oder im Terminal (Mac, Linux):
 
 ```
 python --version
@@ -72,6 +72,7 @@ Danach `sudo systemctl enable --now gildwerk`. Den Einrichtungslink zeigt `journ
 |---|---|---|
 | `K9_URL` | Adresse für die Leute, ohne Schrägstrich am Ende | `http://localhost:8090` |
 | `K9_PORT` | Port, auf dem das Portal lauscht | `8090` |
+| `K9_HOST` | Adresse, an die sich das Portal bindet: `127.0.0.1` = nur dieser Rechner (z. B. hinter einem Reverse-Proxy), `0.0.0.0` = im Netz erreichbar | `0.0.0.0` |
 | `K9_DATA` | Datenordner (Datenbank, Bilder, Builds) | `data` neben `server.py` |
 | `K9_NAME` | Name des Portals, solange im Portal keiner eingestellt ist | `Mein Projekt` |
 | `K9_BUILDS` | Eigener Ordner für Build-Pakete | `<Daten>/builds` |

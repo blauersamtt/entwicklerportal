@@ -10,6 +10,10 @@ durch seinen **Pfad** bestimmt (z. B. `figuren/held.png`). Lädst du denselben P
 
 ![Die Assets mit Vorschau und Fassungen](bild:assets)
 
+> [!TIPP]
+> Ein neues Asset von Grund auf (Konzeptbilder von allen Seiten, Freigabe, 3D-Modell, Import ins Spiel) entsteht in der
+> [Asset-Werkstatt](asset-werkstatt): Knopf **Werkstatt** oben auf der Seite.
+
 ## Vier Wege ins Portal
 
 | Weg | Für wen | Wie |

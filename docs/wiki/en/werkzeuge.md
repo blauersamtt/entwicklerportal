@@ -14,5 +14,7 @@ tested, assets get uploaded. For this there are small tools with an **installer*
 > individual tools are explained in the articles [Runner](werkzeug-runner), [Story builder bridge](werkzeug-bruecke),
 > [A.I test player](werkzeug-testspieler), [Test rig](werkzeug-testrechner), [Memory sync](werkzeug-memory),
 > [Upload assets](werkzeug-assets), [AI usage](werkzeug-ki-verbrauch) and [Overall picture watcher](werkzeug-gesamtbild).
+> The test player and the overall picture watcher report to the portal every minute; only then do they count as **connected**.
+> `python gildwerk.py instructions --dauernd` keeps the instruction files up to date (see [Instruction files](anweisungsdateien)).
 
 {{quelle}}

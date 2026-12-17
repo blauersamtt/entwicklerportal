@@ -22,7 +22,8 @@ the [Memory sync](werkzeug-memory) tool fetches from the developers' computers. 
 2. Change the text and **Save**. The previous version is kept under **Earlier versions** and can be restored.
 
 > [!NOTE]
-> Reading and editing are controlled by the [team role](teamrollen) (page "A.I Memory"). Only admins can start the sync with computers.
+> Reading and editing are controlled by the [team role](teamrollen) (page "A.I Memory"). The sync with computers (tool `gildwerk_memory.py`) may be run by every account with write access to this page – also
+> with the key of its own agent. Agent keys never get admin rights.
 
 > [!NOTE]
 > **In the menu:** Project › A.I Memory.

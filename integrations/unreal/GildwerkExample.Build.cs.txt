@@ -1,0 +1,30 @@
+// Example: Source/<YourGame>/<YourGame>.Build.cs with the Gildwerk modules (GildwerkTelemetry and GildwerkReport).
+// Copy only the module lists into your own Build.cs; this file ends in .txt so Unreal Build Tool ignores it.
+// Telemetry alone needs HTTP, Slate and SlateCore (focus of the window); the report additionally Json, JsonUtilities,
+// InputCore and ImageCore. Without Slate/SlateCore linking fails (FSlateApplication). Tested with UE 5.8 and 5.9.
+
+using UnrealBuildTool;
+
+public class YourGame : ModuleRules
+{
+	public YourGame(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "Json", "JsonUtilities", "Slate", "SlateCore", "InputCore", "ImageCore" });
+	}
+}
+
+// Config/DefaultGame.ini - the URL MUST be in quotes, otherwise Unreal cuts it at // :
+//
+// [Gildwerk]
+// PortalUrl="https://portal.example.com"
+// BuildLabel=0.4.2-test
+// Project=
+// TelemetryDefault=True
+// TestRun=False
+// Hotkey=F8
+// AutoSendCrashes=False
+//
+// Game version for the statistics: Project Settings > Description > Project Version
+// ([/Script/EngineSettings.GeneralProjectSettings] ProjectVersion=0.4.2).

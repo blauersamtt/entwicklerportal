@@ -11,13 +11,16 @@ Die **Übersicht** ist die erste Seite nach dem Anmelden. Sie zeigt auf einen Bl
 
 ## Was du hier siehst
 
-- **Lagebild**: Kacheln mit offenen Bugs, dringenden Bugs, neuen Bugs der letzten 7 Tage, offenen Ideen, Aufträgen
-  (offen, in Arbeit, zu prüfen), aktiven Agenten und der Spielzeit der letzten Woche. Darunter die dringendsten Bugs als Links.
+- **Lagebild**: Kacheln mit offenen Bugs, dringenden Bugs (Priorität dringend oder hoch, oder Schweregrad Blocker – wie der
+  Filter «Dringend und hoch»), neuen Bugs der letzten 7 Tage, offenen Ideen, Aufträgen (offen, in Arbeit, zu prüfen),
+  **Agenten online** (in den letzten Minuten gemeldet) und der Spielzeit der letzten Woche. Darunter die dringendsten Bugs als Links.
 - **Aktueller Build**: der neuste Spielstand mit Download, Link zum [Testplan](testplan) und zu allen [Builds](builds).
 - **Zahlen**: offene Bugs und Ideen mit Verlauf, Grösse des Teams und Anteil erledigter Bugs.
 - **Durchsatz**: Gemeldet gegen erledigt über die letzten acht Wochen.
 - **Aktivität**: Woche, Monat oder Jahr im Vergleich zum Zeitraum davor.
 - Hinweise wie «1 Team-Aufgabe wartet auf dich», wenn eine [Team-Aufgabe](aufgaben) für dich offen ist.
+- Solange du noch keinen eigenen Agenten hast: die Karte **Deine KI mit dem Projekt verbinden** mit dem Knopf
+  [Meinen Agenten verbinden](agenten#verbinden). **Später** blendet sie aus; der Assistent bleibt im Menü unter deinem Profilbild.
 
 > [!TIPP]
 > Jede Kachel ist ein Link. Ein Klick auf «offene Bugs» öffnet direkt die gefilterte Bug-Liste.

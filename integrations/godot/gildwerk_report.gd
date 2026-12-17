@@ -154,6 +154,7 @@ func start_link() -> void:
 			api_key = r.json.key
 			player_name = r.json.name
 			var cfg := ConfigFile.new()  # plain text; use OS secure storage if you need more
+			cfg.load(CFG)  # keep other sections (e.g. the telemetry switch)
 			cfg.set_value("portal", "key", api_key)
 			cfg.set_value("portal", "name", player_name)
 			cfg.save(CFG)
@@ -190,7 +191,10 @@ func submit(title: String, description: String, idea := false, severity := "mitt
 	var r := await _post_report(body)
 	if r.code == 401 or r.code == 403:
 		api_key = ""
-		DirAccess.remove_absolute(CFG)
+		var cfg := ConfigFile.new()
+		if cfg.load(CFG) == OK and cfg.has_section("portal"):
+			cfg.erase_section("portal")  # only the link; the telemetry switch stays
+			cfg.save(CFG)
 		_set_status("Die Verbindung zum Portal ist nicht mehr gültig. Bitte neu verbinden.")
 		return
 	if r.code != 200 or not (r.json is Dictionary):

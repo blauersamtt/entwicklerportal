@@ -10,7 +10,7 @@ The most common questions at a glance. Click a question to see the answer.
 ## Installation and operation
 
 ?? What do I need to run Gildwerk?
-Just Python 3.9 or later – or Docker. No database, no extra packages. See [Installation on your own computer](installation-lokal).
+Just Python 3.10 or later – or Docker (the tools on the developer computers already run on 3.9). No database, no extra packages. See [Installation on your own computer](installation-lokal).
 
 ?? I lost the setup code. What now?
 It is in the file `ERSTER-ADMIN.txt` in the data folder and in the start log. As long as there is no active admin, a new one appears at every start.
@@ -41,6 +41,10 @@ Your [team role](teamrollen) does not give you access to them. Ask an admin.
 ?? Why is the A.I test player (or Team tasks) missing for me?
 A.I test player, A.I Memory, Overall picture, Team tasks and Projects are not part of "All pages" – an admin has to grant
 them explicitly in your [team role](teamrollen).
+
+?? Where do I set who sees what?
+Under **Team › Roles & rights** (matrix «Who sees what?») and for each person with **Role & rights**. Admin is the first
+chip and may do everything. See [Roles & rights](teamrollen).
 
 ?? Can someone have several roles?
 Yes. An account can have several team roles; the sum of the permissions applies.

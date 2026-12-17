@@ -10,6 +10,10 @@ identified by its **path** (e.g. `figuren/held.png`). If you upload the same pat
 
 ![The assets with preview and versions](bild:assets)
 
+> [!TIP]
+> A new asset from scratch (concept images from all sides, approval, 3D model, import into the game) is made in the
+> [asset workshop](asset-werkstatt): button **Workshop** at the top of the page.
+
 ## Four ways into the portal
 
 | Way | For whom | How |

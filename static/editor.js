@@ -1,4 +1,4 @@
-// Dominion - Entwicklerportal: Texteditor wie ein Schreibprogramm (Werkzeugleiste oben, Blatt darunter).
+// Gildwerk: Texteditor wie ein Schreibprogramm (Werkzeugleiste oben, Blatt darunter).
 // Gespeichert wird weiterhin der einfache Text mit Markdown-Zeichen. Absaetze, die man nicht anfasst,
 // bleiben Zeichen fuer Zeichen unveraendert, damit offene Aenderungsvorschlaege weiter passen.
 (() => {

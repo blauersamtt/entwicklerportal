@@ -6,12 +6,13 @@
 //
 // Config (Config/DefaultGame.ini):
 //   [Gildwerk]
-//   PortalUrl=<PORTAL_URL>          ; e.g. https://portal.example.com (no trailing /api)
+//   PortalUrl="<PORTAL_URL>"        ; quotes required: UE cuts unquoted values at // (e.g. "https://portal.example.com", no trailing /api)
 //   BuildLabel=                     ; label of a build in the portal; empty = newest build
 //   Hotkey=F8
 //   AutoSendCrashes=False           ; only enable with the player's consent
 // The API key is stored per player in GameUserSettings.ini, section [Gildwerk], after linking.
-// A fixed key can be given for internal test builds with -GildwerkKey=<API_KEY> (never ship a key in config).
+// A fixed key can be given for internal test builds with -GildwerkKey=<API_KEY> (never ship a key in config);
+// -GildwerkUrl=<PORTAL_URL> overrides PortalUrl. The log tail attached to bugs is the current log file (also with -log= / -abslog=).
 
 #pragma once
 

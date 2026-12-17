@@ -14,7 +14,7 @@ Whoever backs up this folder has everything.
 |---|---|
 | **Local** | Stop the portal and copy the folder `standalone/data` (or your `K9_DATA`) |
 | **Docker** | Back up the volume `portal-data` as an archive (command under [Docker](installation-docker)) |
-| **Unraid** | Include the folder `/mnt/user/appdata/entwicklerportal` in your usual backup |
+| **Unraid** | Include the folder `/mnt/user/appdata/gildwerk` (older installs: `appdata/entwicklerportal`) in your usual backup |
 
 > [!TIP]
 > Ideally, back up automatically at night and keep several copies. A copy taken while the portal is running is usually usable;

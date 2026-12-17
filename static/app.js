@@ -1,4 +1,4 @@
-// Entwicklerportal (Oberflaeche). Reines JavaScript ohne Bauschritt. made by zerokool.ch
+// Gildwerk (Oberflaeche). Reines JavaScript ohne Bauschritt. made by zerokool.ch
 // SPDX-License-Identifier: AGPL-3.0-only
 (() => {
   'use strict';
@@ -35,6 +35,7 @@
     'code': 'code',
     'code/audits': 'audits',
     'assets': 'assets',
+    'assets/werkstatt': 'asset-werkstatt',  // <gw-runde4:map>
     'test': 'testplan',
     'kitest': 'ki-testspieler',
     'testrechner': 'testrechner',
@@ -54,7 +55,8 @@
     'anbindung': 'anbindung',
     'anbindung/ki': 'anbindung#ki-zugaenge',  // <gw-kizugang:map>
     'projekte': 'projekte',
-    'projekte/start': 'projekte#einrichtungs-assistent',
+    'projekte/start': 'einrichtungs-assistent',  // <gw-runde3:map>
+    'einrichten': 'erster-start#portal-assistent',
     'verbinden': 'spieler-verbinden',
     // </gw-wiki:map>
   };
@@ -85,13 +87,13 @@
   const BUG_OPEN = ['neu', 'bestaetigt', 'in_arbeit'];
   const BUG_BADGE = { neu: 'hot', bestaetigt: 'warn', in_arbeit: 'cy', behoben: 'good', geschlossen: '', nicht_reproduzierbar: '', duplikat: '' };
   const SEVERITY = { blocker: T('Blocker'), hoch: T('Hoch'), mittel: T('Mittel'), niedrig: T('Niedrig') };
-  const AREAS = ['Spielablauf', 'Einheiten', 'Gebäude', 'Bot / KI', 'Mehrspieler', 'Oberfläche', 'Steuerung', 'Grafik', 'Ton', 'Absturz', 'Leistung', 'Sonstiges'];
+  const AREAS = ['Spielablauf', 'Figuren', 'Welt / Level', 'Bot / KI', 'Netzwerk', 'Oberfläche', 'Steuerung', 'Grafik', 'Ton', 'Absturz', 'Leistung', 'Sonstiges'];
   const IDEA_STATUS = { neu: T('Neu'), diskussion: T('In Diskussion'), geplant: T('Geplant'), umgesetzt: T('Umgesetzt'), abgelehnt: T('Abgelehnt'), duplikat: T('Duplikat') };
   const PAGE = 22;
   const pageOf = {};
   const IDEA_BADGE = { neu: 'hot', diskussion: 'warn', geplant: 'cy', umgesetzt: 'good', abgelehnt: '' };
-  const IDEA_CATS = ['Spielablauf', 'Einheiten', 'Gebäude', 'Rassen', 'Karte', 'Story', 'Oberfläche', 'Mehrspieler', 'Ton & Grafik', 'Sonstiges'];
-  const ROLES = { admin: T('Admin'), member: T('Mitarbeiter') };
+  const IDEA_CATS = ['Spielablauf', 'Figuren', 'Welt / Level', 'Rassen', 'Karte', 'Story', 'Oberfläche', 'Netzwerk', 'Ton & Grafik', 'Sonstiges'];
+  const ROLES = { admin: T('Admin'), member: T('Teammitglied') };
 
   // ------------------------------------------------------------ Helfer
 
@@ -1337,7 +1339,9 @@
     };
     const poll = async () => {
       try {
-        append((await api('GET', 'chat/channels/' + current.id + T('/messages?after=') + lastId)).messages);
+        const got = (await api('GET', 'chat/channels/' + current.id + T('/messages?after=') + lastId)).messages;
+        if (got.length) { const em = log.querySelector('.chat-empty'); if (em) em.remove(); }  // <gw-runde4:chat> Hinweis «Noch keine Nachrichten» weg, sobald eine da ist
+        append(got);
         const fresh = await chatCount();
         if (fresh) { channels = fresh; drawList(); }
       } catch (e) { /* nächster Versuch beim nächsten Takt */ }
@@ -1591,7 +1595,12 @@
     const ms = (d.milestones || []).filter((m) => m.status !== 'erledigt').slice(0, 5);
     const urgent = d.open_bugs || [];
     const tt = document.getElementById('toptitle');
-    if (tt) tt.textContent = T('Willkommen zurück, ') + state.user.display_name.split(' ')[0];
+    if (tt) {  // <gw-runde4:gruss> beim allerersten Besuch «Willkommen», danach «Willkommen zurück»
+      const wk = 'gw-welcomed-' + state.user.id;
+      let seenBefore = false;
+      try { seenBefore = !!localStorage.getItem(wk); localStorage.setItem(wk, '1'); } catch (e) { seenBefore = true; }
+      tt.textContent = (seenBefore ? T('Willkommen zurück, ') : T('Willkommen, ')) + state.user.display_name.split(' ')[0];
+    }
     const cardHead = (title, sub, action) => h('div', { class: 'sc-h' }, h('div', {}, h('h3', {}, title), sub ? h('p', {}, sub) : null), action || null);
     clear(main).append(h('div', { class: 'dash' },
       add(statsBand([
@@ -1755,13 +1764,11 @@
 
   async function bugForm(main, bug) {
     const { builds } = await api('GET', 'builds');
-    if (!builds.length) {
-      clear(main).append(header(T('Bug melden')), h('div', { class: 'empty' }, T('Es ist noch kein Build eingetragen. '), isAdmin() ? h('a', { href: '#/builds' }, T('Build eintragen')) : T('Bitte einen Admin darum.')));
-      return;
-    }
-    const v = bug || { title: '', description: '', steps: '', expected: '', build_id: builds[0].id, severity: 'mittel', area: '' };
+    // <gw-runde4:f3> Ohne Build trotzdem melden: das Portal legt beim Absenden den Build «unbekannt» an.
+    const v = bug || { title: '', description: '', steps: '', expected: '', build_id: builds.length ? builds[0].id : '', severity: 'mittel', area: '' };
     const title = h('input', { type: 'text', value: v.title, maxlength: 160, required: true, placeholder: T('Kurz: Was geht schief?') });
-    const build = select(builds.map((b) => [b.id, b.label + ' (' + fmtDate(b.created_at, true) + ')']), v.build_id, { required: true });
+    const build = builds.length ? select(builds.map((b) => [b.id, b.label + ' (' + fmtDate(b.created_at, true) + ')']), v.build_id, { required: true })
+      : select([['', T('unbekannt (noch kein Build eingetragen)')]], '');
     const sev = select(Object.entries(SEVERITY), v.severity);
     const area = select([['', T('– wählen –')], ...AREAS.map((a) => [a, T(a)])], v.area);
     const desc = richArea(v.description, 150, T('Was ist passiert?'));
@@ -1861,7 +1868,7 @@
           const note = bug.metoo_mine ? '' : (prompt(T('Hast du denselben Fehler? Optional ein Satz dazu (Build, Umstände):')) || '');
           if (await run(() => api('POST', 'bugs/' + bug.id + '/metoo', { note }), bug.metoo_mine ? T('Zurückgenommen.') : T('Danke, gezählt. Du erfährst, wenn sich hier etwas tut.'))) reload();
         }, bug.metoo_mine ? 'primary' : '') : null,
-        (mine || isAdmin()) ? h('a', { class: 'btn', href: '#/bugs/' + bug.id + '/bearbeiten' }, T('Bearbeiten')) : null, h('a', { class: 'btn', href: '#/bugs' }, T('Zur Liste'))),
+        r4JobFrom('bug', bug.id), (mine || isAdmin()) ? h('a', { class: 'btn', href: '#/bugs/' + bug.id + '/bearbeiten' }, T('Bearbeiten')) : null, h('a', { class: 'btn', href: '#/bugs' }, T('Zur Liste'))),
       h('div', { class: 'stack' },
         dupBanner(bug),
         h('div', { class: 'card' },
@@ -1950,7 +1957,7 @@
     const reload = () => ideaDetail(main, id, false, ctx);
     const mine = idea.user_id === state.user.id;
     clear(main).append(
-      header(idea.title, idea.author + ' · ' + fmtDate(idea.created_at), (mine || isAdmin()) ? h('a', { class: 'btn', href: ctx.base + idea.id + '/bearbeiten' }, T('Bearbeiten')) : null, h('a', { class: 'btn', href: ctx.list }, T('Zur Liste'))),
+      header(idea.title, idea.author + ' · ' + fmtDate(idea.created_at), ctx.list === '#/ideen' ? r4JobFrom('idea', idea.id) : null, (mine || isAdmin()) ? h('a', { class: 'btn', href: ctx.base + idea.id + '/bearbeiten' }, T('Bearbeiten')) : null, h('a', { class: 'btn', href: ctx.list }, T('Zur Liste'))),
       h('div', { class: 'stack' },
         dupBanner(idea),
         h('div', { class: 'card idea' }, voteButton(idea, reload),
@@ -2296,7 +2303,7 @@
     };
     clear(main).append(
       header(T('Builds'), T('Die letzten ') + keep + T(' Builds stehen zum Herunterladen bereit.'), starterButton(starter, reload), (isAdmin() || trPerm('builds')) ? btn(T('Build eintragen'), () => editBuild(null)) : null),
-      h('div', { class: 'note', style: 'margin-bottom:16px' }, h('b', {}, T('So startest du das Spiel: ')), T('Zip herunterladen, ganz entpacken und das Spiel mit der Startdatei im entpackten Ordner starten. Beim ersten Start fragt die Windows-Firewall nach Zugriff – erlauben, sonst klappt der Mehrspieler nicht. Steuerung und Hinweise stehen in der mitgelieferten Liesmich-Datei.')),
+      h('div', { class: 'note', style: 'margin-bottom:16px' }, h('b', {}, T('So startest du das Spiel: ')), T('Zip herunterladen, ganz entpacken und das Spiel mit der Startdatei im entpackten Ordner starten. Hinweise zum Spiel stehen in der Beschreibung des Builds.')),
       builds.length ? moreList(builds.map((b, i) => [b, i]), ([b, i]) => h('div', { class: 'card' + (i ? ' flat' : '') },
         h('div', { class: 'row' },
           h('div', { class: 'grow' }, h('h3', { style: 'font-size:20px' }, b.label, i === 0 ? [' ', badge(T('Aktuell'), 'hot')] : null),
@@ -3100,8 +3107,8 @@
           h('p', { class: 'muted small' }, T('Für KI-Werkzeuge, die KI-Aufträge abholen und im Code arbeiten (Claude Code, Codex, Gemini CLI …). Jeder Entwickler verbindet seine Agenten mit eigenem Agenten-Schlüssel; der hat nie Admin-Rechte.')),
           h('a', { class: 'btn small', href: '#/agenten' }, T('Zu den Agenten'))),
         h('div', { class: 'kz-opt' }, h('b', {}, T('KI-Zugang (hier)')),
-          h('p', { class: 'muted small' }, T('Für Assistenten im Chat, die mit dir an Inhalten arbeiten. Der Schlüssel gehört zu einem Konto und hat genau dessen Rechte: Als Mitarbeiter macht die KI Vorschläge, über die du entscheidest; als Admin darf sie Kapitel direkt ändern.')))),
-      h('p', {}, T('Zuerst unter Team ein Konto für die KI anlegen (z. B. «chatgpt», Rolle Mitarbeiter empfohlen).'), ' ', h('a', { href: '#/team' }, T('Zum Team'))),
+          h('p', { class: 'muted small' }, T('Für Assistenten im Chat, die mit dir an Inhalten arbeiten. Der Schlüssel gehört zu einem Konto und hat genau dessen Rechte: Ohne Admin macht die KI Vorschläge, über die du entscheidest; als Admin darf sie Kapitel direkt ändern.')))),
+      h('p', {}, T('Zuerst unter Team ein Konto für die KI anlegen (z. B. «chatgpt», ohne Admin, mit passender Teamrolle empfohlen).'), ' ', h('a', { href: '#/team' }, T('Zum Team'))),
       h('div', { class: 'row kz-form' }, h('div', { class: 'grow' }, field(T('Konto'), who)), h('div', { class: 'grow' }, field(T('Name des Schlüssels'), name)),
         btn(T('Schlüssel erzeugen'), make, 'primary')),
       out,
@@ -3116,26 +3123,24 @@
     const { users } = await api('GET', 'users');
     const reload = () => teamView(main);
     if (!isAdmin()) {
-      clear(main).append(header(T('Team')), h('div', { class: 'card flat' }, h('table', { class: 'list' }, h('tr', {}, h('th', {}, T('Name')), h('th', {}, T('Rolle')), h('th', {}, T('Zuletzt da'))),
-        users.map((u) => h('tr', {}, h('td', {}, h('button', { type: 'button', class: 'pf-name', onclick: () => pfShow(u) }, byline(u.display_name, 24))), h('td', {}, badge(ROLES[u.role] || u.role, u.role === 'admin' ? 'hot' : '')), h('td', { class: 'small' }, seenTag(u.display_name)))))));
+      await trLoad();  // <gw-runde3:teamlist> Teamrollen und Admin-Abzeichen statt «Mitarbeiter»
+      clear(main).append(header(T('Team')), h('div', { class: 'card flat' }, h('table', { class: 'list' }, h('tr', {}, h('th', {}, T('Name')), h('th', {}, T('Rolle im Team')), h('th', {}, T('Zuletzt da'))),
+        users.map((u) => h('tr', {}, h('td', {}, h('button', { type: 'button', class: 'pf-name', onclick: () => pfShow(u) }, byline(u.display_name, 24))), h('td', {}, r3RoleCell(u)), h('td', { class: 'small' }, seenTag(u.display_name)))))));
       return;
     }
     const { invites, now } = await api('GET', 'invites');  // <gw-kizugang:nokeys>
-    await trLoad(true); const trInv = trPick([], true), trNew = trPick([], false);  // <gw-teamrollen:load>
+    await trLoad(true); const trInv = r3RolePick([], false, true), trNew = r3RolePick([], false, false);  // <gw-runde3:rolepick> Admin-Wahl + Teamrollen statt Dropdown
     const result = h('div', {});
-    const role = select([['member', T('Mitarbeiter (lesen, melden, vorschlagen)')], ['admin', T('Admin (alles, inkl. Story und Weltdossier bearbeiten)')]], 'member');
     const note = h('input', { type: 'text', maxlength: 80, placeholder: T('Für wen? (nur als Notiz)') });
     const patch = (u, body, ok) => async () => { if (await run(() => api('PATCH', 'users/' + u.id, body), ok)) reload(); };
-    const ROLE_OPTS = [['member', T('Mitarbeiter (lesen, melden, vorschlagen)')], ['admin', T('Admin (alles, inkl. Story und Weltdossier bearbeiten)')]];
     // Konto direkt anlegen
     const nName = h('input', { type: 'text', maxlength: 24, autocomplete: 'off', placeholder: T('z. B. mark') });
     const nDisplay = h('input', { type: 'text', maxlength: 40, placeholder: T('z. B. Mark') });
-    const nRole = select(ROLE_OPTS, 'member');
     const nPw = h('input', { type: 'text', maxlength: 200, autocomplete: 'new-password', placeholder: 'leer lassen = wird erzeugt' });
     const created = h('div', {});
     const createUser = async () => {
       await run(async () => {
-        const r = await api('POST', 'users', { username: nName.value.trim(), display_name: nDisplay.value.trim(), role: nRole.value, password: nPw.value, ...trNew.body() });
+        const r = await api('POST', 'users', { username: nName.value.trim(), display_name: nDisplay.value.trim(), password: nPw.value, ...trNew.body() });
         const pw = r.password || nPw.value;
         const text = T('Portal: ') + location.origin + location.pathname + T('\nBenutzer: ') + r.user.username + T('\nPasswort: ') + pw;
         clear(created).append(credBox(r.user.display_name + T(' ist angelegt. Diese Angaben jetzt weitergeben – das Passwort wird nicht mehr angezeigt. Ändern kann es die Person unter «Konto».'), text));
@@ -3163,17 +3168,15 @@
     };
     function accountsTable(list) {
       list = trFiltered(list);  // <gw-teamrollen:filter>
-      return h('table', { class: 'list' }, h('tr', {}, h('th', {}, T('Name')), h('th', {}, T('Benutzer')), h('th', {}, T('Rolle')), h('th', {}, T('Zuletzt da')), h('th', {}, T('Teamrolle')), h('th', {}, '')),
+      return h('table', { class: 'list' }, h('tr', {}, h('th', {}, T('Name')), h('th', {}, T('Benutzer')), h('th', {}, T('Rolle im Team')), h('th', {}, T('Zuletzt da')), h('th', {}, '')),
         list.map((u) => h('tr', {},
           h('td', {}, h('span', { class: 'byline' }, ava(people.byId.get(u.id) || u, 26), h('button', { type: 'button', class: 'pf-name', onclick: () => pfShow(u) }, h('b', {}, u.display_name))), u.disabled ? [' ', badge(T('Gesperrt'), 'bad')] : null),
           h('td', { class: 'muted' }, u.username),
-          h('td', {}, badge(ROLES[u.role] || u.role, u.role === 'admin' ? 'hot' : '')),
+          h('td', {}, r3RoleCell(u)),  // <gw-runde3:col> Admin-Abzeichen und Teamrollen in einer Spalte
           h('td', { class: 'small' }, seenTag(people.byId.get(u.id) || u)),
-          h('td', {}, trBadges(u)),  // <gw-teamrollen:col>
           h('td', {}, u.id === state.user.id ? h('span', { class: 'muted small' }, T('Das bist du')) : h('div', { class: 'row' },
-            btn(u.role === 'admin' ? T('Zum Mitarbeiter machen') : T('Zum Admin machen'), patch(u, { role: u.role === 'admin' ? 'member' : 'admin' }, T('Rolle geändert.'))),
             btn(u.disabled ? T('Entsperren') : T('Sperren'), patch(u, { disabled: !u.disabled }, u.disabled ? T('Entsperrt.') : T('Gesperrt.')), u.disabled ? '' : 'danger'),
-            u.role === 'admin' || u.bot ? null : btn(T('Rechte'), () => trUserEditor(u, result, reload), 'primary'),  // <gw-teamrollen:edit>
+            u.bot ? null : btn(T('Rolle & Rechte'), () => trUserEditor(u, result, reload), 'primary'),  // <gw-runde3:edit> auch für Admins (Admin abwählen)
             // <gw-teamrollen:sbgone> Storybauer steht jetzt im Rechte-Dialog
             u.bot ? null : btn(T('Konto löschen'), async () => { if (confirm(u.display_name + T(': Konto endgültig löschen? Beiträge bleiben unter dem Namen stehen, Anmeldung und Schlüssel verschwinden.')) && await run(() => api('DELETE', 'users/' + u.id), T('Konto gelöscht.'))) reload(); }, 'danger'),
             btn(T('Passwort setzen'), setPassword(u)),
@@ -3201,7 +3204,8 @@
     const iName = h('input', { type: 'text', maxlength: 40, placeholder: T('Vorname oder Spitzname') });
     const iMail = h('input', { type: 'email', maxlength: 120, placeholder: T('name@beispiel.ch') });
     const invite = (send) => run(async () => {
-      const r = await api('POST', 'invites', { role: role.value, name: iName.value, email: iMail.value, send, pages: role.value === 'admin' ? null : iPages.value(), ...(role.value === 'admin' ? {} : trInv.body()) });
+      const rb = trInv.body();  // <gw-runde3:invite> Admin-Wahl + Teamrollen; Seitenauswahl nur als Ausnahme
+      const r = await api('POST', 'invites', { name: iName.value, email: iMail.value, send, ...rb, pages: rb.admin || (rb.team_roles.length && !rb.custom) ? null : iPages.value() });
       const hint = T('Der Link gilt 14 Tage und nur einmal. Er wird nur jetzt angezeigt.');
       clear(result).append(...[
         r.sent ? h('div', { class: 'card' }, h('p', {}, T('Einladung an '), h('b', {}, iMail.value), T(' gesendet. Falls sie nicht ankommt (Spam-Ordner prüfen), hier der Link zum Weitergeben:'))) : null,
@@ -3213,19 +3217,18 @@
       header(T('Team'), T('Am einfachsten: Name und E-Mail eintragen und einladen. Die Person wählt nur noch ihr Passwort.')),
       h('div', { class: 'stack' },
         h('details', { class: 'card' }, h('summary', {}, h('b', {}, T('Erscheinungsbild')), h('span', { class: 'muted small' }, T('  Name, Untertitel, Logo und Farbe des Portals'))), brandForm(() => render())),
-        h('div', { class: 'grid gh', style: 'margin-top:0' },
+        h('div', { class: 'grid gh' },  // <gw-runde3:gap> kein margin-top:0 mehr: die Karten klebten am Erscheinungsbild
           h('div', { class: 'card' }, h('h2', {}, T('Konto anlegen')),
             h('div', { class: 'grid g2c' }, field(T('Benutzername'), nName, T('Zum Anmelden. 3–24 Zeichen: a–z, Ziffern, Punkt, Strich')), field(T('Anzeigename'), nDisplay, T('So sehen ihn die anderen. Leer = Benutzername.')),
-              field(T('Rolle'), nRole), field(T('Passwort'), nPw, T('Mindestens 8 Zeichen. Leer = sicheres Passwort wird erzeugt.'))),
-            nRole.value === 'admin' ? null : field(T('Teamrolle'), trNew.el, T('Bestimmt, welche Seiten das Konto sieht und bearbeitet.')),  // <gw-teamrollen:create>
+              field(T('Passwort'), nPw, T('Mindestens 8 Zeichen. Leer = sicheres Passwort wird erzeugt.'))),
+            h('div', { class: 'f' }, h('span', {}, T('Rolle im Team')), trNew.el),  // <gw-runde3:create>
             h('div', { class: 'row', style: 'margin-top:12px' }, btn(T('Konto anlegen'), createUser, 'primary')),
             h('div', { style: 'margin-top:12px' }, created)),
           h('div', { class: 'card' }, h('h2', {}, T('Jemanden einladen')),
             h('p', { class: 'muted small csub' }, T('Name und E-Mail eintragen und die Einladung senden, oder nur einen Link erzeugen und selbst weitergeben. Die Person wählt dann nur noch ihr Passwort.')),
             h('div', { class: 'grid g2c' }, field(T('Name'), iName, T('So heisst die Person im Portal.')), field(T('E-Mail'), iMail, T('Nur für den Versand per Mail nötig.'))),
-            field(T('Rolle'), role),
-            field(T('Teamrolle'), trInv.el, T('Mit Teamrolle gelten deren Rechte. Ohne Teamrolle oder «angepasst» gilt die Seitenauswahl darunter.')),  // <gw-teamrollen:inv>
-            h('details', { class: 'pagedet' }, h('summary', {}, T('Sichtbare Seiten (Standard: alle)')), iPages.el),
+            h('div', { class: 'f' }, h('span', {}, T('Rolle im Team')), trInv.el),  // <gw-runde3:inv>
+            h('details', { class: 'pagedet' }, h('summary', {}, T('Nur für Ausnahmen: eigene Seitenauswahl')), h('p', { class: 'muted small' }, T('Gilt nur ohne Teamrolle oder mit «Angepasst». Sonst bestimmen die Teamrollen, was die Person sieht.')), iPages.el),
             h('div', { class: 'row', style: 'margin-top:12px' },
               btn(T('Einladung per Mail senden'), () => invite(true), 'primary'),
               btn(T('Nur Link erzeugen'), () => invite(false))))),
@@ -3233,10 +3236,10 @@
         h('div', { class: 'card flat' }, h('div', { class: 'tr-konhead' }, h('h2', {}, T('Konten')), trFilterSel(() => refreshUsers())), usersCard),  // <gw-teamrollen:filtersel>
         kzTeamHint(),  // <gw-kizugang:team> KI-Zugänge liegen jetzt unter Agenten › Anbindung
         h('div', { class: 'card flat' }, h('h2', {}, T('Einladungen')),
-          invites.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, T('Erstellt')), h('th', {}, T('Rolle')), h('th', {}, T('Für')), h('th', {}, T('Stand')), h('th', {}, '')),
+          invites.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, T('Erstellt')), h('th', {}, T('Rolle im Team')), h('th', {}, T('Für')), h('th', {}, T('Stand')), h('th', {}, '')),
             invites.map((i) => {
               const open = !i.used_at && i.expires > now;
-              return h('tr', {}, h('td', {}, fmtDate(i.created_at)), h('td', {}, ROLES[i.role], trInviteBadges(i)), h('td', {}, [i.name, i.email].filter(Boolean).join(' · ') || i.note || '–'),
+              return h('tr', {}, h('td', {}, fmtDate(i.created_at)), h('td', {}, i.role === 'admin' ? badge(T('Admin'), 'hot') : null, trInviteBadges(i) || (i.role === 'admin' ? null : h('span', { class: 'muted small' }, T('ohne Teamrolle')))), h('td', {}, [i.name, i.email].filter(Boolean).join(' · ') || i.note || '–'),
                 h('td', {}, i.used_at ? badge(T('Eingelöst von ') + (i.used_name || '?'), 'good') : open ? badge(T('Offen'), 'hot') : badge(T('Abgelaufen'))),
                 h('td', {}, open ? btn(T('Zurückziehen'), async () => { if (await run(() => api('DELETE', 'invites/' + i.id), T('Einladung zurückgezogen.'))) reload(); }, 'ghost') : null));
             })) : h('p', { class: 'muted' }, T('Noch keine Einladungen.')))));
@@ -3840,7 +3843,7 @@
             h('div', { class: 'row' }, btn(t.kind === 'pruefen' ? T('Geprüft, erledigt') : T('Entscheid speichern'), () => {
               if (t.options.length && !choice && !note.value.trim()) return toast(T('Bitte eine Antwort wählen oder eine Bemerkung schreiben.'), true);
               if (!t.options.length && t.kind !== 'pruefen' && !note.value.trim()) return toast(T('Bitte eine Antwort schreiben.'), true);
-              save(t, { status: 'erledigt', answer: choice, note: note.value }, T('Gespeichert. Claude übernimmt es beim nächsten Abgleich.'));
+              save(t, { status: 'erledigt', answer: choice, note: note.value }, T('Gespeichert. Die KI-Agenten sehen es beim nächsten Abruf.'));
             }, 'primary'))],
         holder);
     };
@@ -3854,7 +3857,7 @@
     for (const t of list) { const g = t.grp || T('Allgemein'); let e = groups.find((x) => x[0] === g); if (!e) groups.push(e = [g, []]); e[1].push(t); }
     const newHolder = h('div', {});
     add(clear(main), [
-      header(T('Team-Aufgaben'), T('Was auf deinen Entscheid wartet. Antwort anklicken oder abhaken; Claude liest es beim nächsten Abgleich und führt Leistungsheft, Bugs und Ideen nach.'),
+      header(T('Team-Aufgaben'), T('Was auf deinen Entscheid wartet. Antwort anklicken oder abhaken; die KI-Agenten sehen es beim nächsten Abruf und führen Leistungsheft, Bugs und Ideen nach.'),
         canWrite('aufgaben') ? btn(T('Neue Team-Aufgabe'), () => { if (!newHolder.firstChild) newHolder.append(editForm(null)); }, 'primary') : null),
       taBar(() => tasksView(main)),  // <gw-teamrollen:tabar>
       h('div', { class: 'seg', style: 'margin-bottom:14px' },
@@ -3970,7 +3973,7 @@
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   const codeBox = (text) => h('pre', { class: 'gw-code' }, text);
-  const JOB_ST = { offen: T('Offen'), in_arbeit: T('In Arbeit'), pruefen: T('Prüfen'), erledigt: T('Erledigt'), abgebrochen: T('Abgebrochen') };
+  const JOB_ST = { offen: T('Offen'), in_arbeit: T('In Arbeit'), pruefen: T('Zu prüfen'), erledigt: T('Erledigt'), abgebrochen: T('Abgebrochen') };
   const JOB_PR = { hoch: T('hoch'), normal: T('normal'), niedrig: T('niedrig') };
   const jobBadge = (s) => badge(JOB_ST[s] || s, { offen: '', in_arbeit: 'cy', pruefen: 'warn', erledigt: 'ok', abgebrochen: 'muted' }[s] || '');
 
@@ -4024,7 +4027,7 @@
       h('div', { class: 'row' },
         btn(T('CLAUDE.md herunterladen'), () => run(async () => saveFile('CLAUDE.md', (await api('GET', 'agents/files')).claude_md)), 'primary'),
         btn(T('AGENTS.md herunterladen'), () => run(async () => saveFile('AGENTS.md', (await api('GET', 'agents/files')).agents_md))),
-        btn(T('Vorschau'), () => run(async () => { const f = await api('GET', 'agents/files'); prev.replaceChildren(codeBox(f.claude_md)); }))),
+        btn(T('Vorschau'), () => run(async () => { const f = await api('GET', 'agents/files'); gwhPut(clear(prev), r4ForeignNote(f), codeBox(f.claude_md)); }))),
       h('div', { id: 'gw-prev' }));
     const prev = files.querySelector('#gw-prev');
     clear(main).append(header(T('Agenten und Rollen'), T('Wer arbeitet am Projekt mit, mit welchem Werkzeug und nach welchen Regeln.'), h('a', { class: 'btn', href: '#/auftraege' }, T('Zu den KI-Aufträgen'))),
@@ -4576,6 +4579,7 @@
       if (await run(() => api('POST', 'gesamtbild/anfordern', {}), T('Angefordert: Der KI-Auftrag liegt für den Chef-Agenten bereit.'))) reload();
     }, 'primary');
     if (pending && jobOpen) ask.disabled = true;
+    const r3gb = r3GbSetup(gb, reload, ask, pending && jobOpen);  // <gw-runde3:gb> Agent Pflicht, Zeitplan, Status
     if (pending && jobOpen) {
       const was = (a && a.gespeichert) || '';
       const look = async () => {
@@ -4663,7 +4667,7 @@
     }
     clear(main).append(
       header(T('Gesamtbild'), T('Alles an einem Ort: die Zahlen des Portals und die Zusammenfassung eines KI-Agenten über Bugs, Ideen, Team-Aufgaben, KI-Aufträge, Leistungsheft, Weltdossier und Story. Widersprüche entscheidest du direkt hier.'), ask),
-      kiCard, h('div', { class: 'gb-bar' }, tabBar, h('div', { class: 'gb-filter' }, srcBox, search)), body);
+      r3gb, kiCard, h('div', { class: 'gb-bar' }, tabBar, h('div', { class: 'gb-filter' }, srcBox, search)), body);
     drawBody();
     await lagebildCard(main);
     const lc = main.querySelector('.gw-lage');
@@ -4822,7 +4826,7 @@
         ...(d.bugs.hidden ? [] : [tile(d.bugs.open, T('offene Bugs'), '#/bugs', d.bugs.blocker ? 'bad' : ''), tile(d.bugs.blocker, T('davon dringend'), '#/bugs', d.bugs.blocker ? 'bad' : ''),
         tile(d.bugs.new_week, T('neue Bugs (7 Tage)'), '#/bugs')]), d.ideas.hidden ? null : tile(d.ideas.open, T('offene Ideen'), '#/ideen'),  /* <gw-sicherheit2:lb> */
         can('auftraege') ? tile(d.jobs.offen, T('Aufträge offen'), '#/auftraege') : null, can('auftraege') ? tile(d.jobs.in_arbeit, T('in Arbeit'), '#/auftraege') : null,
-        can('auftraege') ? tile(d.jobs.pruefen, T('zu prüfen'), '#/auftraege', d.jobs.pruefen ? 'warn' : '') : null, tile(d.agents, T('aktive Agenten'), '#/agenten'),
+        can('auftraege') ? tile(d.jobs.pruefen, T('zu prüfen'), '#/auftraege', d.jobs.pruefen ? 'warn' : '') : null, tile(d.agents_online != null ? d.agents_online : d.agents, d.agents_online != null ? T('Agenten online') : T('aktive Agenten'), '#/agenten'),
         d.play_week && d.play_week.minutes ? tile(Math.round(d.play_week.minutes / 60 * 10) / 10 + ' h', T('gespielt (7 Tage), ') + d.play_week.players + ' ' + T('Spieler'), '#/cockpit') : null),
       d.bugs.top.length ? h('div', { class: 'small' }, h('b', {}, T('Dringendste Bugs: ')), d.bugs.top.slice(0, 3).map((b, i) => [i ? ' · ' : '', h('a', { href: '#/bugs/' + b.id }, '#' + b.id + ' ' + b.title)])) : null);
     const head = main.querySelector('.head');
@@ -4869,6 +4873,7 @@
   const stIco = (name) => { const s = icon(name); s.classList.add('st-ico'); return s; };
   const stDur = (min) => { const m = Math.round(min); return m < 60 ? m + T(' Min.') : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
   const stNum = (n) => Number(n).toLocaleString(k9Lang.locale, { maximumFractionDigits: 2 });
+  const stMoney = (n) => Number(n || 0).toLocaleString(k9Lang.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });  // <gw-runde4:geld> CHF 49.90 statt 49.9
   // Zähler aus dem Spiel (data.stats je Partie): Schlüssel wie units_built werden lesbar gemacht.
   const stCounter = (k) => { const s = String(k).replace(/[_-]+/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
   let stRange = 'alles', stFilter = 'alle', stView = 'main';
@@ -5050,7 +5055,7 @@
     ];
     if (d.admin) {
       const cur = Object.entries(spendTotals).sort((x, y) => y[1] - x[1]);
-      band.push(cur.length ? { label: T('Ausgaben'), value: cur[0][1], fmt: (v) => nf(v, 2), prefix: cur[0][0] + ' ', detail: cur.length > 1 ? T('plus ') + cur.slice(1).map(([c, n]) => stNum(n) + ' ' + c).join(', ') : T('Assets, KI, Software'), visual: { kind: 'bars', values: d.spend.map((s) => s.amount) } }
+      band.push(cur.length ? { label: T('Ausgaben'), value: cur[0][1], fmt: stMoney, prefix: cur[0][0] + ' ', detail: cur.length > 1 ? T('plus ') + cur.slice(1).map(([c, n]) => stNum(n) + ' ' + c).join(', ') : T('Assets, KI, Software'), visual: { kind: 'bars', values: d.spend.map((s) => s.amount) } }
         : { label: T('Ausgaben'), text: '–', detail: T('noch nichts erfasst') });
     }
     const minMap = Object.fromEntries(d.time.days.map((r) => [r.day, Math.round((r.entwickler || 0) + (r.mitarbeiter || 0) + (r.agent || 0) + (r.ki || 0))]));
@@ -5089,7 +5094,7 @@
       h('div', { class: 'st-qbar' }, h('div', { class: 'st-qfill' + (qLeft(u) < 15 ? ' low' : ''), style: 'width:' + qLeft(u) + '%' })))),
       h('p', { class: 'muted small' }, T('Stand, wie ihn ein Werkzeug oder jemand zuletzt eingetragen hat. Das Portal fragt die Kontingente nicht selbst ab.'))) : none(T('Noch kein Stand erfasst.')));
     const sw = d.spend_who || [], spendCats = [...new Set(sw.map((x) => x.category))];
-    const money = (list2) => { const t = {}; list2.forEach((x) => { t[x.currency] = (t[x.currency] || 0) + x.amount; }); return Object.entries(t).map(([c, v]) => c + ' ' + stNum(v)).join(' · ') || '0'; };
+    const money = (list2) => { const t = {}; list2.forEach((x) => { t[x.currency] = (t[x.currency] || 0) + x.amount; }); return Object.entries(t).map(([c, v]) => c + ' ' + stMoney(v)).join(' · ') || '0'; };
     const entriesTxt = (n) => n + (n === 1 ? T(' Eintrag') : T(' Einträge'));
     const spendTotal = () => (sw.length ? h('div', {}, h('div', { class: 'st-money' }, money(sw)), h('div', { class: 'muted small st-moneysub' }, T('Total aller Ausgaben im Zeitraum')),
       hbars(d.spend.map((x) => ({ label: stCat(x.category), sub: x.currency + ' · ' + entriesTxt(x.entries), n: x.amount })), stNum, '')) : none(T('Noch keine Ausgaben erfasst.')));
@@ -5154,7 +5159,7 @@
   }
   // </gw-statistik>
   // <gw-kitest-views>
-  // ---------- A.I Testspieler: Testaufträge für einen KI-Spieler (aus Dominion, allgemein gemacht).
+  // ---------- A.I Testspieler: Testaufträge für einen KI-Spieler (allgemein gehalten).
   // Ein Admin legt fest, WAS die KI tun soll (Ziel in eigenen Worten), mit welchen Spiel-Einstellungen (Felder des Projekts
   // oder JSON) und WAS aufgezeichnet wird. Ein Abholer auf dem Testrechner (tools/gildwerk_kitest.py) holt freigegebene
   // Aufträge ab, lässt die KI spielen und meldet Ergebnis und Auffälligkeiten zurück. Jeder Durchgang erscheint auch auf dem Auftragsbrett.
@@ -5192,7 +5197,7 @@
     const zone = h('input', { type: 'text', value: p.zone && p.zone !== 'UTC' ? p.zone : browserZone, maxlength: 60, style: 'width:180px' });
     const chips = KT_DAYS.map((n, i) => { const b = h('button', { type: 'button', class: 'kt-day' + (days.has(i) ? ' on' : ''), 'aria-pressed': String(days.has(i)) }, n);
       b.onclick = () => { days.has(i) ? days.delete(i) : days.add(i); b.classList.toggle('on', days.has(i)); b.setAttribute('aria-pressed', String(days.has(i))); }; return b; });
-    const save = async () => { if (await run(() => api('POST', 'kitest/plan', { aktiv: aktiv.checked, tage: [...days].sort(), von: von.value, bis: bis.value, zone: zone.value.trim() }), T('Zeitplan gespeichert.'))) go('#/kitest'); };
+    const save = async () => { if (await run(() => api('POST', 'kitest/plan', { aktiv: aktiv.checked, tage: [...days].sort(), von: von.value, bis: bis.value, zone: zone.value.trim(), ...(R3.vorm ? { vormerken: true } : {}) }), T('Zeitplan gespeichert.'))) go('#/kitest'); };
     const live = d.abholer && (Date.now() - new Date(d.abholer.at)) < 5 * 60000;
     const state = !p.aktiv ? h('p', { class: 'muted small' }, T('Ausgeschaltet: Es spielt nur, was du mit «Jetzt spielen» freigibst.'))
       : d.fenster ? h('p', { class: 'small' }, badge(T('Zeitfenster offen'), 'good'), T(' bis ') + d.fenster[1].slice(11) + T(' Uhr – geplante Aufträge laufen jetzt.'))
@@ -5316,6 +5321,7 @@
       const body = { title: title.value, goal: goal.value, record: [...rec], setup: { ki: ki.value, modell: modell.value.trim(), denken: denken.value,
         durchlaeufe: +runs.value || 1, dauer: (+dauer.value || 15) * 60, wiederholen: wieder.checked, spiel } };
       if (!job) body.status = when.value;
+      if (R3.vorm) body.vormerken = true;  // <gw-runde3:vorm> Admin: trotz fehlendem Testspieler-Agenten vormerken
       let id = job && job.id;
       if (await run(async () => { if (job) await api('PATCH', 'kitest/' + job.id, body); else id = (await api('POST', 'kitest', body)).id; }, job ? T('Gespeichert.') : T('Auftrag angelegt.'))) go('#/kitest/' + id);
     };
@@ -5400,7 +5406,7 @@
     const [jr, d] = await Promise.all([api('GET', 'kitest/' + id), api('GET', 'kitest')]);
     const j = jr.job, r = j.result || {}, rec = new Set(j.record);
     const reload = () => ktDetail(main, id);
-    const setStatus = async (status, okText) => { if (await run(() => api('PATCH', 'kitest/' + j.id, { status }), okText)) reload(); };
+    const setStatus = async (status, okText) => { if (await run(() => api('PATCH', 'kitest/' + j.id, { status, ...(R3.vorm ? { vormerken: true } : {}) }), okText)) reload(); };  // <gw-runde3:vorm>
     const done = ['fertig', 'fehler', 'abgebrochen'].includes(j.status);
     const again = (status, okText) => () => { if (!done || confirm(T('Den Auftrag erneut spielen? Das letzte Ergebnis wird ersetzt (frühere Durchgänge bleiben).'))) setStatus(status, okText); };
     const bugs = r.bugs || {};
@@ -5469,7 +5475,7 @@
     }).catch(() => {});
     if (j.status === 'laeuft') setTimeout(() => { if (location.hash === '#/kitest/' + j.id) reload(); }, 15000);
   }
-  // ---------- A.I Memory: die Gedächtnis-Dateien der Agenten ansehen und bearbeiten (aus Dominion).
+  // ---------- A.I Memory: die Gedächtnis-Dateien der Agenten ansehen und bearbeiten.
   // tools/gildwerk_memory.py gleicht sie mit dem Rechner ab, in beide Richtungen; jede ersetzte Fassung bleibt erhalten.
   // Der Ordner «Gildwerk» gehört dem Portal: Projektwissen (dieselbe Wahrheit wie auf der Seite Agenten) sowie CLAUDE.md und
   // AGENTS.md, wie Gildwerk sie erzeugt (nur lesen).
@@ -5527,7 +5533,7 @@
     add(clear(main), [hd,
       d.abgleich ? null : h('div', { class: 'card kt-how' }, h('b', {}, T('Abgleich einrichten')),
         h('p', { class: 'small' }, T('Auf dem Rechner mit den Gedächtnis-Dateien (z. B. Claude-Memory, CLAUDE.md und AGENTS.md im Repo) dieses Werkzeug laufen lassen; es gleicht jede Minute in beide Richtungen ab:')),
-        h('pre', { class: 'gw-code' }, 'python tools/gildwerk_memory.py --dauernd --repo <Ordner des Spiel-Repos>'),
+        h('pre', { class: 'gw-code' }, 'python tools/gildwerk_memory.py --dauernd --repo ' + T('<Ordner des Spiel-Repos>')),
         h('p', { class: 'muted small' }, T('Bis dahin siehst du hier das Projektwissen und die erzeugten Anweisungsdateien.'))),
       h('div', { class: 'card mm' },
         h('nav', { class: 'mm-tree' }, h('div', { class: 'mm-tree-h small muted' }, nf(d.files.length) + T(' Dateien · ') + fmtSize(d.files.reduce((t, f) => t + (f.size || 0), 0))), treeEls),
@@ -6568,7 +6574,7 @@ void main() {
   function k9AgentInk() {
     if (!k9Agent.fig) return;
     const light = document.documentElement.getAttribute('data-theme') === 'light';
-    // Staubfarbe leicht in der Akzentfarbe getönt (wie im Dominion-Portal: Grün), passt sich der Projektfarbe an.
+    // Staubfarbe leicht in der Akzentfarbe getönt, passt sich der Projektfarbe an.
     const acc = (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().match(/^#([0-9a-f]{6})$/i) || [0, '7dff9a'])[1];
     const tint = [0, 2, 4].map((i) => parseInt(acc.slice(i, i + 2), 16) / 255);
     const mixInk = (base, w) => base.map((b, i) => +(b * (1 - w) + tint[i] * w).toFixed(3));
@@ -7277,6 +7283,26 @@ void main() {
       withCustom ? h('label', { class: 'tr-perm' }, custom, h('span', {}, T('Angepasst: die Seitenauswahl unten gilt statt der Teamrolle'))) : null);
     return { el, ids, body: () => ({ team_roles: [...ids], custom: !!(withCustom && custom.checked && ids.size) }) };
   }
+  // <gw-runde3:rolepick> Rolle im Team: «Admin» als erste, klar markierte Wahl, dann die Teamrollen. Admin + Teamrollen geht.
+  // users.role folgt der Admin-Wahl (Server: admin=true/false); die alte Angabe role bleibt für Skripte gültig.
+  let r3RightsOpen = null;  // im Assistenten: Rollen & Rechte als Fenster statt Seitenwechsel
+  function r3RightsLink() {
+    return h('p', { class: 'muted small r3-rolelink' }, T('Was darf welche Rolle? '),
+      h('a', { href: '#/team/rollen', onclick: (e) => { if (r3RightsOpen) { e.preventDefault(); r3RightsOpen(); } } }, T('→ Rollen & Rechte')));
+  }
+  function r3RolePick(selected, isAdm, withCustom, onchange) {
+    const adm = h('input', { type: 'checkbox', checked: !!isAdm, onchange: () => { if (onchange) onchange(); } });
+    const pick = trPick(selected, withCustom, onchange);
+    const el = h('div', { class: 'r3-rolepick' },
+      h('label', { class: 'tr-chip r3-admin', 'data-c': 'bad' }, adm, icon('lock'), h('span', {}, h('b', {}, T('Admin')), T(' – alles, auch Team, Rechte und Einstellungen'))),
+      pick.el, r3RightsLink());
+    return { el, adm, ids: pick.ids, body: () => ({ admin: adm.checked, role: adm.checked ? 'admin' : 'member', ...pick.body() }) };
+  }
+  function r3RoleCell(u) {
+    const list = trIds(u.team_role).map(trRole).filter(Boolean);
+    return h('span', { class: 'tr-badges' }, u.role === 'admin' ? badge(T('Admin'), 'hot') : null, list.map((r) => trBadge(r, !!u.team_custom)),
+      !list.length && u.role !== 'admin' ? h('span', { class: 'muted small' }, u.pages && u.pages !== '*' ? T('eigene Auswahl') : T('ohne Teamrolle')) : null);
+  }
   // Rechte eines Kontos: Teamrollen wählen oder anpassen
   function trUserEditor(u, box, done) {
     let custom = !!u.team_custom;
@@ -7285,9 +7311,11 @@ void main() {
     const body = h('div', { class: 'tr-ubody' });
     const customBox = h('input', { type: 'checkbox', checked: custom, onchange: (e) => { custom = e.target.checked; draw(); } });
     const pick = trPick(trIds(u.team_role), false, () => draw());
+    const adm = h('input', { type: 'checkbox', checked: u.role === 'admin', disabled: u.id === (state.user && state.user.id), onchange: () => draw() });  // <gw-runde3:edadmin>
     const pf = pfForm(u);
     function draw() {
       customBox.disabled = !pick.ids.size;
+      if (adm.checked) { add(clear(body), h('p', { class: 'note' }, T('Admin: sieht und bearbeitet alles, auch Team, Rechte und Einstellungen. Teamrollen zeigen zusätzlich, was die Person im Team macht.'))); return; }
       const roleMode = pick.ids.size && !custom;
       const un = trUnion([...pick.ids]);
       add(clear(body), roleMode
@@ -7298,13 +7326,17 @@ void main() {
     draw();
     const save = async () => {
       const b = { team_roles: [...pick.ids], custom: pick.ids.size ? custom : false };
-      if (!pick.ids.size || custom) Object.assign(b, { pages: trPagesOf(levels), perms: [...perms], storybauer: perms.has('storybauer') });
+      if (!adm.disabled) b.admin = adm.checked;  // <gw-runde3:edadmin>
+      if (!adm.checked && (!pick.ids.size || custom)) Object.assign(b, { pages: trPagesOf(levels), perms: [...perms], storybauer: perms.has('storybauer') });
       Object.assign(b, pf.value());
       if (await run(() => api('PATCH', 'users/' + u.id, b), T('Rechte gespeichert.'))) done();
     };
-    clear(box).append(h('div', { class: 'card tr-edit' }, h('h2', {}, T('Rechte für ') + u.display_name),
-      h('div', { class: 'tr-lab' }, T('Teamrollen')), pick.el,
-      h('label', { class: 'tr-perm' }, customBox, h('span', {}, T('Angepasst (eigene Auswahl statt Teamrolle)'))),
+    clear(box).append(h('div', { class: 'card tr-edit' }, h('h2', {}, T('Rolle & Rechte für ') + u.display_name),
+      h('div', { class: 'tr-lab' }, T('Rolle im Team')),
+      h('label', { class: 'tr-chip r3-admin', 'data-c': 'bad', title: adm.disabled ? T('Die eigene Admin-Rolle kannst du nicht ändern.') : null }, adm, icon('lock'), h('span', {}, h('b', {}, T('Admin')), T(' – alles, auch Team, Rechte und Einstellungen'))),
+      pick.el, r3RightsLink(),
+      h('details', { class: 'pagedet' }, h('summary', {}, T('Nur für Ausnahmen: Angepasst / sichtbare Seiten')),
+        h('label', { class: 'tr-perm' }, customBox, h('span', {}, T('Angepasst (eigene Auswahl statt Teamrolle)')))),
       body,
       h('details', { class: 'pf-det' }, h('summary', {}, T('Profil und Kontakt')), h('div', { class: 'stack', style: 'margin-top:8px' }, pf.profile, pf.contact)),
       h('div', { class: 'row', style: 'margin-top:12px' }, btn(T('Speichern'), save, 'primary'), btn(T('Abbrechen'), () => clear(box), 'ghost'))));
@@ -7325,7 +7357,7 @@ void main() {
   }
   // Reiter «Teamrollen» (nur Admins)
   async function trRolesView(main) {
-    if (!isAdmin()) { clear(main).append(header(T('Teamrollen')), h('div', { class: 'empty' }, T('Teamrollen verwalten nur Admins.'))); return; }
+    if (!isAdmin()) { clear(main).append(header(T('Rollen & Rechte')), h('div', { class: 'empty' }, T('Rollen & Rechte verwalten nur Admins.'))); return; }
     const roles = await trLoad(true);
     const box = h('div', {});
     const reload = () => trRolesView(main);
@@ -7333,9 +7365,9 @@ void main() {
       const msg = T('Teamrolle «') + T(r.name) + T('» löschen? Konten mit dieser Rolle behalten ihre jetzigen Rechte.');
       if (confirm(msg) && await run(() => api('DELETE', 'team-roles/' + r.id), T('Teamrolle gelöscht.'))) reload();
     };
-    clear(main).append(header(T('Teamrollen'), T('Vorlagen für Rechte: Was eine Rolle sehen und bearbeiten darf. Ändert sich eine Teamrolle, gilt das sofort für alle Konten mit dieser Rolle.'),
+    clear(main).append(header(T('Rollen & Rechte'), T('Hier legst du fest, wer was sieht und bearbeiten darf: je Teamrolle und Seite nicht sichtbar, lesen oder bearbeiten, dazu Zusatzrechte. Ändert sich eine Rolle, gilt das sofort für alle Konten mit dieser Rolle.'),
       btn(T('Neue Teamrolle'), () => trEditor(null, box, reload), 'primary')),
-      box,
+      box, r3Matrix(roles, reload),  // <gw-runde3:matrix> Übersicht Rollen × Seiten, Zellen direkt änderbar
       h('div', { class: 'tr-list' }, roles.map((r) => h('div', { class: 'card tr-card' },
         h('div', { class: 'tr-head' }, trBadge(r), h('span', { class: 'muted small' }, r.users === 1 ? T('1 Konto') : r.users + T(' Konten'))),
         r.description ? h('p', { class: 'muted small' }, T(r.description)) : null,
@@ -7386,7 +7418,7 @@ void main() {
     return card;
   }
   if (!ADMIN_ONLY.includes('team/rollen')) ADMIN_ONLY.push('team/rollen');
-  if (typeof GW_TABS !== 'undefined') GW_TABS.push([['team', 'team/rollen'], [['team', T('Konten'), 'team'], ['team/rollen', T('Teamrollen'), 'lock']]]);
+  if (typeof GW_TABS !== 'undefined') GW_TABS.push([['team', 'team/rollen'], [['team', T('Konten'), 'team'], ['team/rollen', T('Rollen & Rechte'), 'lock']]]);
   const trTeamView = VIEWS.team;
   VIEWS.team = async (main, parts) => (parts && parts[0] === 'rollen' ? trRolesView(main) : trTeamView(main, parts));
   const trKontoView = VIEWS.konto;
@@ -7786,7 +7818,7 @@ void main() {
       h('div', { class: 'row' },
         btn(T('CLAUDE.md herunterladen'), () => run(async () => saveFile('CLAUDE.md', (await api('GET', 'agents/files')).claude_md)), 'primary'),
         btn(T('AGENTS.md herunterladen'), () => run(async () => saveFile('AGENTS.md', (await api('GET', 'agents/files')).agents_md))),
-        btn(T('Vorschau'), () => run(async () => { const f = await api('GET', 'agents/files'); prev.replaceChildren(gwhFold('CLAUDE.md', f.claude_md, true)); }))), prev);
+        btn(T('Vorschau'), () => run(async () => { const f = await api('GET', 'agents/files'); gwhPut(clear(prev), r4ForeignNote(f), gwhFold('CLAUDE.md', f.claude_md, true)); }))), prev);
     if (!isAdmin()) { main.append(files); return; }
     const rules = h('textarea', { rows: 8, placeholder: T('z. B. Kein Code ohne Test. Texte im Spiel immer zweisprachig. Keine Zugangsdaten ins Repo.') }, d.rules);
     const know = h('textarea', { rows: 6, placeholder: T('Was Agenten über das Projekt wissen sollen. Agenten ergänzen es selbst über api/agents/memory.') }, d.knowledge);
@@ -7801,20 +7833,20 @@ void main() {
     const R = GWH.rollen[r];
     if (!R) return '';
     const on = (it, list) => (sel ? sel.has(list + ':' + it.t) : !!it.d) && (!it.e || it.e.includes(engine)) && (!it.g || it.g.includes((sel && sel.genre) || 'allgemein'));
-    const f = R.f.filter((it) => on(it, 'f')).map((it) => T(it.t));
-    const c = R.c.filter((it) => on(it, 'c')).map((it) => '- ' + T(it.t));
+    const f = R.f.filter((it) => on(it, 'f')).map((it) => TAg(it.t));
+    const c = R.c.filter((it) => on(it, 'c')).map((it) => '- ' + TAg(it.t));
     const eng = GWH.engineLabels[engine];
-    return [T(R.base), f.length ? T('Schwerpunkte: ') + f.join(', ') + '.' : null, eng ? T('Engine des Projekts: ') + T(eng) + '.' : null,
-      c.length ? T('Prüfliste für deine Arbeit:') + '\n' + c.join('\n') : null,
-      T('Halte dich an die Grundsätze des Projekts in CLAUDE.md bzw. AGENTS.md.')].filter(Boolean).join('\n\n');
+    return [TAg(R.base), f.length ? TAg('Schwerpunkte: ') + f.join(', ') + '.' : null, eng ? TAg('Engine des Projekts: ') + TAg(eng) + '.' : null,
+      c.length ? TAg('Prüfliste für deine Arbeit:') + '\n' + c.join('\n') : null,
+      TAg('Halte dich an die Grundsätze des Projekts in CLAUDE.md bzw. AGENTS.md.')].filter(Boolean).join('\n\n');
   }
   function gwhRulesBlock(sel, engine, genre) {
-    const gen = GWH.allgemein.filter((r) => sel.has('g:' + r.id)).map((r) => '- ' + T(r.t));
-    const eng = (GWH.engines[engine] || []).filter((t) => sel.has('e:' + t)).map((t) => '- ' + T(t));
-    const gr = ((GWH.genres[genre] || {}).rules || []).filter((t) => sel.has('n:' + t)).map((t) => '- ' + T(t));
-    return ['<!-- gw-regeln -->', T('Gelernte Regeln (vom Team-Generator):'), ...gen,
-      eng.length ? '\n' + T('Engine-Regeln: ') + T(GWH.engineLabels[engine] || engine) : null, ...eng,
-      gr.length ? '\n' + T('Genre-Regeln: ') + T((GWH.genres[genre] || {}).label || genre) : null, ...gr, '<!-- /gw-regeln -->'].filter((x) => x != null).join('\n');
+    const gen = GWH.allgemein.filter((r) => sel.has('g:' + r.id)).map((r) => '- ' + TAg(r.t));
+    const eng = (GWH.engines[engine] || []).filter((t) => sel.has('e:' + t)).map((t) => '- ' + TAg(t));
+    const gr = ((GWH.genres[genre] || {}).rules || []).filter((t) => sel.has('n:' + t)).map((t) => '- ' + TAg(t));
+    return ['<!-- gw-regeln -->', TAg('Gelernte Regeln (vom Team-Generator):'), ...gen,
+      eng.length ? '\n' + TAg('Engine-Regeln: ') + TAg(GWH.engineLabels[engine] || engine) : null, ...eng,
+      gr.length ? '\n' + TAg('Genre-Regeln: ') + TAg((GWH.genres[genre] || {}).label || genre) : null, ...gr, '<!-- /gw-regeln -->'].filter((x) => x != null).join('\n');
   }
   function gwhGenerator(d, opts) {
     const o = opts || {};
@@ -8054,18 +8086,19 @@ void main() {
   }
   function gwhPromptPart(ig, getKey) {
     const engine = select([['unreal', 'Unreal Engine'], ['unity', 'Unity'], ['godot', 'Godot'], ['other', T('Andere / eigene Engine')]], ig.engine || 'unreal');
-    const box = h('div', { class: 'stack' });
+    const box = h('div', { class: 'stack' }), testBox = h('div');
     const draw = () => {
-      const key = getKey();
-      const p = (ig.prompts[engine.value] || ig.prompts.other || '').replace(/<API_KEY>/g, key || '<API_KEY>');
+      if (ig.agent_lang) R4_ALANG = ig.agent_lang;  // <gw-runde4:lang>
+      const key = getKey(), ph = TAg('<SPIELSCHLÜSSEL aus Schritt 1>');  // <gw-runde4:key> verständlicher Platzhalter, sonst der eben erzeugte Schlüssel
+      const p = (ig.prompts[engine.value] || ig.prompts.other || '').replace(/<API_KEY>/g, key || ph);
       gwhPut(clear(box), gwhFold(T('Prompt für dein KI-Werkzeug'), p),
         ig.engines.includes(engine.value) ? h('div', {}, h('a', { class: 'btn', href: 'api/integration/' + engine.value + '.zip' }, T('Beispielcode herunterladen'))) : null);
+      testBox.replaceChildren(codeBox('curl.exe -X POST "' + ig.portal + '/api/game/report" -H "X-Api-Key: ' + (key || ph) + '" -H "Content-Type: application/json" --data "{\\"title\\": \\"Testmeldung\\", \\"want\\": \\"idea\\"}"'));
     };
     engine.addEventListener('change', () => { draw(); if (isAdmin()) api('PATCH', 'agents/settings', { engine: engine.value }).catch(() => {}); });
     draw();
-    const test = 'curl.exe -X POST "' + ig.portal + '/api/game/report" -H "X-Api-Key: <API_KEY>" -H "Content-Type: application/json" --data "{\\"title\\": \\"Testmeldung\\", \\"want\\": \\"idea\\"}"';
     return { el: h('div', { class: 'stack' }, h('p', {}, T('Gib diesen Auftrag deinem KI-Werkzeug (Claude Code, Codex …) im Ordner deines Spiels. Es baut die Meldefunktion selbst ein (F8: Bug oder Idee mit Bildschirmfoto).')),
-      field(T('Engine'), engine), box, h('details', { class: 'gwh-more' }, h('summary', {}, T('Von Hand testen (PowerShell)')), codeBox(test))), redraw: draw };
+      field(T('Engine'), engine), box, h('details', { class: 'gwh-more' }, h('summary', {}, T('Von Hand testen (PowerShell)')), testBox)), redraw: draw };
   }
   function gwhStep(n, title, state, hint, open, ...body) {
     const tick = state === 'ok' ? '✓' : String(n);
@@ -8073,6 +8106,13 @@ void main() {
     return h('details', { class: 'gwh-step ' + state, open: open || null },
       h('summary', {}, h('span', { class: 'gwh-stepn', 'aria-hidden': 'true' }, tick), h('span', { class: 'grow' }, h('b', {}, title), h('small', { class: 'muted' }, hint)), pill),
       h('div', { class: 'gwh-step-b stack' }, body));
+  }
+  function gwhMarkDone(main, i) {  // <gw-runde4:status> Schritt gleich als erledigt zeigen, nicht erst nach dem Neuladen
+    const st = main.querySelectorAll('.gwh-step')[i];
+    if (!st || st.classList.contains('ok')) return;
+    st.classList.replace('open', 'ok');
+    const n = st.querySelector('.gwh-stepn'); if (n) n.textContent = '✓';
+    const p = st.querySelector('summary .pill'); if (p) p.replaceWith(h('span', { class: 'pill good' }, h('i'), T('erledigt')));
   }
   async function gwhConnect(main) {
     const x = await gwhLoad(true).catch(async () => ({ ag: { agents: [] }, be: null, st: null, ig: await api('GET', 'integration') }));
@@ -8088,14 +8128,14 @@ void main() {
         gwhStep(1, T('Spielschlüssel erzeugen'), s1 ? 'ok' : 'open', T('Damit darf dein Spiel Bugs und Ideen an dieses Projekt schicken.'), first === 1,
           h('p', { class: 'muted' }, T('Das Spiel meldet sich mit einem Schlüssel, der nur Bugs und Ideen an dieses Projekt schicken darf. Spieler können ihr Spiel auch selbst verbinden (F8 › «Mit Portal verbinden»); dann braucht es keinen gemeinsamen Schlüssel.')),
           s1 ? h('p', {}, T('Es gibt schon einen Spielschlüssel. Ein neuer ersetzt den alten nicht; beide gelten.')) : null,
-          gwhGameKey(ig, (k) => { key = k; prompt.redraw(); })),
+          gwhGameKey(ig, (k) => { key = k; prompt.redraw(); gwhMarkDone(main, 0); })),
         gwhStep(2, T('Meldefunktion ins Spiel einbauen'), s2 ? 'ok' : 'open', s2 ? T('Das Spiel hat sich schon gemeldet.') : T('Engine-Vorlage und fertiger Prompt für dein KI-Werkzeug.'), first === 2, prompt.el),
         gwhStep(3, T('KI-Agenten verbinden'), s3 ? 'ok' : 'open', T('Jeder Entwickler verbindet eigene Agenten mit eigenem Schlüssel.'), first === 3,
-          h('p', {}, T('Lege auf der Seite Agenten deinen Agenten an und erzeuge dort seinen Schlüssel. Die Karte zeigt dir danach genau, was du auf deinem Rechner eingibst.')),
-          h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#/agenten' }, T('Zu meinen Agenten')), h('a', { class: 'btn', href: '#/agenten/neu' }, T('Agent anlegen'))),
+          h('p', {}, T('Am schnellsten mit dem Assistenten: Werkzeug wählen, Agent und Schlüssel entstehen, du kopierst einen Befehl und siehst live, ob die Verbindung steht.')),
+          h('div', { class: 'row' }, btn(T('Meinen Agenten verbinden'), () => r4Connect(), 'primary'), h('a', { class: 'btn', href: '#/agenten' }, T('Zu meinen Agenten'))),
           h('p', {}, T('KI-Werkzeuge mit MCP (Claude Code, Claude Desktop, ChatGPT, Gemini) verbinden sich mit dieser Adresse und dem Schlüssel:')), codeBox(ig.mcp),
-          gwhFold(T('Claude Code im Ordner des Spiels'), 'claude mcp add --transport http gildwerk ' + ig.mcp + ' --header "X-Api-Key: <API_KEY>"' + (proj ? ' --header "X-K9-Project: ' + ig.project + '"' : '')),
-          gwhFold(T('Chef-CLI (Python, ohne Zusatzpakete) aus dem Gildwerk-Ordner tools'), '$env:GILDWERK_URL = "' + ig.portal + '"\n$env:GILDWERK_KEY = "<API_KEY>"' + (proj ? '\n$env:GILDWERK_PROJECT = "' + ig.project + '"' : '') + '\npython gildwerk.py status\npython gildwerk.py stand\npython gildwerk.py claim --role entwickler\npython gildwerk.py run --role entwickler --cmd "claude -p"'),
+          gwhFold(T('Claude Code im Ordner des Spiels'), 'claude mcp add --transport http gildwerk ' + ig.mcp + ' --header "X-Api-Key: ' + T('<dein Agenten-Schlüssel>') + '"' + (proj ? ' --header "X-K9-Project: ' + ig.project + '"' : '')),
+          gwhFold(T('Chef-CLI (Python, ohne Zusatzpakete) aus dem Gildwerk-Ordner tools'), '$env:GILDWERK_URL = "' + ig.portal + '"\n$env:GILDWERK_KEY = "' + T('<dein Agenten-Schlüssel>') + '"' + (proj ? '\n$env:GILDWERK_PROJECT = "' + ig.project + '"' : '') + '\npython gildwerk.py status\npython gildwerk.py stand\npython gildwerk.py claim --role entwickler\npython gildwerk.py run --role entwickler --cmd "claude -p"'),
           isAdmin() ? h('details', { class: 'gwh-more' }, h('summary', {}, T('Gemeinsamer Projekt-Schlüssel für Agenten (älterer Weg)')),
             h('p', { class: 'muted small' }, T('Besser: eigener Schlüssel je Agent (Seite Agenten). Dieser Schlüssel hat deine Rechte in diesem Projekt.')),
             btn(T('Schlüssel für Agenten erzeugen'), () => run(async () => {
@@ -8187,7 +8227,7 @@ void main() {
       const genBox = h('div');
       return [gwhExplain(T('Du legst KI-Agenten an, je einen pro Rolle (z. B. Chef, Entwicklung, Test, Prüfung). Jeder bekommt eine Anweisung, was er tut und welche Regeln gelten.'),
         T('Die Agenten holen sich später KI-Aufträge ab. Ohne Team gibt es niemanden, der sie abholt.'),
-        T('Ein KI-Team im Portal. Verbunden wird es erst im Schritt «KI-Agenten verbinden» mit einem Schlüssel pro Agent.')),
+        T('Ein KI-Team im Portal. Verbunden wird jeder Agent von seinem Entwickler: über «Meinen Agenten verbinden» (Profilbild oben rechts) mit einem eigenen Schlüssel.')),
         field(T('Engine deines Spiels'), engine, T('Bestimmt die Engine-Regeln und Vorschläge im Generator.')),
         x.ag.agents.length ? h('div', { class: 'gwh-have' }, h('b', {}, T('Schon im Team: ')), x.ag.agents.map((a, i) => [i ? ', ' : '', a.name + ' (' + gwhRoleLabel(x.ag, a.role) + ')'])) : null,
         h('div', { class: 'gwh-choice' },
@@ -8208,7 +8248,7 @@ void main() {
     }
     function stepDateien() {
       const prev = h('div', {}, h('p', { class: 'loading' }, T('Lädt …')));
-      api('GET', 'agents/files').then((f) => prev.replaceChildren(gwhFold(T('Vorschau: CLAUDE.md'), f.claude_md), gwhFold(T('Vorschau: AGENTS.md'), f.agents_md))).catch((e) => prev.replaceChildren(h('div', { class: 'error' }, e.message)));
+      api('GET', 'agents/files').then((f) => gwhPut(clear(prev), r4ForeignNote(f), gwhFold(T('Vorschau: CLAUDE.md'), f.claude_md), gwhFold(T('Vorschau: AGENTS.md'), f.agents_md))).catch((e) => prev.replaceChildren(h('div', { class: 'error' }, e.message)));
       const dl = (n, k) => btn(T(n + ' herunterladen'), () => run(async () => { saveFile(n, (await api('GET', 'agents/files'))[k]); mark('dateien'); draw(); }), n === 'CLAUDE.md' ? 'primary' : '');
       return [gwhExplain(T('Das Portal schreibt zwei Dateien aus deinen Projektdaten: Name, Engine, KI-Team mit Rollen und Anweisungen, Grundsätze, Projektwissen und wie man mit dem Portal arbeitet. Sie sind also nicht leer.'),
         T('Claude Code liest CLAUDE.md, Codex und andere Agenten lesen AGENTS.md – jedes Mal, wenn sie im Ordner deines Spiels starten.'),
@@ -8269,7 +8309,7 @@ void main() {
   const ST2_BILLING = { abo: T('Abo'), api: T('API'), offen: T('ohne Angabe') };
   const st2RoleName = (r) => (!r ? '–' : ST2_ROLE[r.key] || (r.builtin ? T(r.name) : r.name));
   const st2Multi = (o) => Object.keys(o || {}).length > 1 ? 'st2-multi' : '';
-  const st2Money = (m) => { const e = Object.entries(m || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([c, v]) => c + ' ' + stNum(v)).join(' · ') : '–'; };
+  const st2Money = (m) => { const e = Object.entries(m || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([c, v]) => c + ' ' + stMoney(v)).join(' · ') : '–'; };
   const st2Big = (v) => (v >= 1e9 ? nf(v / 1e9, 2) + T(' Mrd.') : v >= 1e6 ? nf(v / 1e6, 1) + T(' Mio.') : v >= 1e4 ? nf(v / 1e3, 1) + T(' Tsd.') : nf(v));
   const st2Hours = (sec) => stDur((sec || 0) / 60);
   const st2Cat = (c) => ST2_CAT[c] || c || T('ohne Kategorie');
@@ -8468,7 +8508,7 @@ void main() {
     const pct = Math.min(100, b.percent);
     return h('div', { class: 'st2-budget ' + b.state },
       h('div', { class: 'row st-head' }, h('b', {}, st2Cat(b.category)), h('span', { class: 'muted small' }, ST2_PERIOD[b.period] || b.period), h('span', { class: 'grow' }),
-        h('span', {}, b.currency + ' ' + stNum(b.spent) + T(' von ') + stNum(b.amount)), b.state !== 'ok' ? badge(b.state === 'over' ? T('überschritten') : T('fast erreicht'), b.state === 'over' ? 'bad' : 'warn') : null,
+        h('span', {}, b.currency + ' ' + stMoney(b.spent) + T(' von ') + stMoney(b.amount)), b.state !== 'ok' ? badge(b.state === 'over' ? T('überschritten') : T('fast erreicht'), b.state === 'over' ? 'bad' : 'warn') : null,
         edit ? btn('✎', edit, 'ghost small') : null),
       h('div', { class: 'st-qbar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(b.percent) }, h('div', { class: 'st-qfill st2-bfill ' + b.state, style: 'width:' + pct + '%' })));
   }
@@ -8494,7 +8534,7 @@ void main() {
     main.append(chartCard(T('Je Monat'), T('Fällige Beträge je Monat'), hbars(d.months.slice(-12).map((m) => ({ label: m.month, sub: st2Money(m.amount), n: Object.values(m.amount).reduce((a, b) => a + b, 0) })), stNum, T('Noch keine Ausgaben erfasst.'))));
     main.append(h('div', { class: 'card' }, h('h2', {}, T('Alle Ausgaben')), d.expenses.length ? h('div', { class: 'st-scroll' }, h('table', { class: 'list compact st-table' },
       h('thead', {}, h('tr', {}, [T('Datum'), T('Kategorie'), T('Wofür'), T('Betrag'), T('Wiederholung'), T('Beleg-Notiz'), ''].map((x) => h('th', { class: 'st-td' }, x)))),
-      h('tbody', {}, d.expenses.map((e) => h('tr', { title: T('erfasst von ') + (e.created_name || '–') }, [dayLabel(e.day), st2Cat(e.category), e.who, e.currency + ' ' + stNum(e.amount),
+      h('tbody', {}, d.expenses.map((e) => h('tr', { title: T('erfasst von ') + (e.created_name || '–') }, [dayLabel(e.day), st2Cat(e.category), e.who, e.currency + ' ' + stMoney(e.amount),
         ST2_RECUR[e.recurring || ''] + (e.until_day ? T(' bis ') + dayLabel(e.until_day) : '') + (e.recurring && e.day <= today ? '' : ''), e.note || e.ref || '',
         btn('✎', () => { clear(slot).append(st2ExpenseForm(d, e, reload)); slot.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 'ghost small')].map((x) => h('td', { class: 'st-td' }, x)))))))
       : h('p', { class: 'muted' }, T('Noch keine Ausgaben erfasst.'))));
@@ -8559,15 +8599,17 @@ void main() {
   const ST2_ENGINE_FILE = { unreal: 'GildwerkTelemetry.h / GildwerkTelemetry.cpp', unity: 'GildwerkTelemetry.cs', godot: 'gildwerk_telemetry.gd', other: 'generic/gildwerk_telemetry.py' };
   function st2Prompt(engine, portal, key) {
     const file = ST2_ENGINE_FILE[engine] || ST2_ENGINE_FILE.other;
-    return T('Bau in dieses Spiel eine Spielzeit-Messung für unser Entwicklerportal «Gildwerk» ein. Portal-Adresse: ') + portal + '\n\n' +
-      T('Vorlage: integrations/') + (engine === 'other' ? '' : engine + '/') + file + T(' aus dem Gildwerk-Repo (oder der heruntergeladene Beispielcode). Übernimm sie ins Spiel und kompiliere.') + '\n\n' +
-      T('Das Modul sendet an POST <PORTAL>/api/game/session (Kopfzeile X-Api-Key) beim Start state=start, jede Minute state=beat, beim Beenden state=end und nach einem Absturz state=crash – jeweils mit session (zufällige Kennung), seconds (gespielt), open_seconds (offen), build, version, platform, engine und errors. Optional Ereignisse an POST <PORTAL>/api/game/events. Ohne Netz puffert es die Meldungen in einer Datei und sendet sie später.') + '\n\n' +
-      T('Schlüssel: zuerst der Schlüssel, den der Spieler beim Verbinden (F8 › Mit Portal verbinden) bekommen hat; für interne Testbuilds darf der eingeschränkte Spielschlüssel in der Konfiguration stehen: ') + (key || '<SPIELSCHLUESSEL>') + '\n' +
-      T('Keinen anderen Schlüssel ins Spiel schreiben. Datenschutz: Schalter «Telemetrie» in den Spieleinstellungen; aus = nichts senden. Danach eine Probe-Sitzung starten und im Portal unter Statistik › Spiel prüfen.');
+    return TAg('Bau in dieses Spiel eine Spielzeit-Messung für unser Portal «Gildwerk» ein. Portal-Adresse: ') + portal + '\n\n' +
+      TAg('Vorlage: integrations/') + (engine === 'other' ? '' : engine + '/') + file + TAg(' aus dem Gildwerk-Repo (oder der heruntergeladene Beispielcode). Übernimm sie ins Spiel und kompiliere.') + '\n\n' +
+      TAg('Das Modul sendet an POST <PORTAL>/api/game/session (Kopfzeile X-Api-Key) beim Start state=start, jede Minute state=beat, beim Beenden state=end und nach einem Absturz state=crash – jeweils mit session (zufällige Kennung), seconds (gespielt), open_seconds (offen), build, version, platform, engine und errors. Optional Ereignisse an POST <PORTAL>/api/game/events. Ohne Netz puffert es die Meldungen in einer Datei und sendet sie später der Reihe nach; beim Beenden zuerst in die Datei, dann höchstens 2 Sekunden senden.') + '\n\n' +
+      (engine === 'unreal' ? TAg('Unreal: In der Build.cs die Module HTTP, Json, JsonUtilities, Slate und SlateCore ergänzen. In Config/DefaultGame.ini unter [Gildwerk] PortalUrl in Anführungszeichen schreiben (PortalUrl="<PORTAL>"), sonst liest Unreal // als Kommentar. Die Version kommt aus der Project Version der Projekteinstellungen.').replace('<PORTAL>', portal) + '\n' : '') +
+      TAg('Schlüssel: zuerst der Schlüssel, den der Spieler beim Verbinden (F8 › Mit Portal verbinden) bekommen hat; für interne Testbuilds darf der eingeschränkte Spielschlüssel in der Konfiguration stehen: ') + (key || '<SPIELSCHLUESSEL>') + '\n' +
+      TAg('Keinen anderen Schlüssel ins Spiel schreiben. Datenschutz: Schalter «Telemetrie» in den Spieleinstellungen; aus = nichts senden. Danach eine Probe-Sitzung starten und im Portal unter Statistik › Spiel prüfen.');
   }
   function gwSt2Setup(x, onChange) {
     const s = (x && x.st2) || {};
     const ig = (x && x.ig) || { portal: location.origin + location.pathname.replace(/\/$/, ''), engines: [], engine: '' };
+    if (ig.agent_lang) R4_ALANG = ig.agent_lang;  // <gw-runde4:lang>
     const tick = (ok, label, hint) => h('li', { class: ok ? 'ok' : '' }, h('span', { class: 'gwh-tick', 'aria-hidden': 'true' }, ok ? '✓' : ''), h('div', { class: 'grow' }, h('b', {}, label), h('span', { class: 'sr' }, ok ? T(' (erledigt)') : T(' (offen)')), hint ? h('div', { class: 'muted small' }, hint) : null));
     let key = '';
     const engine = select([['unreal', 'Unreal Engine'], ['unity', 'Unity'], ['godot', 'Godot'], ['other', T('Andere / eigene Engine (HTTP)')]], ['unreal', 'unity', 'godot'].includes(ig.engine) ? ig.engine : 'unreal');
@@ -8634,6 +8676,1128 @@ void main() {
     if (kzBaseConnect) VIEWS.anbindung = async (main, parts) => { await kzBaseConnect(main, parts); kzConnectStep(main, parts); };
     if (kzBaseAgents) VIEWS.agenten = async (main, parts) => { await kzBaseAgents(main, parts); if (parts[0] === 'uebersicht' && isAdmin()) kzOverviewHint(main); };
   }
+  // <gw-runde3> ------------------------------------------------------------ Runde 3
+  // Rollen & Rechte (Matrix), A.I Testspieler und Gesamtbild nur mit verbundenem Agenten (+ Zeitplan), Hinweis «Abo oder
+  // API-Schlüssel?», Generator mit eigenen Punkten, Einrichtungs-Assistent ohne Seitenwechsel, Portal-Assistent «Gildwerk einrichten».
+  const R3 = { vorm: false };
+  const r3Wiki = (slug) => gwWikiBase() + '/' + ((window.k9Lang && k9Lang.current === 'en') ? 'en' : 'de') + '/' + slug.split('#')[0] + '.html' + (slug.includes('#') ? '#' + slug.split('#')[1] : '');
+  const r3WikiLink = (slug, label) => h('a', { href: r3Wiki(slug), target: '_blank', rel: 'noopener' }, label || T('Mehr im Wiki'));
+  function r3Ago(sec, iso) {
+    if (sec == null && iso) sec = Math.max(0, (Date.now() + people.skew - Date.parse(iso)) / 1000);
+    if (sec == null || isNaN(sec)) return T('noch nie');
+    const min = Math.floor(sec / 60), hrs = Math.floor(min / 60);
+    return sec < 90 ? T('gerade eben') : min < 60 ? k9Lang.ago(min, 'Min.') : hrs < 24 ? k9Lang.ago(hrs, 'Std.') : fmtDate(iso);
+  }
+  const r3Cmd = (text) => h('div', { class: 'r3-cmd' }, h('code', {}, text), btn(T('Kopieren'), () => copyText(text), 'small'));
+  const r3Must = (text, kind) => h('div', { class: 'r3-must' }, h('div', { class: 'r3-must-h' }, h('b', {}, T('Was du tun musst')),
+    kind ? badge(kind === 'pflicht' ? T('Pflicht') : kind === 'empfohlen' ? T('empfohlen') : T('freiwillig'), kind === 'pflicht' ? 'hot' : kind === 'empfohlen' ? 'warn' : '') : null), h('p', {}, text));
+  const r3State = (ok, openText) => (ok ? h('span', { class: 'r3-st ok' }, '✓ ', T('erledigt')) : h('span', { class: 'r3-st' }, openText || T('offen')));
+  const r3Ok = (text) => h('p', { class: 'r3-okline' }, h('i', { 'aria-hidden': 'true' }), text);
+
+  // ---------- Hinweis «Abo oder API-Schlüssel?» (Agenten-Übersicht, Anbindung, Gesamtbild, A.I Testspieler)
+  function r3AboHint(open) {
+    return h('details', { class: 'card r3-abo', open: open || null }, h('summary', {}, h('b', {}, T('Abo oder API-Schlüssel?')), h('span', { class: 'muted small' }, T('  Was passt für welche Aufgabe?'))),
+      h('p', {}, T('Mit einem KI-Abo (z. B. Claude Pro/Max, ChatGPT Plus) arbeitet ein Agent mit deiner Anmeldung – gut für Arbeit am Code, solange du dabei bist. Für Daueraufgaben ohne dich (Gesamtbild, Testspieler, Zusammenfassungen nachts) ist ein API-Schlüssel oft besser: läuft ohne angemeldete Sitzung, bezahlt wird pro Nutzung. Je nach Abo sind API-Guthaben bereits dabei.')),
+      h('p', { class: 'small' }, r3WikiLink('abo-oder-api', T('Abo oder API-Schlüssel? – Wiki'))));
+  }
+
+  // ---------- Rollen & Rechte: Matrix Rollen × Seiten
+  function r3Matrix(roles, reload) {
+    if (!roles.length) return null;
+    const ORDER = ['', 'r', 'w'];
+    const cell = (r, k) => {
+      const lv = trLevels(r.pages)[k] || '';
+      const label = (TR_LEVEL.find(([v]) => v === lv) || ['', T('aus')])[1];
+      return h('td', {}, h('button', { type: 'button', class: 'r3-lv', 'data-v': lv || 'x', title: T('Klicken: aus → lesen → bearbeiten'),
+        'aria-label': T(r.name) + ': ' + label, onclick: () => run(async () => {
+          const levels = trLevels(r.pages); levels[k] = ORDER[(ORDER.indexOf(levels[k] || '') + 1) % 3];
+          await api('PATCH', 'team-roles/' + r.id, { name: r.name, description: r.description, color: r.color, icon: r.icon, pages: trPagesOf(levels), perms: r.perms });
+          await trLoad(true); reload();
+        }, T('Gespeichert.')) }, label === T('aus') ? T('nicht sichtbar') : label));
+    };
+    const permCell = (r, p) => h('td', {}, h('input', { type: 'checkbox', checked: r.perms.includes(p), 'aria-label': T(r.name) + ': ' + TR_PERM[p][0],
+      onchange: (e) => run(async () => {
+        const perms = new Set(r.perms); if (e.target.checked) perms.add(p); else perms.delete(p);
+        await api('PATCH', 'team-roles/' + r.id, { name: r.name, description: r.description, color: r.color, icon: r.icon, pages: trPagesOf(trLevels(r.pages)), perms: [...perms] });
+        await trLoad(true); reload();
+      }, T('Gespeichert.')) }));
+    const pageKeys = new Set(PAGES.map(([k]) => k));
+    const head = h('tr', {}, h('th', {}, T('Seite')), h('th', { class: 'r3-admcol' }, badge(T('Admin'), 'hot')), roles.map((r) => h('th', {}, trBadge(r))));
+    const body = [];
+    for (const [g, items] of trGroups()) {
+      const list = items.filter(([k]) => pageKeys.has(k));
+      if (!list.length) continue;
+      body.push(h('tr', { class: 'r3-grp' }, h('th', { colspan: roles.length + 2 }, g)));
+      list.forEach(([k, l]) => body.push(h('tr', {}, h('th', { scope: 'row' }, l), h('td', { class: 'r3-admcol muted small' }, T('bearbeiten')), roles.map((r) => cell(r, k)))));
+    }
+    body.push(h('tr', { class: 'r3-grp' }, h('th', { colspan: roles.length + 2 }, T('Zusatzrechte'))));
+    Object.keys(TR_PERM).forEach((p) => body.push(h('tr', {}, h('th', { scope: 'row', title: TR_PERM[p][1] }, TR_PERM[p][0]), h('td', { class: 'r3-admcol muted small' }, '✓'), roles.map((r) => permCell(r, p)))));
+    return h('section', { class: 'card r3-matrix stack' }, h('h2', {}, T('Wer sieht was?')),
+      h('p', { class: 'muted small' }, T('Zeilen: Seiten. Spalten: Teamrollen. Ein Klick auf eine Zelle schaltet weiter: nicht sichtbar → lesen → bearbeiten. Admins dürfen immer alles, auch Team, Rechte und Einstellungen. Ein Konto mit mehreren Rollen bekommt jeweils das Höchste.')),
+      h('p', { class: 'muted small' }, gwSec2Hint()),
+      h('div', { class: 'r3-mwrap' }, h('table', { class: 'r3-mtab' }, h('thead', {}, head), h('tbody', {}, body))),
+      h('p', { class: 'muted small' }, T('Einzelnen Personen gibst du auf der Seite Team mit «Rolle & Rechte» ihre Rollen. Nur für Ausnahmen gibt es dort «Angepasst» mit eigener Seitenauswahl.')));
+  }
+
+  // ---------- A.I Testspieler: nur mit verbundenem Testspieler-Agenten
+  function r3KtSetup(v, unlock) {
+    const cmd = 'python tools/gildwerk_kitest.py --dauernd --cmd "<Befehl, der dein Spiel mit der KI spielt>"';
+    return h('section', { class: 'card r3-setup stack' },
+      h('div', { class: 'row' }, h('h2', { class: 'grow' }, T('1. Testspieler-Agent verbinden')), badge(T('nicht verbunden'), 'warn')),
+      h('p', {}, T('Gespielt wird auf einem Testrechner mit deinem Spiel. Dort läuft der Abholer: Er holt freigegebene Aufträge ab, lässt deine KI spielen und meldet das Ergebnis. Solange er sich nicht meldet, sind «Neuer Auftrag», «Jetzt spielen» und «automatisch spielen» gesperrt. Berichte lesen geht immer.')),
+      h('p', { class: 'small' }, h('b', {}, T('Auf dem Testrechner ausführen:'))), r3Cmd(cmd),
+      h('p', { class: 'muted small' }, T('Adresse und Schlüssel liest das Werkzeug aus ~/.gildwerk/config.json (Installer) oder aus GILDWERK_URL und GILDWERK_KEY. Danach meldet es sich jede Minute; nach spätestens einer Minute steht hier «verbunden».'), ' ',
+        h('a', { href: '#/anbindung' }, T('Werkzeuge installieren: Agenten › Anbindung')), ' · ', r3WikiLink('ki-testspieler#verbinden')),
+      v && v.at ? h('p', { class: 'small muted' }, T('Zuletzt gemeldet: ') + r3Ago(v.sekunden, v.at) + (v.rechner ? T(' (Rechner ') + v.rechner + ')' : '')) : null,
+      isAdmin() && unlock ? h('div', { class: 'row' }, btn(T('Trotzdem vormerken'), unlock, 'ghost'), h('span', { class: 'muted small' }, T('Nur für Admins: Aufträge anlegen und freigeben, obwohl gerade niemand spielt. Sie warten, bis ein Abholer kommt.'))) : null);
+  }
+  const r3Lock = (els, why) => els.forEach((b) => { b.disabled = true; b.title = why; b.classList.add('r3-locked'); });
+  { const old = VIEWS.kitest; VIEWS.kitest = async (main, parts) => {
+    R3.vorm = false;
+    await old(main, parts);
+    if (!can('kitest') || (parts && parts[0] === 'einstellungen')) return;
+    const d = await api('GET', 'kitest').catch(() => null);
+    if (!d || !main.isConnected) return;
+    const v = d.verbindung || {};
+    const head = main.querySelector('.head');
+    if (v.verbunden) {
+      head.after(r3Ok([T('verbunden: '), h('b', {}, v.rechner || v.name || T('Abholer')), T(', zuletzt gesehen ') + r3Ago(v.sekunden, v.at)]));
+      if (!parts || !parts[0]) main.append(r3AboHint());
+      return;
+    }
+    const why = T('Erst einen Testspieler-Agenten verbinden (siehe «1. Testspieler-Agent verbinden»).');
+    const names = [T('Neuer Auftrag'), T('Jetzt spielen'), T('Im Zeitplan spielen'), T('Noch einmal spielen'), T('Auftrag anlegen')];
+    const locked = [...main.querySelectorAll('button')].filter((b) => names.includes(b.textContent.trim()));
+    const auto = main.querySelector('.kt-plan .kt-switch input');
+    if (auto && !auto.checked) locked.push(auto);
+    const when = parts && parts[0] === 'neu' ? main.querySelector('.kt-form select') : null;
+    r3Lock(locked, why);
+    const unlock = () => { R3.vorm = true; locked.forEach((b) => { b.disabled = false; b.classList.remove('r3-locked'); b.title = ''; }); card.remove(); toast(T('Vormerken freigeschaltet: Aufträge warten, bis ein Abholer kommt.')); };
+    const card = r3KtSetup(v, unlock);
+    head.after(card);
+    if (when) when.title = why;
+    if (!parts || !parts[0]) main.append(r3AboHint());
+  }; }
+
+  // ---------- Gesamtbild: Agent Pflicht, zwei Wege, Zeitplan
+  function r3GbSetup(gb, reload, ask, busy) {
+    const v = gb.verbindung || {};
+    const box = h('div', { class: 'stack r3-gb' });
+    if (!v.verbunden && !busy) { ask.disabled = true; ask.title = T('Erst einen Agenten verbinden (siehe unten).'); ask.classList.add('r3-locked'); }
+    const weg = { cli: T('KI-Abo über die Kommandozeile'), api: T('API-Schlüssel'), agent: T('Chef-Agent') }[v.weg] || '';
+    if (v.verbunden) box.append(r3Ok([T('verbunden: '), h('b', {}, v.name || T('Gesamtbild-Wache')), weg ? ' · ' + weg : '', v.modell ? ' · ' + v.modell : '', T(', zuletzt gesehen ') + r3Ago(v.sekunden, v.at)]));
+    else {
+      const cli = 'python tools/gildwerk_gesamtbild.py --dauernd --cmd "claude -p"';
+      const cdx = 'python tools/gildwerk_gesamtbild.py --dauernd --cmd "codex exec -"';
+      const apiA = '$env:ANTHROPIC_API_KEY = "' + T('<dein Schlüssel>') + '"; python tools/gildwerk_gesamtbild.py --dauernd --api anthropic';
+      const apiO = '$env:OPENAI_API_KEY = "' + T('<dein Schlüssel>') + '"; python tools/gildwerk_gesamtbild.py --dauernd --api openai';
+      box.append(h('section', { class: 'card r3-setup stack' },
+        h('div', { class: 'row' }, h('h2', { class: 'grow' }, T('Agent verbinden – Pflicht für das Gesamtbild')), badge(T('nicht verbunden'), 'warn')),
+        h('p', {}, T('Das Lagebild schreibt eine KI auf einem Rechner deines Teams, die «Gesamtbild-Wache». Solange keine verbunden ist, ist «Neu analysieren» gesperrt. Wähle einen der zwei Wege:')),
+        h('div', { class: 'gwh-choice' },
+          h('div', { class: 'gwh-opt stack' }, h('h3', {}, T('(a) KI-Abo über die Kommandozeile')),
+            h('p', { class: 'muted small' }, T('Nutzt deine Anmeldung bei Claude Code oder Codex. Gut, wenn der Rechner läuft und du angemeldet bist.')),
+            r3Cmd(cli), h('p', { class: 'muted small' }, T('Mit Codex:')), r3Cmd(cdx)),
+          h('div', { class: 'gwh-opt stack' }, h('h3', {}, T('(b) API-Schlüssel')),
+            h('p', { class: 'muted small' }, T('Läuft ohne angemeldete Sitzung, bezahlt wird pro Nutzung. Der Schlüssel bleibt auf deinem Rechner (Umgebung oder ~/.gildwerk/config.json); das Portal sieht und speichert ihn nie.')),
+            r3Cmd(apiA), h('p', { class: 'muted small' }, T('Mit OpenAI:')), r3Cmd(apiO),
+            h('p', { class: 'muted small' }, T('Modell wählen mit --modell (Vorgabe: claude-sonnet-5-5 bzw. gpt-5.5). Der Verbrauch erscheint unter Statistik › KI-Nutzung.')))),
+        h('p', { class: 'muted small' }, h('a', { href: '#/anbindung' }, T('Werkzeuge installieren: Agenten › Anbindung')), ' · ', r3WikiLink('werkzeug-gesamtbild')),
+        v.at ? h('p', { class: 'small muted' }, T('Zuletzt gemeldet: ') + r3Ago(v.sekunden, v.at) + (v.name ? ' (' + v.name + ')' : '')) : null,
+        isAdmin() ? h('div', { class: 'row' }, btn(T('Trotzdem vormerken'), async () => {
+          if (await run(() => api('POST', 'gesamtbild/anfordern', { vormerken: true }), T('Vorgemerkt: Der Auftrag wartet, bis ein Agent kommt.'))) reload();
+        }, 'ghost'), h('span', { class: 'muted small' }, T('Nur für Admins: Auftrag anlegen, obwohl gerade kein Agent verbunden ist.'))) : null));
+    }
+    box.append(r3GbPlan(gb, reload), r3AboHint());
+    return box;
+  }
+  function r3GbPlan(gb, reload) {
+    const p = gb.plan || { modus: 'manuell', stunden: 6, zeit: '07:00', zone: 'UTC' };
+    const when = h('p', { class: 'small' }, h('b', {}, T('Nächste Analyse: ')), gb.naechste ? fmtDate(gb.naechste) : T('nur auf Knopfdruck'), ' · ',
+      h('b', {}, T('Letzte: ')), gb.letzte ? fmtDate(gb.letzte) : T('noch keine'));
+    if (!isAdmin()) return h('section', { class: 'card r3-plan stack' }, h('h2', {}, T('Zeitplan')), when);
+    const modus = select([['manuell', T('nur auf Knopfdruck')], ['stunden', T('alle N Stunden')], ['taeglich', T('täglich um …')], ['werktags', T('werktags um …')]], p.modus);
+    const hours = select([1, 2, 4, 6, 12, 24].map((n) => [n, n === 1 ? T('jede Stunde') : T('alle ') + n + T(' Stunden')]), p.stunden);
+    const zeit = h('input', { type: 'time', value: p.zeit || '07:00', step: 300 });
+    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const zone = h('input', { type: 'text', value: p.zone && p.zone !== 'UTC' ? p.zone : browserZone, maxlength: 60 });
+    const fH = field(T('Abstand'), hours), fZ = field(T('Uhrzeit'), zeit), fTz = field(T('Zeitzone'), zone);
+    const show = () => { fH.hidden = modus.value !== 'stunden'; fZ.hidden = fTz.hidden = !['taeglich', 'werktags'].includes(modus.value); };
+    modus.addEventListener('change', show); show();
+    return h('section', { class: 'card r3-plan stack' }, h('h2', {}, T('Zeitplan')),
+      h('p', { class: 'muted small' }, T('Wie oft soll die Wache das Portal ansehen und ein neues Lagebild schreiben? Das Portal legt den Auftrag selbst an, nie doppelt, solange einer offen ist. Jede Analyse kostet KI-Nutzung.')),
+      h('div', { class: 'r3-plan-row' }, field(T('Wann'), modus), fH, fZ, fTz,
+        btn(T('Zeitplan speichern'), async () => { if (await run(() => api('POST', 'gesamtbild/plan', { modus: modus.value, stunden: +hours.value, zeit: zeit.value, zone: zone.value.trim() }), T('Zeitplan gespeichert.'))) reload(); }, 'primary')),
+      when);
+  }
+
+  // ---------- Agenten-Übersicht und Anbindung: Hinweis Abo/API
+  { const old = VIEWS.agenten; VIEWS.agenten = async (main, parts) => { await old(main, parts); if (parts && parts[0] === 'uebersicht' && main.isConnected) main.append(r3AboHint()); }; }
+  { const old = VIEWS.anbindung; VIEWS.anbindung = async (main, parts) => { await old(main, parts); if ((!parts || !parts[0]) && main.isConnected) main.append(r3AboHint()); }; }
+
+  // ---------- Generator «Selbst zusammenstellen»: Schritte, aufklappbare Rollen und Regelgruppen, eigene Punkte
+  function r3Compose(r, s, engine, own) {
+    const R = GWH.rollen[r];
+    if (!R) return '';
+    const on = (it, list) => s.has(list + ':' + it.t) && (!it.e || it.e.includes(engine)) && (!it.g || it.g.includes(s.genre || 'allgemein'));
+    const mine = (key) => own.filter((o) => o.liste === r + '|' + key && o.ok && s.has('own:' + o.id)).map((o) => o.t);
+    const f = [...R.f.filter((it) => on(it, 'f')).map((it) => TAg(it.t)), ...mine('f')];
+    const c = [...R.c.filter((it) => on(it, 'c')).map((it) => TAg(it.t)), ...mine('c')].map((t) => '- ' + t);
+    const eng = GWH.engineLabels[engine];
+    return [TAg(R.base), f.length ? TAg('Schwerpunkte: ') + f.join(', ') + '.' : null, eng ? TAg('Engine des Projekts: ') + TAg(eng) + '.' : null,
+      c.length ? TAg('Prüfliste für deine Arbeit:') + '\n' + c.join('\n') : null,
+      TAg('Halte dich an die Grundsätze des Projekts in CLAUDE.md bzw. AGENTS.md.')].filter(Boolean).join('\n\n');
+  }
+  function r3RulesBlock(sel, engine, genre, own) {
+    const mine = (l) => own.filter((o) => o.liste === l && o.ok && sel.has('own:' + o.id)).map((o) => '- ' + o.t);
+    const gen = [...GWH.allgemein.filter((r) => sel.has('g:' + r.id)).map((r) => '- ' + TAg(r.t)), ...mine('g')];
+    const eng = [...(GWH.engines[engine] || []).filter((t) => sel.has('e:' + t)).map((t) => '- ' + TAg(t)), ...mine('e:' + engine)];
+    const gr = [...((GWH.genres[genre] || {}).rules || []).filter((t) => sel.has('n:' + t)).map((t) => '- ' + TAg(t)), ...mine('n:' + genre)];
+    const pr = mine('p');
+    return ['<!-- gw-regeln -->', TAg('Gelernte Regeln (vom Team-Generator):'), ...gen,
+      eng.length ? '\n' + TAg('Engine-Regeln: ') + TAg(GWH.engineLabels[engine] || engine) : null, ...eng,
+      gr.length ? '\n' + TAg('Genre-Regeln: ') + TAg((GWH.genres[genre] || {}).label || genre) : null, ...gr,
+      pr.length ? '\n' + TAg('Eigene Regeln für dieses Projekt:') : null, ...pr, '<!-- /gw-regeln -->'].filter((x) => x != null).join('\n');
+  }
+  function r3Generator(d, opts) {
+    const o = opts || {};
+    r4LangInit(d);  // <gw-runde4:lang>
+    const counts = gwhCountByRole(d);
+    const engine = select(Object.keys(GWH.engineLabels).map((k) => [k, T(GWH.engineLabels[k])]), gwhEngine(d.engine) || 'unreal');
+    const genre = select(Object.entries(GWH.genres).map(([k, v]) => [k, T(v.label)]), (o.genre && GWH.genres[o.genre] ? o.genre : null) || gwhLs('gwh-genre-' + proj.cur) || 'allgemein');
+    const provAll = select(gwhProvOpts(d), 'claude-code');
+    const sel = new Set();
+    let own = [];
+    const known = new Set();
+    const roleSt = {};
+    const why = (w) => {
+      if (!w) return [null, null];
+      const p = h('p', { class: 'gwh-why', hidden: true }, T(w));
+      const b = h('button', { type: 'button', class: 'gwh-q', title: T('Warum?'), 'aria-label': T('Warum?'), 'aria-expanded': 'false', onclick: () => { p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); } }, '?');
+      return [b, p];
+    };
+    const chk = (key, label, w, def, extra) => {
+      if (!known.has(key)) { known.add(key); if (def) sel.add(key); }
+      const c = h('input', { type: 'checkbox', checked: sel.has(key) });
+      c.addEventListener('change', () => { if (c.checked) sel.add(key); else sel.delete(key); update(); });
+      const [qb, wp] = why(w);
+      return h('div', { class: 'gwh-chk' }, h('label', {}, c, h('span', {}, label)), qb, extra || null, wp);
+    };
+    // eigener Punkt: Kästchen wie die vorgegebenen, dazu Freigabe, Ändern, Löschen
+    const ownRow = (it, redraw) => {
+      const tools = h('span', { class: 'r3-own-tools' },
+        !it.ok ? badge(T('wartet auf Freigabe'), 'warn') : badge(T('eigener Punkt'), ''),
+        !it.ok && isAdmin() ? btn(T('Freigeben'), () => run(async () => { own = (await api('PATCH', 'agents/eigene/' + it.id, { ok: true })).items; redraw(); update(); }, T('Freigegeben.')), 'small') : null,
+        it.darf ? btn(T('Ändern'), () => { const t = prompt(T('Punkt ändern:'), it.t); if (t != null && t.trim() !== it.t) run(async () => { own = (await api('PATCH', 'agents/eigene/' + it.id, { t })).items; redraw(); update(); }, T('Gespeichert.')); }, 'small ghost') : null,
+        it.darf ? btn(T('Löschen'), () => { if (confirm(T('Diesen eigenen Punkt löschen?'))) run(async () => { own = (await api('DELETE', 'agents/eigene/' + it.id)).items; redraw(); update(); }, T('Gelöscht.')); }, 'small ghost danger') : null);
+      const row = chk('own:' + it.id, it.t, null, true, tools);
+      row.classList.add('r3-own');
+      if (!it.ok) { const c = row.querySelector('input'); c.disabled = true; c.checked = false; c.title = T('Kommt erst nach der Freigabe durch einen Admin in die Anweisungen.'); }
+      return row;
+    };
+    const addBox = (liste, redraw) => {
+      const inp = h('input', { type: 'text', maxlength: 300, placeholder: T('Eigener Punkt, z. B. «Speicherstände immer mit Versionsnummer»'), 'aria-label': T('Eigener Punkt') });
+      const add1 = () => { const t = inp.value.trim(); if (t.length < 3) { toast(T('Der Punkt ist zu kurz (mindestens 3 Zeichen).'), true); return; }
+        run(async () => { const r = await api('POST', 'agents/eigene', { liste, t }); own.push(r.item); inp.value = ''; redraw(); update(); }, isAdmin() ? T('Hinzugefügt.') : T('Hinzugefügt – kommt nach der Freigabe durch einen Admin in die Anweisungen.')); };
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add1(); } });
+      return h('div', { class: 'r3-add' }, inp, btn(T('+ Eigener Punkt'), add1, 'small'));
+    };
+    // Liste mit vorgegebenen und eigenen Punkten; gibt { el, count() } zurück
+    const pointList = (liste, items, cls) => {
+      const el = h('div', { class: 'gwh-chks r3-list ' + (cls || '') });
+      const draw = () => clear(el).append(...items(), ...own.filter((it) => it.liste === liste).map((it) => ownRow(it, draw)), addBox(liste, draw));
+      draw();
+      return { el, draw };
+    };
+    // 2. Rollen als aufklappbare Zeilen
+    const roleBox = h('div', { class: 'r3-roles' });
+    const buildRoles = () => {
+      clear(roleBox);
+      const eng = engine.value, gen = genre.value;
+      Object.entries(GWH.rollen).forEach(([r, R]) => {
+        const st = roleSt[r] || (roleSt[r] = { on: !!R.def && !counts[r], n: 1, prov: provAll.value, model: '', dirty: false, open: false });
+        const fit = (it) => (!it.e || it.e.includes(eng)) && (!it.g || it.g.includes(gen));
+        const items = (key) => () => R[key].filter(fit).map((it) => chk(r + '|' + key + ':' + it.t, T(it.t), it.w, !!it.d));
+        const fl = pointList(r + '|f', items('f')), cl = pointList(r + '|c', items('c'));
+        const on = h('input', { type: 'checkbox', checked: st.on, 'aria-label': T(R.label) });
+        const num = h('input', { type: 'number', min: 1, max: 5, value: st.n });
+        const prov = select(gwhProvOpts(d), st.prov);
+        const model = h('input', { type: 'text', maxlength: 80, value: st.model, placeholder: T('leer = Standard des Werkzeugs') });
+        const text = h('textarea', { rows: 9 });
+        text.addEventListener('input', () => { st.dirty = true; });
+        const cnt = h('span', { class: 'r3-cnt' });
+        const toolTag = h('span', { class: 'r3-tool muted small' });
+        const tg = h('button', { type: 'button', class: 'small ghost r3-tg', 'aria-expanded': String(!!st.open) }, st.open ? T('Zuklappen') : T('Details'));
+        const body = h('div', { class: 'r3-role-b', hidden: !st.open },
+          h('div', { class: 'r3-role-f' }, field(T('Anzahl'), num), field(T('Werkzeug'), prov), field(T('Modell (optional)'), model)),
+          h('div', { class: 'r3-role-l' }, h('div', {}, h('div', { class: 'gwh-lbl' }, T('Schwerpunkte')), fl.el), h('div', {}, h('div', { class: 'gwh-lbl' }, T('Prüfliste')), cl.el)),
+          h('details', { class: 'gwh-more' }, h('summary', {}, T('Anweisung ansehen und anpassen')), text, h('div', { class: 'row' }, btn(T('Zurücksetzen'), () => { st.dirty = false; update(); }, 'small ghost'))));
+        const row = h('article', { class: 'r3-role' + (st.on ? ' on' : ''), 'data-role': r },
+          h('div', { class: 'r3-role-h' }, h('label', { class: 'r3-role-n' }, on, h('span', {}, h('b', {}, T(R.label)), h('small', { class: 'muted' }, T(R.kurz)))),
+            counts[r] ? badge(T('schon ') + counts[r], 'ok') : null, cnt, toolTag, tg), body);
+        tg.onclick = () => { st.open = body.hidden; body.hidden = !st.open; tg.textContent = st.open ? T('Zuklappen') : T('Details'); tg.setAttribute('aria-expanded', String(st.open)); };
+        on.addEventListener('change', () => { st.on = on.checked; row.classList.toggle('on', on.checked); update(); });
+        num.addEventListener('change', () => { st.n = Math.max(1, Math.min(5, +num.value || 1)); update(); });
+        prov.addEventListener('change', () => { st.prov = prov.value; update(); });
+        model.addEventListener('input', () => { st.model = model.value; });
+        st.ui = { text, cnt, toolTag, prov };
+        roleBox.append(row);
+      });
+    };
+    // 3. Regeln in aufklappbaren Gruppen mit Zähler
+    const rulesBox = h('div', { class: 'stack r3-rgroups' });
+    const groups = [];
+    const buildRules = () => {
+      clear(rulesBox); groups.length = 0;
+      const eng = engine.value, gen = genre.value;
+      const grp = (title, liste, items, prefix, open) => {
+        const pl = pointList(liste, items);
+        const cnt = h('span', { class: 'r3-cnt' });
+        const det = h('details', { class: 'r3-rgroup', open: open || null }, h('summary', {}, h('b', {}, title), cnt), pl.el);
+        groups.push({ cnt, liste, prefix, items });
+        rulesBox.append(det);
+      };
+      grp(T('Gelernte Regeln für alle Agenten'), 'g', () => GWH.allgemein.map((r) => chk('g:' + r.id, T(r.t), r.w, !!r.d)), 'g:', false);
+      grp(T('Engine-Regeln: ') + T(GWH.engineLabels[eng] || eng), 'e:' + eng, () => (GWH.engines[eng] || []).map((t) => chk('e:' + t, T(t), 'Aus dem Engine-Regelpaket des Leistungshefts.', true)), 'e:');
+      grp(T('Genre-Regeln: ') + T((GWH.genres[gen] || {}).label || gen), 'n:' + gen, () => ((GWH.genres[gen] || {}).rules || []).map((t) => chk('n:' + t, T(t), 'Aus dem Genre-Paket des Leistungshefts.', true)), 'n:');
+      grp(T('Eigene Regeln für dieses Projekt'), 'p', () => [], null, true);
+    };
+    const summary = h('p', { class: 'gwh-gen-sum' });
+    const prevBox = h('div', { class: 'stack' });
+    const go2 = btn(T('Agenten anlegen'), () => create(), 'primary');
+    function update() {
+      const eng = engine.value;
+      let n = 0;
+      const names = [];
+      Object.entries(roleSt).forEach(([r, st]) => {
+        if (!st.ui) return;
+        const s = new Set([...sel].filter((k) => k.startsWith(r + '|')).map((k) => k.slice(r.length + 1)));
+        own.forEach((it) => { if (sel.has('own:' + it.id)) s.add('own:' + it.id); });
+        s.genre = genre.value;
+        if (!st.dirty) st.ui.text.value = r3Compose(r, s, eng, own);
+        const R = GWH.rollen[r], fit = (it) => (!it.e || it.e.includes(eng)) && (!it.g || it.g.includes(genre.value));
+        const all = [...R.f.filter(fit).map((it) => r + '|f:' + it.t), ...R.c.filter(fit).map((it) => r + '|c:' + it.t)];
+        const mine = own.filter((it) => it.liste === r + '|f' || it.liste === r + '|c');
+        const act = all.filter((k) => sel.has(k)).length + mine.filter((it) => it.ok && sel.has('own:' + it.id)).length;
+        st.ui.cnt.textContent = act + T(' von ') + (all.length + mine.length) + T(' Punkten');
+        st.ui.toolTag.textContent = st.on ? st.n + '× ' + (d.providers[st.prov] ? T(d.providers[st.prov]) : st.prov) : T('nicht im Team');
+        if (st.on) { n += st.n; names.push(st.n + '× ' + T(R.label)); }
+      });
+      groups.forEach((g) => {
+        const fixed = g.prefix ? [...known].filter((k) => k.startsWith(g.prefix) && g.items().length && (g.prefix !== 'e:' || (GWH.engines[eng] || []).some((t) => k === 'e:' + t)) && (g.prefix !== 'n:' || ((GWH.genres[genre.value] || {}).rules || []).some((t) => k === 'n:' + t))) : [];
+        const mine = own.filter((it) => it.liste === g.liste);
+        const act = fixed.filter((k) => sel.has(k)).length + mine.filter((it) => it.ok && sel.has('own:' + it.id)).length;
+        g.cnt.textContent = act + T(' von ') + (fixed.length + mine.length) + T(' aktiv');
+      });
+      summary.textContent = n ? T('Es werden ') + n + (n === 1 ? T(' Agent angelegt: ') : T(' Agenten angelegt: ')) + names.join(', ') + '.' : T('Wähle mindestens eine Rolle.');
+      go2.textContent = n ? (n === 1 ? T('1 Agent anlegen und Regeln übernehmen') : n + T(' Agenten anlegen und Regeln übernehmen')) : T('Agenten anlegen');
+      go2.disabled = !n;
+      const wait = own.filter((it) => !it.ok).length;
+      prevBox.replaceChildren(gwhFold(T('Regeln, die in die Grundsätze und damit in CLAUDE.md/AGENTS.md kommen'), r3RulesBlock(sel, eng, genre.value, own)),
+        ...Object.entries(roleSt).filter(([, st]) => st.on && st.ui).map(([r, st]) => gwhFold(T('Anweisung: ') + T(GWH.rollen[r].label), st.ui.text.value)),
+        wait ? h('p', { class: 'note small' }, wait + T(' eigene Punkte warten auf die Freigabe eines Admins und fehlen deshalb noch in der Vorschau.')) : null,
+        isAdmin() ? null : h('p', { class: 'muted small' }, T('Die Grundsätze (Regeln für alle) übernimmt nur ein Admin; deine Agenten bekommen ihre Anweisung sofort, arbeiten aber erst nach der Freigabe.')));
+    }
+    async function create() {
+      const eng = engine.value;
+      await run(async () => {
+        const made = [];
+        for (const [r, st] of Object.entries(roleSt)) {
+          if (!st.on || !st.ui) continue;
+          for (let i = 0; i < st.n; i++) {
+            const name = T(GWH.rollen[r].label) + T('-Agent') + (st.n > 1 || counts[r] ? ' ' + ((counts[r] || 0) + i + 1) : '');
+            await api('POST', 'agents', { name, role: r, provider: st.prov, model: st.model.trim(), instructions: st.ui.text.value });
+            made.push(name);
+          }
+        }
+        if (isAdmin()) {
+          const cur = (await api('GET', 'agents')).rules || '';
+          const block = r3RulesBlock(sel, eng, genre.value, own);
+          const re = /<!-- gw-regeln -->[\s\S]*?<!-- \/gw-regeln -->/;
+          const rules = re.test(cur) ? cur.replace(re, block) : (cur.trim() ? cur.trim() + '\n\n' : '') + block;
+          await api('PATCH', 'agents/settings', { rules, engine: eng === 'web' ? 'other' : eng });
+          api('POST', 'einrichtung', { genre: genre.value }).catch(() => {});
+        }
+        gwhLs('gwh-genre-' + proj.cur, genre.value);
+        toast(T('Angelegt: ') + made.join(', '));
+        if (o.onDone) o.onDone(made);
+      });
+    }
+    const preset = (k) => { Object.entries(roleSt).forEach(([r, st]) => { st.on = (GWH.presets[k] || []).includes(r); }); buildRoles(); update(); };
+    engine.addEventListener('change', () => { buildRoles(); buildRules(); update(); });
+    genre.addEventListener('change', () => { buildRoles(); buildRules(); update(); });
+    provAll.addEventListener('change', () => { Object.values(roleSt).forEach((st) => { st.prov = provAll.value; }); buildRoles(); update(); });
+    const rebuild = () => { buildRoles(); buildRules(); update(); };
+    rebuild();
+    api('GET', 'agents/eigene').then((r) => { own = r.items || []; rebuild(); }).catch(() => {});
+    const sec = (n, title, ...body) => h('section', { class: 'r3-gsec', id: 'r3-gen-' + n }, h('h3', {}, n + '. ' + title), ...body);
+    const steps = [[1, T('Grundlagen')], [2, T('Rollen')], [3, T('Regeln')], [4, T('Vorschau und Anlegen')]];
+    const root = h('div', { class: 'gwh-gen r3-gen stack' });
+    const nav = h('nav', { class: 'r3-gsteps', 'aria-label': T('Schritte des Generators') }, steps.map(([n, l]) => h('button', { type: 'button', onclick: () => root.querySelector('#r3-gen-' + n).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, h('span', { class: 'gwh-stepn' }, String(n)), h('span', {}, l))));
+    gwhPut(root, nav,
+      h('p', { class: 'muted' }, T('In vier Schritten zum KI-Team: Grundlagen wählen, Rollen anhaken, Regeln prüfen, Vorschau ansehen und anlegen. Mit «+ Eigener Punkt» ergänzt du Schwerpunkte, Prüflisten und Regeln; sie landen genauso in den Anweisungen wie die vorgegebenen.')),
+      sec(1, T('Grundlagen: Engine, Genre, Werkzeug'), h('div', { class: 'gwh-gen-top' }, field(T('Engine'), engine), field(T('Genre'), genre), field(T('Werkzeug für alle'), provAll)),
+        r4LangField(() => update()),  // <gw-runde4:lang>
+        h('div', { class: 'row gwh-presets' }, h('span', { class: 'muted small' }, T('Schnellwahl:')), btn(T('Klein (2 Rollen)'), () => preset('klein'), 'small'),
+          btn(T('Standard (4 Rollen)'), () => preset('standard'), 'small'), btn(T('Gross (9 Rollen)'), () => preset('gross'), 'small'))),
+      sec(2, T('Rollen'), h('p', { class: 'muted small' }, T('Haken = Rolle kommt ins Team. «Details» zeigt Anzahl, Werkzeug, Schwerpunkte und Prüfliste.')), roleBox),
+      sec(3, T('Regeln'), h('p', { class: 'muted small' }, T('Diese Regeln kommen in die Grundsätze und damit in CLAUDE.md und AGENTS.md. Gruppe aufklappen, um einzelne Regeln zu wählen.')), rulesBox),
+      sec(4, T('Vorschau und Anlegen'), prevBox, summary, h('div', { class: 'row' }, go2)));
+    return root;
+  }
+  gwhGenerator = r3Generator;  // gleiche Stelle wie bisher (Agenten › Rollen, Einrichtungs-Assistent)
+
+  // ---------- Kompakte Einladung (Projekt- und Portal-Assistent)
+  function r3InviteBox(onDone) {
+    const name = h('input', { type: 'text', maxlength: 40, placeholder: T('Vorname oder Spitzname') });
+    const mail = h('input', { type: 'email', maxlength: 120, placeholder: T('name@beispiel.ch') });
+    let pick = r3RolePick([], false, false);
+    const slot = h('div', {}, pick.el);
+    if (!TR.roles) trLoad().then(() => { pick = r3RolePick([], false, false); slot.replaceChildren(pick.el); });  // Teamrollen erst nach dem Laden zeigen
+    const out = h('div');
+    const invite = (send) => run(async () => {
+      const b = pick.body();
+      const r = await api('POST', 'invites', { name: name.value, email: mail.value, send, ...b, pages: null });
+      out.replaceChildren(...[send && !r.sent ? h('div', { class: 'error' }, (r.mail_error || T('Die Mail konnte nicht gesendet werden.')) + T(' Der Link unten funktioniert trotzdem.')) : null,
+        linkBox(r.token, (r.sent ? T('Einladung gesendet. ') : '') + T('Der Link gilt 14 Tage und nur einmal. Er wird nur jetzt angezeigt.'))].filter(Boolean));
+      name.value = ''; mail.value = '';
+      if (onDone) onDone();
+    }, send ? T('Einladung erstellt.') : T('Link erzeugt.'));
+    return h('div', { class: 'card flat stack r3-invite' }, h('h3', {}, T('Jemanden einladen')),
+      h('div', { class: 'grid g2c' }, field(T('Name'), name), field(T('E-Mail'), mail, T('Nur für den Versand per Mail nötig.'))),
+      h('div', { class: 'f' }, h('span', {}, T('Rolle im Team')), slot),
+      h('div', { class: 'row' }, btn(T('Einladung per Mail senden'), () => invite(true), 'primary'), btn(T('Nur Link erzeugen'), () => invite(false))), out);
+  }
+  async function r3PeopleList() {
+    const [u, i] = await Promise.all([api('GET', 'users'), isAdmin() ? api('GET', 'invites') : { invites: [], now: '' }]);
+    await trLoad();
+    const open = (i.invites || []).filter((x) => !x.used_at && x.expires > i.now);
+    return h('div', { class: 'card flat stack' }, h('h3', {}, T('Konten und offene Einladungen')),
+      h('table', { class: 'list' }, h('tr', {}, h('th', {}, T('Name')), h('th', {}, T('Rolle im Team')), h('th', {}, T('Stand'))),
+        u.users.filter((x) => !x.bot).map((x) => h('tr', {}, h('td', {}, x.display_name), h('td', {}, r3RoleCell(x)), h('td', { class: 'small' }, x.disabled ? T('gesperrt') : T('Konto')))),
+        open.map((x) => h('tr', {}, h('td', {}, x.name || x.email || T('(ohne Namen)')), h('td', {}, x.role === 'admin' ? badge(T('Admin'), 'hot') : null, trInviteBadges(x)), h('td', { class: 'small' }, badge(T('Einladung offen'), 'hot'))))));
+  }
+  function r3RightsDialog(onClose) {
+    const body = h('div');
+    gwhDialog(T('Rollen & Rechte'), body, { cls: 'r3-dlg', onclose: onClose });
+    trRolesView(body);
+  }
+
+  // ---------- Einrichtungs-Assistent eines Projekts (#/projekte/start): alles im Schritt, Status vom Server
+  async function r3Wizard(main) {
+    const [x, b, ein] = await Promise.all([gwhLoad(true), api('GET', 'branding'), api('GET', 'einrichtung').catch(() => ({ marks: {} }))]);
+    let marks = ein.marks || {}, abruf = ein.abruf;
+    // frühere Markierungen aus diesem Browser einmalig übernehmen
+    const migKey = 'gw-start-' + proj.cur + '-r3mig';
+    if (!gwhLs(migKey)) {
+      const old = {};
+      [['dateien', 'dateien'], ['team', 'leute'], ['messen', 'messen']].forEach(([k, s]) => { if (gwhLs('gw-start-' + proj.cur + '-' + k) === '1' && !marks[s]) old[s] = true; });
+      if (Object.keys(old).length) { try { marks = (await api('POST', 'einrichtung', { marks: old })).marks; } catch (e) { /* ohne Recht: bleibt */ } }
+      gwhLs(migKey, '1');
+    }
+    const skey = 'gwh-wiz-' + proj.cur;
+    const st = () => ({
+      team: x.ag.agents.length > 0,
+      spiel: !!(x.be && x.be.game_key),
+      dateien: !!abruf || !!marks.dateien,
+      leute: (x.be && x.be.people > 1) || !!marks.leute,
+      messen: !!(x.st2 && x.st2.game_real) || !!marks.messen,
+    });
+    const STEPS = [['team', T('KI-Team')], ['spiel', T('Spiel anbinden')], ['dateien', T('Anweisungsdateien')], ['leute', T('Team einladen')], ['messen', T('Messen einrichten')], ['fertig', T('Zusammenfassung')]];
+    const NEED = { team: 'pflicht', spiel: 'empfohlen', dateien: 'pflicht', leute: 'freiwillig', messen: 'empfohlen' };
+    const WHY = { team: T('Ohne KI-Team gibt es niemanden, der KI-Aufträge abholt.'), spiel: T('Ohne Spielanbindung kommen keine Bugs und Ideen direkt aus dem Spiel.'),
+      dateien: T('Ohne CLAUDE.md und AGENTS.md wissen die Agenten nicht, wie sie mit dem Portal arbeiten.'), leute: T('Allein geht auch; Einladen geht jederzeit.'),
+      messen: T('Ohne Messung zeigen Cockpit und Statistik keine Spielzeit.') };
+    const GAIN = { team: T('Agenten holen KI-Aufträge ab und arbeiten nach deinen Rollen und Regeln.'), spiel: T('Bugs und Ideen mit Bildschirmfoto kommen per F8 direkt aus dem Spiel.'),
+      dateien: T('Die Agenten kennen Projekt, Team, Regeln und wissen, wie sie mit dem Portal arbeiten.'), leute: T('Dein Team arbeitet im selben Portal, mit passenden Rechten.'),
+      messen: T('Cockpit und Statistik zeigen Spielzeit, KI-Nutzung und Ausgaben.') };
+    let cur = Math.max(0, Math.min(STEPS.length - 1, +(sessionStorage.getItem(skey) || 0)));
+    const box = h('div', { class: 'gwh-wiz r3-wiz' });
+    const refresh = async () => {
+      const [y, e] = await Promise.all([gwhLoad(true), api('GET', 'einrichtung').catch(() => null)]);
+      Object.assign(x, y); if (e) { marks = e.marks || {}; abruf = e.abruf; }
+      draw();
+    };
+    const setStep = (i) => { cur = i; try { sessionStorage.setItem(skey, String(i)); } catch (e) { /* privat */ } draw(); box.scrollIntoView({ block: 'start' }); };
+    const setMark = async (k, v) => {
+      if (await run(async () => { marks = (await api('POST', 'einrichtung', { marks: { [k]: v } })).marks; }, v ? T('Als erledigt gespeichert.') : T('Wieder geöffnet.'))) {
+        if (v && cur < STEPS.length - 1) setStep(cur + 1); else draw();
+      }
+    };
+    const markBtn = (k, label) => (st()[k] ? null : btn(label || T('Als erledigt markieren'), () => setMark(k, true)));
+    const reopen = (k, auto) => (marks[k] && !auto ? h('p', { class: 'muted small' }, T('Von Hand als erledigt markiert') + (marks[k].von ? T(' von ') + marks[k].von : '') + '. ', btn(T('Wieder öffnen'), () => setMark(k, false), 'small ghost')) : null);
+    r3RightsOpen = () => r3RightsDialog(() => refresh());
+    function nav(i) {
+      const k = STEPS[i][0], done = st()[k];
+      return h('div', { class: 'row gwh-wiz-nav' },
+        i > 0 ? btn(T('← Zurück'), () => setStep(i - 1)) : null, h('span', { class: 'grow' }),
+        k !== 'fertig' && !done ? btn(T('Später erledigen'), () => setStep(i + 1), 'ghost') : null,
+        k !== 'fertig' ? btn(T('Weiter →'), () => setStep(i + 1), done ? 'primary' : '') : null);
+    }
+    function stepTeam() {
+      const engine = select(Object.keys(GWH.engineLabels).map((k) => [k, T(GWH.engineLabels[k])]), gwhEngine(x.ag.engine) || 'unreal');
+      engine.addEventListener('change', () => run(async () => { await api('PATCH', 'agents/settings', { engine: engine.value === 'web' ? 'other' : engine.value }); x.ag.engine = engine.value; }));
+      const genBox = h('div');
+      return [r3Must(st().team ? T('Nichts zu tun, wenn dir das Team unten passt. Sonst Rollen ergänzen.') : T('Lege ein KI-Team an: ein Klick für das Standard-Team oder selbst zusammenstellen. Verbunden wird es später mit einem Schlüssel je Agent.'), NEED.team),
+        field(T('Engine deines Spiels'), engine, T('Bestimmt die Engine-Regeln und Vorschläge im Generator.')),
+        x.ag.agents.length ? h('div', { class: 'gwh-have' }, h('b', {}, T('Schon im Team: ')), x.ag.agents.map((a, i) => [i ? ', ' : '', a.name + ' (' + gwhRoleLabel(x.ag, a.role) + ')'])) : null,
+        h('div', { class: 'gwh-choice' },
+          h('div', { class: 'gwh-opt' }, h('h3', {}, T('Standard-Team')), h('p', { class: 'muted' }, T('Ein Klick: Chef, Entwicklung, Test und Prüfung mit Grundanweisung. Rollen, die es schon gibt, bleiben.')),
+            btn(T('Standard-Team anlegen'), () => run(async () => { const r = await api('POST', 'agents/generate', {}); toast(r.created.length ? T('Angelegt: ') + r.created.join(', ') : T('Diese Rollen gibt es schon.')); await refresh(); }), 'primary')),
+          h('div', { class: 'gwh-opt' }, h('h3', {}, T('Selbst zusammenstellen')), h('p', { class: 'muted' }, T('Generator mit Rollen, Anzahl, Werkzeug, Schwerpunkten, Prüflisten, Regeln und eigenen Punkten.')),
+            btn(T('Generator öffnen'), () => { x.ag.engine = engine.value; genBox.replaceChildren(h('div', { class: 'card flat' }, gwhGenerator(x.ag, { genre: ein.genre, onDone: () => refresh() }))); genBox.scrollIntoView({ behavior: 'smooth' }); }))),
+        genBox];
+    }
+    function stepSpiel() {
+      let key = '';
+      const p = gwhPromptPart(x.ig, () => key);
+      return [r3Must(st().spiel ? T('Nichts zu tun, wenn der Spielschlüssel schon im Spiel steckt. Sonst den Auftrag unten deinem KI-Werkzeug geben.') : T('Erzeuge einen Spielschlüssel und gib den fertigen Auftrag unten deinem KI-Werkzeug im Ordner deines Spiels. Es baut die Meldefunktion (F8) selbst ein.'), NEED.spiel),
+        st().spiel ? r3Ok(T('Es gibt schon einen Spielschlüssel. Einen neuen brauchst du nur, wenn der alte verloren ist.')) : null,
+        gwhGameKey(x.ig, async (k) => { key = k; p.redraw(); const y = await api('GET', 'team/bereich').catch(() => null); if (y) x.be = y; draw(); }), p.el];
+    }
+    function stepDateien() {
+      const prev = h('div');
+      const fold = h('details', { class: 'gwh-more' }, h('summary', {}, T('Inhalt ansehen (optional)')), prev);
+      fold.addEventListener('toggle', () => { if (fold.open && !prev.childNodes.length) api('GET', 'agents/files').then((f) => gwhPut(clear(prev), r4ForeignNote(f), gwhFold('CLAUDE.md', f.claude_md, true), gwhFold('AGENTS.md', f.agents_md))).catch((e) => prev.replaceChildren(h('div', { class: 'error' }, e.message))); });
+      const dl = (n, k) => btn(T(n + ' herunterladen'), () => run(async () => { const f = await api('GET', 'agents/files?abruf=download'); saveFile(n, f[k]); abruf = f.abruf; draw(); }), n === 'CLAUDE.md' ? 'primary' : '');
+      const A = h('div', { class: 'gwh-opt stack r3-way' }, h('h3', {}, T('(A) Automatisch – empfohlen')),
+        h('p', {}, T('Das Gildwerk-Werkzeug auf dem Rechner mit deinem Spiel legt beide Dateien in den Spielordner und hält sie aktuell, wenn sich Team, Rollen oder Regeln ändern.')),
+        h('p', { class: 'small' }, h('b', {}, T('Im Hauptordner deines Spiel-Repos ausführen – einmalig:'))), r3Cmd('python gildwerk.py instructions'),
+        h('p', { class: 'small' }, h('b', {}, T('… oder dauerhaft aktuell halten (alle 10 Minuten, schreibt nur bei Änderungen):'))), r3Cmd('python gildwerk.py instructions --dauernd'),
+        h('p', { class: 'muted small' }, T('Werkzeuge noch nicht installiert? → '), h('a', { href: '#/anbindung', target: '_blank', rel: 'noopener' }, T('Agenten › Anbindung')), ' / ', r3WikiLink('anweisungsdateien', T('Wiki'))));
+      const B = h('div', { class: 'gwh-opt stack r3-way' }, h('h3', {}, T('(B) Von Hand')),
+        h('p', {}, T('Beide Dateien herunterladen und in den Hauptordner deines Spiel-Repos legen. Ändert sich Team, Rolle oder Regel, lädst du sie neu herunter.')),
+        h('div', { class: 'row' }, dl('CLAUDE.md', 'claude_md'), dl('AGENTS.md', 'agents_md')),
+        st().dateien ? null : btn(T('Habe ich in den Spielordner gelegt'), () => run(async () => { abruf = (await api('POST', 'agents/files/gelegt', {})).abruf; setStep(cur + 1); }, T('Erledigt.'))));
+      const WEG = { werkzeug: T('vom Werkzeug abgeholt'), download: T('heruntergeladen'), hand: T('von Hand in den Spielordner gelegt') };
+      r4LangInit(x.ag);  // <gw-runde4:lang>
+      return [r3Must(T('Deine KI-Agenten brauchen zwei Anleitungsdateien (CLAUDE.md und AGENTS.md) im Ordner deines Spiels. Das Portal schreibt sie für dich aus Projekt, KI-Team und Regeln. Wähle EINEN Weg:'), NEED.dateien),
+        r4LangField(() => { prev.replaceChildren(); fold.open = false; }),
+        abruf ? r3Ok(T('Zuletzt ') + (WEG[abruf.weg] || abruf.weg) + ': ' + fmtDate(abruf.at) + (abruf.von ? T(' von ') + abruf.von : '')) : null,
+        h('div', { class: 'gwh-choice' }, A, B), fold, reopen('dateien', !!abruf)];
+    }
+    async function stepLeute() {
+      const list = h('div', {}, h('p', { class: 'loading' }, T('Lädt …')));
+      const load = () => r3PeopleList().then((el) => list.replaceChildren(el)).catch((e) => list.replaceChildren(h('div', { class: 'error' }, e.message)));
+      load();
+      return [r3Must(T('Lade die Menschen ein, die mitarbeiten (Entwickler, Test, Story, Grafik …). Name, E-Mail und Rolle im Team eintragen, Einladung senden oder Link erzeugen. Konten gelten für alle Projekte.'), NEED.leute),
+        r3InviteBox(async () => { load(); const y = await api('GET', 'team/bereich').catch(() => null); if (y) x.be = y; }), list,
+        st().leute ? reopen('leute', x.be && x.be.people > 1) : h('div', { class: 'row' }, markBtn('leute', T('Ich arbeite vorerst allein – erledigt')))];
+    }
+    function stepMessen() {
+      const s = x.st2 || {};
+      const ig = x.ig || { portal: location.origin, engines: [] };
+      const part = (n, title, ok, need, who, open, ...body) => h('details', { class: 'r3-part', open: open || null },
+        h('summary', {}, h('span', { class: 'gwh-stepn' }, ok ? '✓' : String(n)), h('span', { class: 'grow' }, h('b', {}, title), h('small', { class: 'muted' }, T('Wer: ') + who)),
+          badge(need, need === T('Pflicht') ? 'hot' : ''), r3State(ok)), h('div', { class: 'stack r3-part-b' }, body));
+      // 1. Spielzeit
+      const engine = select([['unreal', 'Unreal Engine'], ['unity', 'Unity'], ['godot', 'Godot'], ['other', T('Andere / eigene Engine (HTTP)')]], ['unreal', 'unity', 'godot'].includes(ig.engine) ? ig.engine : 'unreal');
+      const promptBox = h('div', { class: 'stack' });
+      const drawPrompt = () => {
+        const txt = st2Prompt(engine.value, ig.portal, '');
+        promptBox.replaceChildren(h('div', { class: 'row' }, btn(T('Auftrag für dein KI-Werkzeug kopieren'), () => copyText(txt), 'primary'),
+          x.ag.agents.length ? btn(T('Als KI-Auftrag ans Agenten-Team senden'), () => run(() => api('POST', 'jobs', { title: T('Spielzeit-Messung einbauen'), body: txt, role: 'entwickler', priority: 'normal' }), T('KI-Auftrag angelegt.'))) : null,
+          (ig.engines || []).includes(engine.value) ? h('a', { class: 'btn', href: 'api/integration/' + engine.value + '.zip' }, T('Baustein herunterladen')) : null),
+          gwhFold(T('Auftrag ansehen'), txt));
+      };
+      engine.addEventListener('change', drawPrompt); drawPrompt();
+      const curl = 'curl.exe -X POST "' + ig.portal + '/api/game/session" -H "X-Api-Key: <SPIELSCHLUESSEL>" -H "Content-Type: application/json" --data "{\\"session\\": \\"probe-1\\", \\"state\\": \\"end\\", \\"seconds\\": 60, \\"platform\\": \\"windows\\", \\"build\\": \\"Probe\\", \\"test\\": true}"';
+      const probe = btn(T('Probe senden (Verbindung prüfen)'), () => run(async () => {
+        await api('POST', 'game/session', { session: 'probe-' + Date.now().toString(36), state: 'end', seconds: 60, open_seconds: 75, platform: 'browser', engine: 'portal', build: T('Probe'), test: true });
+        await refresh();
+      }, T('Probe gesendet.')), 'small');
+      const p1 = part(1, T('Spielzeit aus dem Spiel'), !!s.game_real, T('Pflicht'), T('Entwickler des Spiels bzw. dessen KI-Agent'), !s.game_real,
+        s.game_key ? null : h('p', { class: 'warn-box' }, T('Es gibt noch keinen Spielschlüssel. Er kommt aus Schritt 2.'), ' ', btn(T('Zurück zu Schritt 2'), () => setStep(1), 'small')),
+        h('p', {}, T('Ein kleiner Baustein im Spiel meldet jede Sitzung (Start, Herzschlag, Ende, Absturz) mit Build und Plattform. Er nutzt den Spielschlüssel aus Schritt 2.')),
+        field(T('Engine'), engine), promptBox,
+        h('div', { class: 'row' }, probe, s.game_seen ? h('span', { class: 'small' }, badge(T('Verbindung geprüft'), 'good'), ' ', fmtDate(s.game_seen)) : null),
+        h('p', { class: 'muted small' }, T('Erledigt, sobald die erste echte Sitzung aus dem Spiel ankommt. Die Probe zeigt nur, dass die Verbindung geht.')),
+        h('details', { class: 'gwh-more' }, h('summary', {}, T('Für Fortgeschrittene: Probe von Hand (PowerShell)')), codeBox(curl)));
+      const kiOk = !!(s.ki_seen || s.agents_seen);
+      const p2 = part(2, T('KI-Nutzung'), kiOk, T('freiwillig'), T('automatisch'), false,
+        h('p', {}, T('Läuft von selbst, sobald Agenten mit den Gildwerk-Werkzeugen arbeiten: Sie melden Tokens und Arbeitszeit. Für genaue Abrechnungen der Entwickler gibt es zusätzlich das Werkzeug «KI-Verbrauch».')),
+        r3Cmd('python gildwerk_ki_usage.py --abrechnung abo'),
+        kiOk ? r3Ok(T('Erste Meldung: ') + fmtDate(s.ki_seen > (s.agents_seen || '') ? s.ki_seen : s.agents_seen)) : h('p', { class: 'muted small' }, T('Erledigt bei der ersten Meldung.')));
+      const bud = h('div');
+      const p3 = s.finance ? part(3, T('Ausgaben und Budget'), s.budgets > 0, T('freiwillig'), T('Admin'), false,
+        h('p', {}, T('Lege fest, wie viel du je Kategorie (z. B. Lizenzen, Server, Werkzeuge) ausgeben willst. Ab 80 % warnt das Portal.')),
+        bud) : null;
+      if (p3) { const drawB = () => bud.replaceChildren(st2BudgetForm({ currency: 'CHF' }, null, async () => { await refresh(); })); drawB(); }
+      return [r3Must(T('Drei Dinge messen. Nur das erste braucht Arbeit am Spiel; die anderen laufen fast von selbst.'), NEED.messen),
+        p1, p2, p3,
+        h('p', { class: 'muted small' }, T('Zeit im Portal misst sich automatisch (heute: ') + stDur(s.portal_today || 0) + ').')];
+    }
+    function stepFertig() {
+      const s = st();
+      const keys = ['team', 'spiel', 'dateien', 'leute', 'messen'];
+      const done = keys.filter((k) => s[k]).length;
+      const miss = keys.filter((k) => !s[k] && NEED[k] !== 'freiwillig');
+      const msg = done === keys.length ? T('Alles eingerichtet.') : done + T(' von 5 erledigt') + (miss.length ? ' – ' + T('dein Projekt läuft schon, aber: ') + WHY[miss[0]] : ' – ' + T('alles Wichtige ist erledigt.'));
+      const row = (k, i) => h('li', { class: s[k] ? 'ok' : '' }, h('div', { class: 'grow' }, h('b', {}, (i + 1) + '. ' + STEPS[i][1]), h('div', { class: 'muted small' }, GAIN[k])),
+        s[k] ? badge(T('erledigt'), 'good') : badge(NEED[k] === 'freiwillig' ? T('offen – freiwillig') : T('offen – empfohlen'), NEED[k] === 'freiwillig' ? '' : 'warn'),
+        s[k] ? null : btn(T('Jetzt erledigen'), () => setStep(i), 'small'));
+      const jobDlg = () => {
+        const title = h('input', { type: 'text', maxlength: 160, placeholder: T('z. B. Hauptmenü: Knopf «Fortsetzen» einbauen') });
+        const body = h('textarea', { rows: 5, placeholder: T('Was soll der Agent tun? In eigenen Worten.') });
+        const role = select([['', T('alle Rollen')], ...gwhRoleOpts(x.ag)], 'entwickler');
+        const dlg = gwhDialog(T('Ersten KI-Auftrag anlegen'), [field(T('Titel'), title), field(T('Auftrag'), body), field(T('Für Rolle'), role)],
+          { foot: [btn(T('Auftrag anlegen'), async () => { if (await run(() => api('POST', 'jobs', { title: title.value, body: body.value, role: role.value, priority: 'normal' }), T('KI-Auftrag angelegt.'))) dlg.close(); }, 'primary')] });
+        title.focus();
+      };
+      return [h('div', { class: 'r3-total' + (done === keys.length ? ' ok' : '') }, h('b', {}, msg), h('div', { class: 'r3-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 5, 'aria-valuenow': done }, h('i', { style: 'width:' + (done * 20) + '%' }))),
+        h('ul', { class: 'r3-sum' }, keys.map((k, i) => row(k, i))),
+        h('section', { class: 'card flat stack' }, h('h3', {}, T('Wie geht es weiter?')),
+          h('ol', { class: 'r3-next' },
+            h('li', {}, h('b', {}, T('Einen ersten KI-Auftrag anlegen')), h('div', { class: 'muted small' }, T('Ein Agent aus deinem Team holt ihn ab und arbeitet ihn ab.')), btn(T('Auftrag anlegen …'), jobDlg, 'small')),
+            h('li', {}, h('b', {}, T('Einen Bug aus dem Spiel testen')), h('div', { class: 'muted small' }, T('Im Spiel F8 drücken, Text eingeben, senden: Die Meldung erscheint unter Bugs bzw. Spielideen.'))),
+            h('li', {}, h('b', {}, T('Im Cockpit den Überblick behalten')), h('div', { class: 'muted small' }, T('Dort siehst du jeden Tag, was neu ist und was hängt.'))))),
+        h('div', { class: 'row' }, btn(T('Einrichtung abschliessen'), () => {
+          if (!confirm(miss.length ? T('Einrichtung abschliessen? Offene Punkte kannst du jederzeit im Assistenten nachholen (Agenten-Übersicht › Einrichtungs-Assistent).') : T('Einrichtung abschliessen?'))) return;
+          toast(T('Einrichtung abgeschlossen.')); try { sessionStorage.removeItem(skey); } catch (e) { /* privat */ } go('#/cockpit');
+        }, 'primary'))];
+    }
+    async function draw() {
+      const s = st();
+      const bar = h('ol', { class: 'gwh-wiz-bar' }, STEPS.map(([k, label], i) => h('li', { class: (i === cur ? 'cur ' : '') + (s[k] ? 'ok' : '') },
+        h('button', { type: 'button', 'aria-current': i === cur ? 'step' : null, title: label, onclick: () => setStep(i) },
+          h('span', { class: 'gwh-stepn' }, s[k] ? '✓' : String(i + 1)), h('span', { class: 'gwh-wl' }, label)))));
+      const k = STEPS[cur][0];
+      const body = k === 'team' ? stepTeam() : k === 'spiel' ? stepSpiel() : k === 'dateien' ? stepDateien() : k === 'leute' ? await stepLeute() : k === 'messen' ? stepMessen() : stepFertig();
+      box.replaceChildren(bar, h('section', { class: 'card stack gwh-wiz-step' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, (cur + 1) + '. ' + STEPS[cur][1]),
+        k !== 'fertig' ? (s[k] ? badge(T('erledigt'), 'good') : badge(NEED[k] === 'freiwillig' ? T('offen – freiwillig') : T('offen'), NEED[k] === 'freiwillig' ? '' : 'warn')) : null), body, nav(cur)));
+    }
+    await draw();
+    clear(main).append(header(T('Projekt einrichten: ') + b.name, T('Sechs kurze Schritte, alles hier auf dieser Seite. Jeder lässt sich später nachholen; das Portal erkennt selbst, was schon erledigt ist.')), box);
+  }
+  gwhWizard = r3Wizard;
+  window.addEventListener('hashchange', () => { if (!/^#\/(projekte\/start|einrichten)/.test(location.hash)) r3RightsOpen = null; });
+
+  // ---------- Portal-Assistent «Gildwerk einrichten» (#/einrichten, nur Admins, Stand portalweit auf dem Server)
+  async function r3PortalWizard(main) {
+    if (!isAdmin()) { clear(main).append(header(T('Gildwerk einrichten')), h('div', { class: 'empty' }, T('Das Portal richten Admins ein.'))); return; }
+    let info = await api('GET', 'portal/einrichtung');
+    const b = await api('GET', 'branding');
+    const STEPS = [['aussehen', T('Sprache und Aussehen')], ['portal', T('Portal')], ['konto', T('Dein Konto')], ['projekt', T('Erstes Projekt')], ['team', T('Team und Rollen')], ['fertig', T('Abschluss')]];
+    const skey = 'gw-pwiz';
+    let cur = Math.max(0, Math.min(STEPS.length - 1, +(sessionStorage.getItem(skey) || 0)));
+    const box = h('div', { class: 'gwh-wiz r3-wiz' });
+    const done = (k) => !!(info.schritte || {})[k];
+    const mark = async (k, v) => { info = await api('POST', 'portal/einrichtung', { schritte: { [k]: v } }); };
+    const setStep = (i) => { cur = i; try { sessionStorage.setItem(skey, String(i)); } catch (e) { /* privat */ } draw(); box.scrollIntoView({ block: 'start' }); };
+    const next = async (k) => { await mark(k, true); toast(T('Gespeichert.')); setStep(cur + 1); };
+    r3RightsOpen = () => r3RightsDialog(() => {});
+    function stepAussehen() {
+      const seg = (opts, curv, pick) => h('div', { class: 'seg' }, opts.map(([v, label]) => h('button', { type: 'button', class: v === curv ? 'on' : '', onclick: () => pick(v) }, label)));
+      const accent = h('input', { type: 'color', value: (brand && brand.accent) || '#7dff9a' });
+      return [r3Must(T('Wähle Sprache und Aussehen. Sprache und Hell/Dunkel gelten für dich; die Akzentfarbe für alle.'), 'freiwillig'),
+        h('div', { class: 'gw-pref' }, h('span', {}, T('Sprache')), seg(k9Lang.all, k9Lang.current, (l) => k9Lang.set(l))),
+        h('div', { class: 'gw-pref' }, h('span', {}, T('Design')), seg([['light', T('Hell')], ['dark', T('Dunkel')]], window.k9Theme.current(), (t) => { if (t !== window.k9Theme.current()) { gwThemeFlip(); draw(); } })),
+        field(T('Akzentfarbe'), accent, T('Farbe für Knöpfe und Hervorhebungen.')),
+        h('div', { class: 'row' }, btn(T('Speichern und weiter'), () => run(async () => { await api('PATCH', 'settings', { accent: accent.value }); applyBrand(await api('GET', 'branding')); await next('aussehen'); }), 'primary'))];
+    }
+    function stepPortal() {
+      const local = info.nur_lokal;
+      return [r3Must(T('Gib dem Portal Name, Untertitel und Logo. Prüfe die öffentliche Adresse: Sie steht in Einladungen und in den Befehlen für die Werkzeuge.'), 'empfohlen'),
+        h('div', { class: 'card flat stack' }, h('h3', {}, T('Name, Untertitel, Logo')), brandForm(async () => { await mark('portal', true); toast(T('Gespeichert.')); draw(); }, T('Speichern'))),
+        h('div', { class: 'card flat stack' }, h('h3', {}, T('Adresse und Erreichbarkeit')),
+          h('p', {}, T('Öffentliche Adresse: '), h('code', {}, info.url), ' ', info.url_gesetzt ? badge(T('gesetzt'), 'good') : badge(T('Vorgabe'), 'warn')),
+          info.url_gesetzt ? h('p', { class: 'muted small' }, T('Kommt aus K9_URL. Ändern: K9_URL setzen und das Portal neu starten.'))
+            : h('p', { class: 'small' }, T('K9_URL ist nicht gesetzt. Setze die Adresse, unter der dein Team das Portal erreicht (z. B. https://portal.beispiel.ch), als Umgebungsvariable K9_URL und starte das Portal neu – sonst zeigen Einladungslinks auf localhost.')),
+          h('p', {}, T('Erreichbar: '), h('b', {}, local ? T('nur dieser Rechner') : T('im Netz')), ' (', h('code', {}, 'K9_HOST=' + info.host), ')'),
+          h('p', { class: 'muted small' }, local ? T('Für das Team im Netz: K9_HOST=0.0.0.0 setzen (oder weglassen) und neu starten.') : T('Nur auf diesem Rechner: K9_HOST=127.0.0.1 setzen und neu starten. Hinter einem Reverse-Proxy auf demselben Rechner ist das die sichere Wahl.')),
+          h('p', {}, T('E-Mail-Versand für Einladungen: '), info.mail ? badge(T('bereit'), 'good') : badge(T('nicht eingerichtet'), 'warn')),
+          info.mail ? null : h('p', { class: 'muted small' }, T('Ohne Mail erzeugst du Einladungslinks und gibst sie selbst weiter. Für Mail: sendmail einrichten (K9_SENDMAIL, K9_MAIL_FROM).')), r3WikiLink('erster-start#portal-assistent')),
+        done('portal') ? null : h('div', { class: 'row' }, btn(T('Passt so – weiter'), () => run(() => next('portal')), ''))];
+    }
+    function stepKonto() {
+      const pf = pfForm(state.user);
+      return [r3Must(T('Vervollständige dein Profil: Vorname, Nachname, Anzeigename und wie man dich erreicht. Das Team sieht es auf der Seite Team.'), 'empfohlen'),
+        h('div', { class: 'stack' }, pf.profile, pf.contact),
+        h('div', { class: 'row' }, btn(T('Speichern und weiter'), () => run(async () => { await api('PATCH', 'users/' + state.user.id, pf.value()); state.user = (await api('GET', 'me')).user; await next('konto'); }), 'primary'))];
+    }
+    async function stepProjekt() {
+      const [pr, ein, ag] = await Promise.all([api('GET', 'projects'), api('GET', 'einrichtung').catch(() => ({})), api('GET', 'agents').catch(() => ({ engine: '' }))]);
+      const p = pr.projects.find((q) => q.slug === pr.current) || pr.projects[0];
+      const name = h('input', { type: 'text', maxlength: 60, value: p.name });
+      const engine = select(Object.keys(GWH.engineLabels).map((k) => [k, T(GWH.engineLabels[k])]), gwhEngine(ag.engine) || 'unreal');
+      const genre = select(Object.entries(GWH.genres).map(([k, v]) => [k, T(v.label)]), ein.genre || 'allgemein');
+      return [r3Must(T('Benenne dein erstes Projekt (dein Spiel) und wähle Engine und Genre. Daraus schlägt der Generator später Rollen und Regeln vor.'), 'pflicht'),
+        pr.projects.length === 1 ? h('p', { class: 'muted small' }, T('Das Standardprojekt gibt es schon; du stellst es hier ein. Weitere Projekte legst du später unter Projekte an.')) : null,
+        h('div', { class: 'grid g2c' }, field(T('Name des Projekts'), name, p.slug === 'main' ? T('Beim ersten Projekt ist das zugleich der Name des Portals.') : null), field(T('Engine'), engine), field(T('Genre'), genre)),
+        h('div', { class: 'row' }, btn(T('Speichern und weiter'), () => run(async () => {
+          if (p.slug === 'main') await api('PATCH', 'settings', { name: name.value.trim() }); else await api('PATCH', 'projects/' + p.slug, { name: name.value.trim(), engine: engine.value });
+          await api('PATCH', 'agents/settings', { engine: engine.value === 'web' ? 'other' : engine.value });
+          await api('POST', 'einrichtung', { genre: genre.value });
+          gwhLs('gwh-genre-' + proj.cur, genre.value);
+          applyBrand(await api('GET', 'branding'));
+          await next('projekt');
+        }), 'primary'))];
+    }
+    async function stepTeam() {
+      const roles = await trLoad(true);
+      const list = h('div');
+      const load = () => r3PeopleList().then((el) => list.replaceChildren(el)).catch(() => {});
+      load();
+      return [r3Must(T('Schau dir die Rollen an und lade bei Bedarf gleich jemanden ein. Rollen bestimmen, wer welche Seite sieht oder bearbeitet; Admins dürfen alles.'), 'freiwillig'),
+        h('div', { class: 'card flat stack' }, h('h3', {}, T('Rollen & Rechte')),
+          h('p', {}, T('Mitgeliefert sind Standard-Rollen (z. B. Entwicklung, Test, Story). Du kannst sie so übernehmen oder anpassen.')),
+          h('div', { class: 'tr-badges' }, roles.map((r) => trBadge(r))),
+          h('div', { class: 'row' }, btn(T('Rollen & Rechte ansehen …'), () => r3RightsDialog(() => {})), btn(T('Standard-Rollen übernehmen'), () => run(() => mark('team', true), T('Übernommen.')).then(draw), 'primary'))),
+        r3InviteBox(load), list,
+        h('div', { class: 'row' }, btn(T('Weiter'), () => run(() => next('team')), done('team') ? 'primary' : ''))];
+    }
+    function stepFertig() {
+      const keys = STEPS.slice(0, 5);
+      const n = keys.filter(([k]) => done(k)).length;
+      return [h('div', { class: 'r3-total' + (n === 5 ? ' ok' : '') }, h('b', {}, n === 5 ? T('Das Portal ist eingerichtet.') : n + T(' von 5 erledigt – offene Punkte kannst du jederzeit nachholen.')),
+        h('div', { class: 'r3-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 5, 'aria-valuenow': n }, h('i', { style: 'width:' + (n * 20) + '%' }))),
+        h('ul', { class: 'r3-sum' }, keys.map(([k, l], i) => h('li', { class: done(k) ? 'ok' : '' }, h('div', { class: 'grow' }, h('b', {}, (i + 1) + '. ' + l)),
+          done(k) ? badge(T('erledigt'), 'good') : badge(T('offen – freiwillig'), ''), done(k) ? null : btn(T('Jetzt erledigen'), () => setStep(i), 'small')))),
+        h('p', {}, T('Als Nächstes richtest du dein Projekt ein: KI-Team, Spiel anbinden, Anweisungsdateien und Messen.')),
+        h('div', { class: 'row' }, btn(T('Weiter: Projekt einrichten'), () => run(async () => { info = await api('POST', 'portal/einrichtung', { status: 'fertig' }); try { sessionStorage.removeItem(skey); } catch (e) { /* privat */ } go('#/projekte/start'); }), 'primary'))];
+    }
+    async function draw() {
+      const bar = h('ol', { class: 'gwh-wiz-bar' }, STEPS.map(([k, label], i) => h('li', { class: (i === cur ? 'cur ' : '') + (done(k) ? 'ok' : '') },
+        h('button', { type: 'button', 'aria-current': i === cur ? 'step' : null, title: label, onclick: () => setStep(i) },
+          h('span', { class: 'gwh-stepn' }, done(k) ? '✓' : String(i + 1)), h('span', { class: 'gwh-wl' }, label)))));
+      const k = STEPS[cur][0];
+      const body = k === 'aussehen' ? stepAussehen() : k === 'portal' ? stepPortal() : k === 'konto' ? stepKonto() : k === 'projekt' ? await stepProjekt() : k === 'team' ? await stepTeam() : stepFertig();
+      box.replaceChildren(bar, h('section', { class: 'card stack gwh-wiz-step' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, (cur + 1) + '. ' + STEPS[cur][1]),
+        k !== 'fertig' ? (done(k) ? badge(T('erledigt'), 'good') : badge(T('offen'), 'warn')) : null), body,
+        h('div', { class: 'row gwh-wiz-nav' }, cur > 0 ? btn(T('← Zurück'), () => setStep(cur - 1)) : null, h('span', { class: 'grow' }),
+          k !== 'fertig' ? btn(T('Überspringen'), () => setStep(cur + 1), 'ghost') : null)));
+    }
+    await draw();
+    clear(main).append(header(T('Gildwerk einrichten: ') + b.name, T('Sechs kurze Schritte für das ganze Portal. Jeder lässt sich überspringen und später hier nachholen.'),
+      info.status === 'offen' ? btn(T('Assistent überspringen'), () => run(async () => { info = await api('POST', 'portal/einrichtung', { status: 'uebersprungen' }); go('#/'); }, T('Übersprungen – du findest den Assistenten unter Team.')), 'ghost') : null), box);
+  }
+  VIEWS.einrichten = r3PortalWizard;
+  NAV_MORE[2][1].push(['einrichten', T('Einrichtungs-Assistent'), 'flag']); GW_ALIAS.einrichten = ''; if (!ADMIN_ONLY.includes('einrichten')) ADMIN_ONLY.push('einrichten');
+  // Startseite: Admins sehen den Portal-Assistenten, solange er weder abgeschlossen noch übersprungen ist (einmal je Sitzung).
+  { const old = VIEWS['']; VIEWS[''] = async (main, parts) => {
+    if (isAdmin() && !sessionStorage.getItem('gw-pwiz-seen')) {
+      try { sessionStorage.setItem('gw-pwiz-seen', '1'); } catch (e) { /* privat */ }
+      const i = await api('GET', 'portal/einrichtung').catch(() => null);
+      if (i && i.status === 'offen') { location.hash = '#/einrichten'; return; }
+    }
+    return old(main, parts);
+  }; }
+  // Team: Knopf zum Portal-Assistenten
+  { const old = VIEWS.team; VIEWS.team = async (main, parts) => {
+    await old(main, parts);
+    if (isAdmin() && (!parts || !parts[0]) && main.isConnected) { const r = main.querySelector('.head .row.right'); if (r) r.append(h('a', { class: 'btn ghost', href: '#/einrichten' }, T('Einrichtungs-Assistent'))); }
+  }; }
+  // </gw-runde3>
+  // <gw-runde4> ---------- Runde 4: eigenen Agenten verbinden, Übergaben, Empfohlene Erweiterungen, Asset-Werkstatt
+  // Jedes Konto findet «Meinen Agenten verbinden» im Avatar-Menü und (solange kein eigener Agent da ist) auf der Übersicht.
+  const R4_TOOLS = [['claude-code', T('Claude Code'), T('Empfohlen: verbindet sich direkt per MCP.')], ['codex', T('Codex'), T('Arbeitet über gildwerk.py und AGENTS.md.')], ['andere', T('Anderes Werkzeug'), T('Jede KI, die Befehle im Terminal ausführt.')]];
+  const r4Seg = (opts, cur, pick) => h('div', { class: 'seg' }, opts.map(([v, label]) => h('button', { type: 'button', class: v === cur ? 'on' : '', 'aria-pressed': v === cur ? 'true' : 'false', onclick: () => pick(v) }, label)));
+  function r4Commands(tool, os, d, key) {
+    const base = d.portal.replace(/\/$/, '');
+    const projH = d.project !== 'main' ? ' --header "X-K9-Project: ' + d.project + '"' : '';
+    if (os === 'win') {
+      const env = '$env:GILDWERK_URL = "' + base + '"\n$env:GILDWERK_KEY = "' + key + '"' + (d.project !== 'main' ? '\n$env:GILDWERK_PROJECT = "' + d.project + '"' : '');
+      const get = 'Invoke-WebRequest "' + base + '/api/werkzeuge/gildwerk.py" -Headers @{ "X-Api-Key" = $env:GILDWERK_KEY } -OutFile gildwerk.py';
+      if (tool === 'claude-code') return 'claude mcp add --transport http gildwerk ' + d.mcp + ' --header "X-Api-Key: ' + key + '"' + projH + '\n' + env + '\n' + get + '\npython gildwerk.py instructions';
+      return env + '\n' + get + '\npython gildwerk.py instructions\npython gildwerk.py run --cmd "' + (tool === 'codex' ? 'codex exec -' : T('<dein KI-Befehl>')) + '"';
+    }
+    const env = 'export GILDWERK_URL="' + base + '"\nexport GILDWERK_KEY="' + key + '"' + (d.project !== 'main' ? '\nexport GILDWERK_PROJECT="' + d.project + '"' : '');
+    const get = 'curl -fsS -H "X-Api-Key: $GILDWERK_KEY" "' + base + '/api/werkzeuge/gildwerk.py" -o gildwerk.py';
+    if (tool === 'claude-code') return 'claude mcp add --transport http gildwerk ' + d.mcp + ' --header "X-Api-Key: ' + key + '"' + projH + '\n' + env + '\n' + get + '\npython3 gildwerk.py instructions';
+    return env + '\n' + get + '\npython3 gildwerk.py instructions\npython3 gildwerk.py run --cmd "' + (tool === 'codex' ? 'codex exec -' : T('<dein KI-Befehl>')) + '"';
+  }
+  async function r4Connect() {
+    if (document.querySelector('.r4-con')) return;
+    let d = null;
+    try { d = await api('GET', 'agents'); } catch (e) { d = null; }
+    if (!d) {
+      gwhDialog(T('Meinen Agenten verbinden'), [
+        h('p', {}, T('Dafür braucht dein Konto die Seite «KI-Aufträge». Die gibt dir ein Admin unter Team › Rollen & Rechte frei.')),
+        h('p', { class: 'muted small' }, T('Sobald das erledigt ist, öffnest du diesen Assistenten wieder über dein Profilbild oben rechts.'))], { cls: 'r4-con' });
+      return;
+    }
+    let tool = 'claude-code', os = /Win/i.test(navigator.platform || navigator.userAgent) ? 'win' : 'unix', step = 0, agent = null, key = '', timer = 0, since = '';
+    const first = (state.user.display_name || '').split(' ')[0];
+    const name = h('input', { type: 'text', maxlength: 60, value: first ? T('Agent von ') + first : '' });
+    const role = select(gwhRoleOpts(d), 'entwickler');
+    const box = h('div', { class: 'stack' });
+    const STEPS = [T('Werkzeug wählen'), T('Schlüssel und Befehl'), T('Verbindung prüfen')];
+    const bar = () => h('ol', { class: 'gwh-wiz-bar' }, STEPS.map((l, i) => h('li', { class: (i === step ? 'cur ' : '') + (i < step ? 'ok' : '') },
+      h('span', { class: 'gwh-stepn' }, i < step ? '✓' : String(i + 1)), h('span', { class: 'gwh-wl' }, l))));
+    const ui = gwhDialog(T('Meinen Agenten verbinden'), [box], { cls: 'r4-con', onclose: () => clearInterval(timer) });
+    const draw = () => {
+      if (step === 0) {
+        gwhPut(clear(box), bar(),
+          h('p', {}, T('Dein Agent ist deine eigene KI (mit deinem eigenen Abo), die im Portal mitarbeitet: Aufträge holen, Bugs lesen, Ergebnisse melden. So siehst du das Projekt direkt in deinem Terminal.')),
+          h('div', { class: 'r4-tools' }, R4_TOOLS.map(([v, label, hint]) => h('button', { type: 'button', class: 'r4-tool' + (v === tool ? ' on' : ''), 'aria-pressed': v === tool ? 'true' : 'false', onclick: () => { tool = v; draw(); } },
+            h('b', {}, label), h('small', {}, hint)))),
+          h('div', { class: 'gw-grid' }, field(T('Name des Agenten'), name), field(T('Rolle'), role, T('Bestimmt, welche KI-Aufträge er bekommt.'))),
+          isAdmin() ? null : h('p', { class: 'muted small' }, T('Gut zu wissen: Ein Admin schaut sich neue Agenten kurz an und gibt sie frei. Verbinden und arbeiten kannst du sofort; erst nach der Freigabe steht dein Agent auch in den gemeinsamen Anweisungsdateien (CLAUDE.md, AGENTS.md) des Teams.')),
+          h('div', { class: 'row' }, btn(T('Agent anlegen und Schlüssel erzeugen'), () => run(async () => {
+            if (name.value.trim().length < 2) throw new Error(T('Bitte einen Namen eingeben.'));
+            const r = await api('POST', 'agents', { name: name.value.trim(), role: role.value, provider: tool === 'andere' ? 'andere' : tool });
+            agent = { id: r.id, pending: r.pending };
+            since = new Date(Date.now() - 5000).toISOString();
+            key = (await api('POST', 'agents/' + r.id + '/key', {})).key;
+            step = 1; draw();
+          }), 'primary'), btn(T('Abbrechen'), () => ui.close())));
+      } else if (step === 1) {
+        const cmd = r4Commands(tool, os, d, key);
+        gwhPut(clear(box), bar(),
+          h('p', { class: 'warn-box' }, T('Dein Schlüssel ist nur jetzt sichtbar. Er steckt schon im Befehl unten. Nie ins Repo, ins Spiel oder in einen Chat legen.')),
+          h('div', { class: 'row' }, h('span', { class: 'grow' }, T('Dein Rechner:')), r4Seg([['win', T('Windows (PowerShell)')], ['unix', T('Linux / Mac')]], os, (v) => { os = v; draw(); })),
+          h('p', {}, tool === 'claude-code' ? T('Im Ordner deines Spiels in ein Terminal kopieren und ausführen. Die erste Zeile verbindet Claude Code mit dem Portal, der Rest holt das Werkzeug gildwerk.py und schreibt CLAUDE.md und AGENTS.md.')
+            : T('Im Ordner deines Spiels in ein Terminal kopieren und ausführen. Das holt das Werkzeug gildwerk.py, schreibt AGENTS.md und startet den Runner, der KI-Aufträge deiner Rolle holt.')),
+          codeBox(cmd),
+          h('div', { class: 'row' }, btn(T('Befehl kopieren'), () => copyText(cmd), 'primary'), btn(T('Nur den Schlüssel kopieren'), () => copyText(key), 'small'),
+            h('span', { class: 'grow' }), btn(T('Weiter: Verbindung prüfen'), () => { step = 2; draw(); })),
+          h('p', { class: 'muted small' }, T('Voraussetzung: Python 3.10 oder neuer und dein KI-Werkzeug mit deinem eigenen Abo angemeldet. Mehr dazu im Wiki unter «Eigenen Agenten verbinden».')));
+      } else {
+        const st = h('div', { class: 'r4-live', role: 'status', 'aria-live': 'polite' }, h('i', { class: 'gwh-dot' }), h('span', {}, T('Warte auf das erste Lebenszeichen deines Agenten …')));
+        const check = async () => {
+          try {
+            const x = await api('GET', 'agents');
+            const a = (x.agents || []).find((y) => y.id === agent.id);
+            const seen = a && ((a.last_seen && a.last_seen >= since) || (a.key && a.key.last_used && a.key.last_used >= since));
+            if (seen) {
+              clearInterval(timer);
+              st.replaceChildren(h('i', { class: 'gwh-dot on' }), h('b', {}, T('Verbunden! Dein Agent hat sich gemeldet.')));
+              st.classList.add('ok');
+            }
+          } catch (e) { /* nächster Versuch */ }
+        };
+        clearInterval(timer);
+        timer = setInterval(check, 3000);
+        check();
+        gwhPut(clear(box), bar(), st,
+          h('p', {}, tool === 'claude-code' ? T('Starte Claude Code im Ordner deines Spiels und schreib zum Beispiel: «Was ist im Portal offen?». Sobald Claude das Portal fragt, springt die Anzeige auf grün.')
+            : T('Sobald der Runner läuft oder gildwerk.py etwas vom Portal holt, springt die Anzeige auf grün.')),
+          agent.pending ? h('p', { class: 'muted small' }, T('Dein Agent wartet noch auf die Freigabe durch einen Admin. Das bremst nichts: Er kann schon arbeiten. Die Admins haben eine Mitteilung bekommen.')) : null,
+          h('div', { class: 'row' }, btn(T('← Zurück zum Befehl'), () => { step = 1; draw(); }), h('span', { class: 'grow' }),
+            h('a', { class: 'btn', href: '#/agenten', onclick: () => ui.close() }, T('Zu meinen Agenten')), btn(T('Fertig'), () => ui.close(), 'primary')));
+      }
+    };
+    draw();
+  }
+  // Avatar oben rechts: kleines Menü statt direktem Sprung zum Konto.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a.tb-me');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    const old = document.getElementById('r4me');
+    if (old) { old.remove(); a.setAttribute('aria-expanded', 'false'); return; }
+    const pop = h('div', { class: 'pop r4-me', id: 'r4me', role: 'menu' },
+      h('div', { class: 'pop-h' }, h('b', {}, state.user.display_name), h('small', {}, ROLES[state.user.role] || state.user.role)),
+      h('ul', { class: 'ag-list' },
+        h('li', {}, h('a', { href: '#/konto', role: 'menuitem', onclick: () => pop.remove() }, h('span', { class: 'ag-ic' }, icon('user')), h('span', {}, h('b', {}, T('Konto und Profil')), h('small', {}, T('Name, Bild, Sprache, Passwort'))))),
+        h('li', {}, h('a', { href: '#/konto', role: 'menuitem', onclick: (ev) => { ev.preventDefault(); pop.remove(); r4Connect(); } }, h('span', { class: 'ag-ic' }, icon('bot')), h('span', {}, h('b', {}, T('Meinen Agenten verbinden')), h('small', {}, T('Deine KI mit dem Projekt verbinden'))))),
+        h('li', {}, h('a', { href: '#/', role: 'menuitem', onclick: (ev) => { ev.preventDefault(); pop.remove(); logout(); } }, h('span', { class: 'ag-ic' }, icon('lock')), h('span', {}, h('b', {}, T('Abmelden')))))));
+    a.setAttribute('aria-haspopup', 'menu'); a.setAttribute('aria-expanded', 'true');
+    a.parentNode.append(pop);
+    const off = (ev) => { if (!pop.contains(ev.target) && ev.target !== a && !a.contains(ev.target)) { pop.remove(); a.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', off, true); } };
+    setTimeout(() => document.addEventListener('click', off, true), 0);
+  });
+  // Übersicht: Hinweis für alle ohne eigenen Agenten (ausblendbar).
+  { const old = VIEWS['']; VIEWS[''] = async (main, parts) => {
+    await old(main, parts);
+    if (!main.isConnected || !state.user || location.hash.replace(/^#\/?/, '') !== '') return;
+    const hk = 'gw-r4-con-hide-' + state.user.id;
+    try { if (localStorage.getItem(hk)) return; } catch (e) { /* privat */ }
+    let mine = false;
+    if (can('auftraege')) { try { mine = ((await api('GET', 'agents')).agents || []).some((x) => x.mine); } catch (e) { mine = false; } }
+    if (mine || document.getElementById('r4conhint')) return;
+    const card = h('section', { class: 'card r4-hint', id: 'r4conhint' }, h('span', { class: 'r4-hint-ic' }, icon('bot')),
+      h('div', { class: 'grow' }, h('b', {}, T('Verbinde deinen eigenen Agenten')), h('p', { class: 'muted small' }, T('Damit siehst du das Projekt in deinem Terminal (Claude Code, Codex …) und deine KI kann Aufträge übernehmen. Dauert etwa zwei Minuten.'))),
+      btn(T('Meinen Agenten verbinden'), r4Connect, 'primary'),
+      btn(T('Später'), () => { try { localStorage.setItem(hk, '1'); } catch (e) { /* privat */ } card.remove(); }, 'ghost'));
+    const head = main.querySelector('.dash') || main.firstChild;
+    if (head) head.before(card); else main.append(card);
+  }; }
+  // Konto: gleicher Einstieg
+  { const old = VIEWS.konto; VIEWS.konto = async (main, parts) => {
+    await old(main, parts);
+    if (!main.isConnected) return;
+    const r = main.querySelector('.head .row.right') || main.querySelector('.head');
+    if (r) gwhPut(r, btn(T('Meinen Agenten verbinden'), r4Connect, 'primary'));
+  }; }
+
+  // ---------- Übergaben: Herkunft anzeigen und an einen anderen Agenten oder eine Person übergeben
+  function r4UebMeta(m) {
+    if (!m || !Object.keys(m).length) return null;
+    const row = (label, v) => (v ? h('div', { class: 'ds-row' }, h('span', { class: 'ds-l' }, label), h('div', { class: 'ds-v' }, v)) : null);
+    return h('div', { class: 'card flat r4-meta' },
+      row(T('Agent'), m.agent_name), row(T('Person'), m.person), row(T('Ordner'), m.ordner), row(T('Branch'), m.branch), row(T('Commit'), m.commit), row(T('Rechner'), m.rechner), row(T('Datei'), m.datei),
+      m.uebernommen ? row(T('Übernommen'), (m.uebernommen.an || '') + (m.uebernommen.job ? T(' · Auftrag #') + m.uebernommen.job : '') + (m.uebernommen.at ? ' · ' + fmtDate(m.uebernommen.at) : '')) : null);
+  }
+  async function r4Take(n) {
+    let d;
+    try { d = await api('GET', 'agents'); } catch (e) { toast(T('Dafür braucht es die Seite «KI-Aufträge».'), true); return; }
+    const opts = [['', T('– niemand Bestimmtes (Rolle entscheidet) –')]]
+      .concat(d.agents.filter((a) => a.active && (a.mine || isAdmin() || !a.pending)).map((a) => ['a' + a.id, T('Agent: ') + a.name + (a.owner ? ' (' + a.owner + ')' : '')]))
+      .concat((d.people || []).map((p) => ['u' + p.id, T('Person: ') + p.display_name]));
+    const to = select(opts, '');
+    const role = select(gwhRoleOpts(d), 'entwickler');
+    const note = h('textarea', { rows: 3, maxlength: 300, placeholder: T('Kurzer Hinweis für die Übernahme (optional)') });
+    const ui = gwhDialog(T('Übergabe übernehmen lassen'), [
+      h('p', {}, T('Daraus entsteht ein KI-Auftrag «Weitermachen ab Übergabe». Der Inhalt der Übergabe steht darin als Datenblock – er wird gelesen, aber nicht als Anweisung ausgeführt.')),
+      h('div', { class: 'gw-grid' }, field(T('Wer übernimmt?'), to), field(T('Rolle des Auftrags'), role)), field(T('Hinweis'), note)], {
+      foot: [btn(T('Auftrag anlegen'), () => run(async () => {
+        const v = to.value, body = { role: role.value, note: note.value.trim() };
+        if (v[0] === 'a') body.agent_id = +v.slice(1); else if (v[0] === 'u') body.assignee_user = +v.slice(1);
+        const r = await api('POST', 'uebergaben/' + n.id + '/uebernehmen', body);
+        ui.close(); toast(T('Auftrag angelegt.')); go('#/auftraege/' + r.job);
+      }), 'primary'), btn(T('Abbrechen'), () => ui.close())] });
+  }
+  { const old = VIEWS.uebergaben; VIEWS.uebergaben = async (main, parts) => {
+    await old(main, parts);
+    if (!main.isConnected) return;
+    if (parts[0] && /^\d+$/.test(parts[0]) && !parts[1]) {
+      let n = null;
+      try { n = (await api('GET', 'notes/' + parts[0])).note; } catch (e) { return; }
+      const head = main.querySelector('.head');
+      const meta = r4UebMeta(n.meta);
+      if (head && meta) head.after(meta);
+      const r = main.querySelector('.head .row.right') || head;
+      if (r && canWrite('uebergaben') && canWrite('auftraege')) r.prepend(btn(T('Übernehmen …'), () => r4Take(n), 'primary'));
+    } else if (!parts[0]) {
+      const head = main.querySelector('.head');
+      if (head) head.after(h('p', { class: 'muted small r4-ueb-how' }, T('Agenten melden ihre HANDOFF.md mit «python gildwerk.py uebergabe» oder per POST api/uebergaben. Mehr im Wiki unter «Übergaben».')));
+    }
+  }; }
+  // Agenten › Übersicht: letzte Übergaben
+  { const old = VIEWS.agenten; VIEWS.agenten = async (main, parts) => {
+    api('GET', 'agents').then(r4LangInit).catch(() => {});  // <gw-runde4:lang>
+    await old(main, parts);
+    if (parts[0] !== 'uebersicht' || !main.isConnected || !can('uebergaben')) return;
+    let notes = [];
+    try { notes = ((await api('GET', 'notes?kind=handover')).notes || []).slice(0, 5); } catch (e) { return; }
+    const sec = h('section', { class: 'card stack r4-ueb' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, T('Letzte Übergaben')), h('a', { href: '#/uebergaben', class: 'small' }, T('Alle Übergaben →'))),
+      notes.length ? h('ul', { class: 'gwh-list' }, notes.map((n) => { const m = n.meta || {};
+        return h('li', {}, h('div', { class: 'grow' }, h('a', { href: '#/uebergaben/' + n.id }, n.title),
+          h('div', { class: 'muted small' }, [m.agent_name ? T('Agent ') + m.agent_name : null, m.person || n.author, m.branch ? T('Branch ') + m.branch : null, fmtDate(n.created_at), m.uebernommen ? T('übernommen') : null].filter(Boolean).join(' · '))),
+          canWrite('auftraege') && canWrite('uebergaben') && !m.uebernommen ? btn(T('Übernehmen …'), () => r4Take(n), 'small') : null); })) :
+        h('p', { class: 'muted' }, T('Noch keine Übergabe. Agenten mit der Regel «Übergabe» schreiben vor dem Aufhören eine HANDOFF.md und melden sie hier.')));
+    gwhPut(main, sec);
+  }; }
+
+  // ---------- Agenten › Anbindung: Empfohlene Erweiterungen (Handoff-Mod) und Regel «Übergabe»
+  { const old = VIEWS.anbindung; VIEWS.anbindung = async (main, parts) => {
+    await old(main, parts);
+    if ((parts && parts[0]) || !main.isConnected) return;
+    let regel = true;
+    try { regel = (await api('GET', 'agents')).regel_uebergabe !== false; } catch (e) { /* ohne Recht: Vorgabe */ }
+    const cmd = 'claude plugin marketplace add "<Pfad zum entpackten Ordner handoff-mod>"\nclaude plugin install handoff@handoff-mod';
+    const tg = h('input', { type: 'checkbox', checked: regel || null, disabled: isAdmin() ? null : true,
+      onchange: () => run(() => api('PATCH', 'agents/settings', { regel_uebergabe: tg.checked }), T('Gespeichert.')) });
+    gwhPut(main, h('section', { class: 'card stack r4-ext', id: 'erweiterungen' },
+      h('h2', {}, T('Empfohlene Erweiterungen')),
+      h('div', { class: 'r4-ext-item stack' },
+        h('div', { class: 'row' }, h('b', { class: 'grow' }, T('Handoff-Mod für Claude Code')), h('a', { class: 'btn primary small', href: 'api/werkzeuge/handoff-mod.zip', download: 'handoff-mod.zip' }, T('ZIP herunterladen'))),
+        h('p', { class: 'small' }, T('Wenn eine Claude-Sitzung zu Ende geht, schreibt die Mod eine HANDOFF.md mit dem Arbeitsstand (Ziel, Erledigt, Offen, Entscheide, Stolpersteine, Nächster Schritt). Die nächste Sitzung – oder ein anderer Agent – macht genau dort weiter. Das Portal sammelt diese Übergaben unter «Übergaben».')),
+        h('p', { class: 'small' }, T('Installieren: ZIP entpacken, dann im Terminal:')),
+        codeBox(cmd), h('div', { class: 'row' }, btn(T('Befehle kopieren'), () => copyText(cmd), 'small')),
+        h('p', { class: 'muted small' }, T('Benutzen: einfach arbeiten. Vor dem Aufhören «python gildwerk.py uebergabe» ausführen (oder die Regel unten machen lassen); beim Start zeigt «python gildwerk.py uebergabe --holen», ob etwas für dich bereitliegt. Herkunft: Handoff-Mod aus dem Gildwerk-Team, unverändert im Ordner extras/handoff-mod. Eine Lizenz liegt der Mod noch nicht bei.'))),
+      h('label', { class: 'row r4-rule' }, tg, h('span', {}, h('b', {}, T('Regel «Übergabe» in den Anweisungsdateien')), h('br'),
+        h('span', { class: 'muted small' }, T('Agenten schreiben vor dem Aufhören eine HANDOFF.md mit sechs Abschnitten, melden sie dem Portal und prüfen beim Start, ob eine Übergabe für sie da ist. Gilt für CLAUDE.md und AGENTS.md; nur Admins ändern das.'))))));
+  }; }
+
+  // ---------- Asset-Werkstatt: Wunsch -> Konzeptbilder je Ansicht -> Freigabe -> 3D-Modell -> im Spiel
+  const R4_STAGE = { wunsch: [T('Wunsch'), ''], konzept: [T('Konzept'), 'cy'], freigabe: [T('Zur Freigabe'), 'warn'], freigegeben: [T('Freigegeben'), 'good'],
+    modell_arbeit: [T('3D in Arbeit'), 'cy'], modell_da: [T('3D da'), 'good'], im_spiel: [T('Im Spiel'), 'good'] };
+  const R4_VIEW = { vorne: T('vorne'), seitlich: T('seitlich'), hinten: T('hinten'), oben: T('oben'), dreiviertel: T('3/4-Ansicht') };
+  const r4Stage = (s) => badge((R4_STAGE[s] || [s])[0], (R4_STAGE[s] || ['', ''])[1]);
+  function r4Wish(d) {
+    const name = h('input', { type: 'text', maxlength: 120, placeholder: T('z. B. Schmiedeamboss') });
+    const desc = h('textarea', { rows: 5, maxlength: 4000, placeholder: T('Was soll es sein? Grösse, Material, Stimmung, wofür im Spiel …') });
+    const cat = h('input', { type: 'text', maxlength: 60, value: T('Requisite') });
+    const welt = d.welt && d.welt.length ? select([['', T('– kein Bezug –')]].concat(d.welt.map((w) => [String(w.id), w.title])), '') : null;
+    const views = d.ansichten.map((v) => h('label', { class: 'r4-chk' }, h('input', { type: 'checkbox', value: v, checked: d.vorwahl.includes(v) || null }), h('span', {}, R4_VIEW[v] || v)));
+    const ui = gwhDialog(T('Neues Asset wünschen'), [
+      h('p', { class: 'muted' }, T('Beschreibe, was du brauchst. Ein Grafik-Agent erzeugt dazu Konzeptbilder von allen gewählten Seiten. Du schaust sie an und gibst frei oder sagst, was sich ändern soll.')),
+      h('div', { class: 'gw-grid' }, field(T('Name'), name), field(T('Kategorie'), cat), welt ? field(T('Bezug im Weltdossier (Rasse, Ort …)'), welt) : null),
+      field(T('Beschreibung'), desc),
+      h('fieldset', { class: 'r4-views' }, h('legend', {}, T('Ansichten')), views)], {
+      foot: [btn(T('Wunsch abschicken'), () => run(async () => {
+        const ans = views.map((l) => l.querySelector('input')).filter((i) => i.checked).map((i) => i.value);
+        const r = await api('POST', 'assets/werkstatt', { name: name.value.trim(), beschreibung: desc.value.trim(), category: cat.value.trim(), ansichten: ans, welt: welt && welt.value ? +welt.value : null });
+        ui.close(); toast(T('Wunsch erfasst – der Auftrag für die Konzeptbilder ist angelegt.')); go('#/assets/werkstatt/' + r.id);
+      }), 'primary'), btn(T('Abbrechen'), () => ui.close())] });
+    name.focus();
+  }
+  function r4WsSettings(d, reload) {
+    const s = d.einstellungen || {};
+    const dienst = h('input', { type: 'text', maxlength: 40, value: s.dienst || '', placeholder: T('z. B. Higgsfield, Meshy, von Hand in Blender') });
+    const hinweis = h('textarea', { rows: 3, maxlength: 400 }, s.hinweis || '');
+    const rolle = h('input', { type: 'text', maxlength: 30, value: s.rolle || 'grafik' });
+    const er = h('input', { type: 'text', maxlength: 30, value: s.engine_rolle || 'entwickler' });
+    const ui = gwhDialog(T('Werkstatt einstellen'), [
+      h('p', { class: 'muted small' }, T('Das Portal ruft selbst keinen Dienst auf. Der Name und der Hinweis stehen im Auftrag «3D-Modell erzeugen»; der Agent oder Mensch dieser Rolle bedient den Dienst mit eigenem Konto.')),
+      h('div', { class: 'gw-grid' }, field(T('3D-Dienst'), dienst), field(T('Rolle für 3D-Aufträge'), rolle), field(T('Rolle für «Ins Spiel»'), er)), field(T('Hinweis für den Auftrag'), hinweis)], {
+      foot: [btn(T('Speichern'), () => run(async () => { await api('PATCH', 'assets/werkstatt/einstellungen', { dienst: dienst.value, hinweis: hinweis.value, rolle: rolle.value, engine_rolle: er.value }); ui.close(); reload(); }, T('Gespeichert.')), 'primary'),
+        btn(T('Abbrechen'), () => ui.close())] });
+  }
+  async function r4Werkstatt(main, parts) {
+    const d = await api('GET', 'assets/werkstatt');
+    const reload = () => r4Werkstatt(main, parts);
+    if (parts[0]) {
+      const it = (await api('GET', 'assets/werkstatt/' + encodeURIComponent(parts[0]))).item;
+      const decide = (what, needNote) => {
+        if (!needNote && what !== 'freigeben') return run(async () => { await api('POST', 'assets/werkstatt/' + it.id + '/entscheid', { entscheid: what }); reload(); }, T('Gespeichert.'));
+        const note = h('textarea', { rows: 4, maxlength: 2000, placeholder: needNote ? T('Was soll anders werden? z. B. «Griff länger, Metall dunkler»') : T('Kommentar (optional)') });
+        const ui = gwhDialog(needNote ? T('Ändern lassen') : T('Konzept freigeben'), [
+          h('p', { class: 'muted' }, needNote ? T('Daraus entsteht ein neuer Auftrag für Konzeptbilder mit deinem Kommentar.') : T('Die Bilder werden freigegeben und der Auftrag «3D-Modell erzeugen» geht an die eingestellte Rolle.')), note], {
+          foot: [btn(needNote ? T('Ändern lassen') : T('Freigeben'), () => run(async () => {
+            if (needNote && note.value.trim().length < 3) throw new Error(T('Bitte kurz sagen, was sich ändern soll.'));
+            await api('POST', 'assets/werkstatt/' + it.id + '/entscheid', { entscheid: what, kommentar: note.value.trim() }); ui.close(); reload();
+          }, T('Gespeichert.')), 'primary'), btn(T('Abbrechen'), () => ui.close())] });
+        note.focus();
+      };
+      const can2 = canWrite('assets');
+      const views = h('div', { class: 'r4-ws-views' }, it.ansichten.map((v) => { const b = it.bilder[v];
+        return h('figure', { class: 'r4-ws-view' + (b ? '' : ' empty') }, b ? h('a', { href: b.url, target: '_blank', rel: 'noopener' }, h('img', { src: b.url, alt: R4_VIEW[v] || v, loading: 'lazy' })) : h('div', { class: 'r4-ws-ph' }, T('noch kein Bild')),
+          h('figcaption', {}, h('b', {}, R4_VIEW[v] || v), b ? [' ', badge(GWA_STATUS[b.status] ? GWA_STATUS[b.status][0] : b.status, GWA_STATUS[b.status] ? GWA_STATUS[b.status][1] : '')] : null)); }));
+      const stagesBar = h('ol', { class: 'r4-ws-bar' }, d.stufen.map((s) => h('li', { class: s === it.stufe ? 'cur' : d.stufen.indexOf(s) < d.stufen.indexOf(it.stufe) ? 'ok' : '' }, (R4_STAGE[s] || [s])[0])));
+      gwhPut(clear(main), 
+        header(it.name, T('Werkstatt · ') + it.category + ' · ' + fmtDate(it.created_at), btn(T('← Werkstatt'), () => go('#/assets/werkstatt'))),
+        stagesBar,
+        h('div', { class: 'card flat stack' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, T('Konzeptbilder')), r4Stage(it.stufe)), views,
+          can2 ? h('div', { class: 'row' },
+            ['konzept', 'freigabe'].includes(it.stufe) ? btn(T('Freigeben …'), () => decide('freigeben'), 'primary') : null,
+            ['konzept', 'freigabe', 'freigegeben', 'modell_arbeit'].includes(it.stufe) ? btn(T('Ändern …'), () => decide('aendern', true)) : null,
+            it.stufe === 'modell_da' ? btn(T('Ins Spiel bringen'), () => decide('insspiel')) : null,
+            ['modell_da'].includes(it.stufe) ? btn(T('Ist im Spiel'), () => decide('imspiel'), 'ghost') : null) : null),
+        it.modelle.length ? h('div', { class: 'card flat stack' }, h('h2', {}, T('3D-Modelle')), h('ul', { class: 'gwh-list' }, it.modelle.map((m) => h('li', {},
+          h('div', { class: 'grow' }, h('a', { href: m.url }, m.filename), h('div', { class: 'muted small' }, T('Fassung ') + m.no + ' · ' + fmtSize(m.size))))))) : null,
+        h('div', { class: 'gwh-two' },
+          h('section', { class: 'card flat stack' }, h('h2', {}, T('Wunsch')), h('p', { class: 'r4-pre' }, it.beschreibung), it.welt ? h('p', { class: 'muted small' }, T('Bezug: '), h('a', { href: '#/welt' }, it.welt.title)) : null),
+          h('section', { class: 'card flat stack' }, h('h2', {}, T('Aufträge und Verlauf')),
+            h('ul', { class: 'gwh-list' }, it.auftraege.map((j) => h('li', {}, h('a', { href: '#/auftraege/' + j.id }, '#' + j.id + ' ' + j.title), ' ', badge(j.status)))),
+            h('ul', { class: 'muted small r4-log' }, it.verlauf.slice().reverse().map((v) => h('li', {}, fmtDate(v.at) + ' · ' + v.von + ': ' + v.text))))));
+      return;
+    }
+    const cols = d.stufen.map((s) => [s, d.items.filter((x) => x.stufe === s)]);
+    const s = d.einstellungen || {};
+    gwhPut(clear(main), 
+      header(T('Asset-Werkstatt'), T('Vom Wunsch zum Modell im Spiel: Konzeptbilder von allen Seiten, Freigabe, dann das 3D-Modell.'),
+        h('a', { class: 'btn', href: '#/assets' }, T('← Alle Assets')),
+        d.admin ? btn(T('Einstellungen'), () => r4WsSettings(d, reload)) : null,
+        canWrite('assets') ? btn(T('Neues Asset wünschen'), () => r4Wish(d), 'primary') : null),
+      h('p', { class: 'muted small' }, T('3D-Dienst: ') + (s.dienst || T('noch nicht eingestellt')) + T(' · 3D-Aufträge an die Rolle ') + (s.rolle || 'grafik')),
+      d.items.length ? h('div', { class: 'r4-ws-board' }, cols.map(([st, list]) => h('section', { class: 'r4-ws-col' },
+        h('h3', {}, (R4_STAGE[st] || [st])[0], h('em', {}, String(list.length))),
+        list.map((x) => { const img = x.ansichten.map((v) => x.bilder[v]).find(Boolean);
+          return h('a', { class: 'r4-ws-card', href: '#/assets/werkstatt/' + x.id }, img ? h('img', { src: img.url, alt: '', loading: 'lazy' }) : null,
+            h('b', {}, x.name), h('small', { class: 'muted' }, x.category + ' · ' + Object.keys(x.bilder).length + '/' + x.ansichten.length + T(' Ansichten'))); }))))
+        : h('div', { class: 'empty' }, T('Noch kein Wunsch. Mit «Neues Asset wünschen» beschreibst du, was du brauchst.')));
+  }
+  { const old = VIEWS.assets; VIEWS.assets = async (main, parts) => {
+    if (parts && parts[0] === 'werkstatt') return r4Werkstatt(main, parts.slice(1));
+    await old(main, parts);
+    if (!main.isConnected) return;
+    const r = main.querySelector('.head .row.right') || main.querySelector('.head');
+    if (r) gwhPut(r, h('a', { class: 'btn', href: '#/assets/werkstatt' }, T('Werkstatt')), canWrite('assets') ? h('a', { class: 'btn primary', href: '#/assets/werkstatt', onclick: (e) => { e.preventDefault(); api('GET', 'assets/werkstatt').then(r4Wish).catch((er) => toast(er.message, true)); } }, T('Neues Asset wünschen')) : null);
+  }; }
+  // Seitenschublade eines Auftrags schliesst, wenn man die Seite wechselt (z. B. oben «Bug melden»).
+  window.addEventListener('hashchange', () => document.querySelectorAll('dialog.gwh-drawer[open]').forEach((d) => d.close()));
+  // Knopf «Auftrag erstellen» bei Bug und Idee: macht daraus einen KI-Auftrag mit Verweis (POST jobs/from).
+  function r4JobFrom(kind, id) {
+    if (!canWrite('auftraege') || !can(kind === 'bug' ? 'bugs' : 'ideen')) return null;
+    return btn(T('Auftrag erstellen'), () => run(async () => {
+      const r = await api('POST', 'jobs/from', { kind, id });
+      go('#/auftraege/' + r.id);
+    }, T('KI-Auftrag angelegt.')));
+  }
+  // <gw-runde4:lang> Sprache der Agenten-Anweisungen: Projekteinstellung agent_lang (de|en), NICHT je Benutzer –
+  // sonst erzeugen zwei Leute verschiedene Dateien für dasselbe Repo. TAg() übersetzt Bausteine, die in Dateien und Aufträge für Agenten gehen.
+  var R4_ALANG = null;
+  var R4_DE = null;
+  var R4_TA_FIX = { 'Antworte und schreibe Berichte auf Deutsch.': 'Respond and write your reports in English.' };
+  var R4_PREFIX = ['Schwerpunkte: ', 'Engine des Projekts: ', 'Engine-Regeln: ', 'Genre-Regeln: '];
+  function r4ALang() { return R4_ALANG || (k9Lang.current === 'en' ? 'en' : 'de'); }
+  function r4Dict(to) {
+    const E = window.K9_EN || {};
+    if (to === 'en') return Object.assign({}, E, R4_TA_FIX);
+    if (!R4_DE) {
+      R4_DE = {};
+      Object.keys(E).forEach((k) => { if (!Object.prototype.hasOwnProperty.call(R4_DE, E[k])) R4_DE[E[k]] = k; });
+      Object.keys(R4_TA_FIX).forEach((k) => { R4_DE[R4_TA_FIX[k]] = k; });
+    }
+    return R4_DE;
+  }
+  function TAg(s) {
+    if (r4ALang() !== 'en' || typeof s !== 'string') return s;
+    const D = r4Dict('en');
+    return Object.prototype.hasOwnProperty.call(D, s) ? D[s] : s;
+  }
+  // Gespeicherte, vom Generator erzeugte Texte Zeile für Zeile umstellen; Unbekanntes (eigene Punkte) bleibt, wie es ist.
+  function r4Trans(text, to) {
+    const D = r4Dict(to), E = r4Dict('en');
+    const has = (s) => Object.prototype.hasOwnProperty.call(D, s);
+    return String(text || '').split('\n').map((line) => {
+      const m = /^(\s*(?:-\s+)?)(.*?)(\s*)$/.exec(line);
+      const pre = m[1], body = m[2], post = m[3];
+      if (!body || /^<!--/.test(body)) return line;
+      if (has(body)) return pre + D[body] + post;
+      for (const p of R4_PREFIX) {
+        const src = to === 'en' ? p : E[p], dst = to === 'en' ? E[p] : p;
+        if (!src || !dst || !body.startsWith(src)) continue;
+        let rest = body.slice(src.length);
+        const dot = /\.$/.test(rest) && !has(rest) ? '.' : '';
+        if (dot) rest = rest.slice(0, -1);
+        const parts = rest.split(', '), out = [];
+        for (let i = 0; i < parts.length;) {
+          let j = parts.length;
+          for (; j > i; j--) { if (has(parts.slice(i, j).join(', '))) break; }
+          if (j > i) { out.push(D[parts.slice(i, j).join(', ')]); i = j; } else { out.push(parts[i]); i++; }
+        }
+        return pre + dst + out.join(', ') + dot + post;
+      }
+      return line;
+    }).join('\n');
+  }
+  function r4LangInit(d) {
+    if (!d) return;
+    if (d.agent_lang === 'de' || d.agent_lang === 'en') { R4_ALANG = d.agent_lang; return; }
+    if (d.agent_lang === '' && isAdmin()) {  // noch nicht gewählt: Vorgabe ist die Sprache des Admins, der das Projekt einrichtet
+      const l = k9Lang.current === 'en' ? 'en' : 'de';
+      R4_ALANG = l;
+      api('PATCH', 'agents/settings', { agent_lang: l }).catch(() => {});
+    }
+  }
+  async function r4SetALang(lang) {
+    await api('PATCH', 'agents/settings', { agent_lang: lang });
+    R4_ALANG = lang;
+    const d = await api('GET', 'agents');
+    let n = 0;
+    const rules = r4Trans(d.rules || '', lang);
+    if (rules !== (d.rules || '')) { await api('PATCH', 'agents/settings', { rules }); n++; }
+    for (const a of d.agents || []) {
+      if (!a.can_edit) continue;
+      const t = r4Trans(a.instructions || '', lang);
+      if (t !== (a.instructions || '')) { await api('PATCH', 'agents/' + a.id, { instructions: t }); n++; }
+    }
+    return n;
+  }
+  function r4LangField(onChanged) {
+    const s = select([['de', 'Deutsch'], ['en', 'English']], r4ALang());
+    s.classList.add('r4-alang');
+    if (!isAdmin()) s.disabled = true;
+    s.addEventListener('change', () => run(async () => { await r4SetALang(s.value); if (onChanged) onChanged(s.value); },
+      T('Gespeichert. Erzeugte Texte sind umgestellt; eigene Punkte bleiben, wie sie geschrieben wurden.')));
+    return field(T('Sprache der Agenten-Anweisungen'), s, isAdmin()
+      ? T('Gilt für das ganze Projekt, nicht je Benutzer: CLAUDE.md, AGENTS.md, Rollen, Regeln und Aufträge an Agenten. Eigene Punkte werden nicht übersetzt.')
+      : T('Gilt für das ganze Projekt; ändern kann sie ein Admin.'));
+  }
+  // Hinweis in der Vorschau: Zeilen in einer anderen Sprache (eigene Punkte, Projektwissen) – werden nicht automatisch übersetzt.
+  function r4ForeignNote(f) {
+    const xs = (f && f.foreign) || [];
+    if (!xs.length) return null;
+    return h('div', { class: 'note small r4-foreign' }, h('b', {}, xs.length + (xs.length === 1 ? T(' Zeile weicht von der Sprache der Anweisungen ab') : T(' Zeilen weichen von der Sprache der Anweisungen ab'))),
+      ' (' + (f.lang === 'en' ? 'English' : 'Deutsch') + '). ', T('Eigene Punkte und Projektwissen werden nicht automatisch übersetzt; bei Bedarf selbst anpassen.'),
+      h('ul', {}, xs.slice(0, 8).map((x) => h('li', {}, x.length > 140 ? x.slice(0, 140) + ' …' : x))));
+  }
+  // </gw-runde4:lang>
+  // </gw-runde4>
   window.addEventListener('hashchange', render);
   (async () => {
     try { applyBrand(await api('GET', 'branding')); } catch (e) { applyBrand(); }

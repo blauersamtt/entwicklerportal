@@ -1,4 +1,4 @@
-// Dominion - Entwicklerportal: helles oder dunkles Theme. Laeuft vor dem ersten Zeichnen der Seite.
+// Gildwerk: helles oder dunkles Theme. Laeuft vor dem ersten Zeichnen der Seite.
 (() => {
   'use strict';
   const KEY = 'k9theme';

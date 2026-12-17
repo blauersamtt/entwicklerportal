@@ -5,7 +5,7 @@
 the portal – in both directions. All agents in the team know the same, and people can read and correct the memory in the
 portal.
 
-**Who needs it:** every developer with agents. It needs the key of an admin.
+**Who needs it:** every developer with agents. It needs an agent key of an account with the **Memory** page (no admin needed).
 
 ## How it syncs
 
@@ -44,6 +44,6 @@ Automatically at login (syncs every minute) or `start-memory`. Only show which f
 | Folder «Claude» missing | Claude Code has not created a memory for this repo folder yet; it comes by itself. |
 | My change in the portal was overwritten | The file was changed on the computer at the same time; the portal version is in the file's history. |
 | Get an old version back | `~/.gildwerk/memory-sicherung/` (on the computer) or the history in the portal. |
-| «Error 403» | The key does not belong to an admin. |
+| «Error 403» | The account lacks the Memory page (Team › Roles & rights) or it is a game key. `python gildwerk.py pruefen` shows it. |
 
 [Back to the overview](../TOOLS-GUIDE.md)

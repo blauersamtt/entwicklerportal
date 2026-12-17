@@ -20,7 +20,9 @@ Die **Agenten-Übersicht** ist der Einstieg in alles rund um KI-Agenten. Du erre
 ![Das Menü «Agenten» oben rechts](bild:agenten-menue)
 
 Über die Reiter oben wechselst du zu [Agenten](agenten), [KI-Aufträge](auftragsbrett), [Anbindung](anbindung) und [Projekte](projekte).
-Admins starten hier auch den [Einrichtungs-Assistenten](projekte#einrichtungs-assistent).
+Admins starten hier auch den [Einrichtungs-Assistenten](einrichtungs-assistent).
+
+Unten steht der aufklappbare Hinweis **Abo oder API-Schlüssel?**: wann ein KI-Abo reicht und wann ein API-Schlüssel besser ist (siehe [Abo oder API-Schlüssel?](abo-oder-api)).
 
 ## Kennzahlen und «Messen eingerichtet»
 

@@ -4,8 +4,8 @@ services:
     build:
       context: ..
       dockerfile: standalone/Dockerfile
-    image: entwicklerportal:latest
-    container_name: entwicklerportal
+    image: gildwerk:latest
+    container_name: gildwerk                # frueher «entwicklerportal»; das Volume unten bleibt gleich (Daten bleiben)
     restart: unless-stopped
     ports:
       - "8090:8090"

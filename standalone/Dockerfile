@@ -1,5 +1,6 @@
-# Dominion Entwicklerportal als Container. Bauen aus dem Hauptordner des Repositorys:
-#   docker build -f standalone/Dockerfile -t entwicklerportal .
+# Gildwerk als Container (Image gildwerk:latest). Bauen aus dem Hauptordner des Repositorys:
+#   docker build -f standalone/Dockerfile -t gildwerk:latest .
+# Aeltere Installationen hiessen «entwicklerportal»: das Daten-Volume (/data) bleibt dasselbe und laesst sich weiter benutzen.
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     K9_DATA=/data \
@@ -15,6 +16,9 @@ COPY standalone /app/standalone
 COPY docs /app/docs
 COPY tools /app/tools
 COPY installer /app/installer
+# Engine-Vorlagen (Download unter Anbindung) und empfohlene Erweiterungen (Handoff-Mod)
+COPY integrations /app/integrations
+COPY extras /app/extras
 # Das Portal braucht nur die Python-Standardbibliothek. Eigener Benutzer, Daten liegen im Volume /data.
 RUN useradd --uid 99 --gid 100 --no-create-home --shell /usr/sbin/nologin portal 2>/dev/null || true \
  && mkdir -p /data && chown 99:100 /data

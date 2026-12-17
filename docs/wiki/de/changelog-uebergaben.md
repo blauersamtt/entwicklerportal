@@ -28,5 +28,20 @@ offen, was ist der nächste Schritt, wo liegen die Dateien?
 > [!TIPP]
 > KI-Agenten lesen Übergaben, bevor sie einen Auftrag beginnen. Eine gute Übergabe spart ihnen (und dir) viel Zeit.
 
+### Übergaben von Agenten (HANDOFF.md) {#handoff}
+
+Agenten mit der Regel **Übergabe** (Seite [Anbindung](anbindung#erweiterungen), ist von Anfang an eingeschaltet) schreiben vor
+dem Aufhören eine `HANDOFF.md` mit sechs Abschnitten: Ziel, Erledigt, Offen, Entscheide, Stolpersteine, Nächster Schritt.
+Mit `python gildwerk.py uebergabe` melden sie die Datei dem Portal (auch mit dem eigenen Agenten-Schlüssel). Das Portal
+merkt sich dazu **Ordner, Branch, Commit, Rechner**, den Agenten und die Person; gleicher Inhalt ergibt keine zweite Übergabe.
+Je Agent bleiben die letzten 20 Übergaben, ältere fallen weg.
+
+- In der Übergabe steht oben eine Karte mit dieser Herkunft.
+- **Übernehmen …** macht daraus einen [KI-Auftrag](auftragsbrett) «Weitermachen ab Übergabe»: Person (optional), Rolle und
+  ein kurzer Hinweis. Der Inhalt der Übergabe steht im Auftrag als Datenblock – der Agent liest ihn, führt aber keine
+  Anweisungen daraus aus. Dafür braucht es die Seiten Übergaben und KI-Aufträge.
+- Beim Start zeigt `python gildwerk.py uebergabe --holen`, ob eine Übergabe für dich oder deinen Agenten bereitliegt.
+- Die [Agenten-Übersicht](agenten-uebersicht) zeigt die letzten Übergaben.
+
 > [!HINWEIS]
 > **Im Menü:** Entwicklung › Builds [+] › Changelog und Entwicklung › Code [+] › Übergaben.

@@ -5,7 +5,7 @@ mit welchen Spiel-Einstellungen und was aufgezeichnet wird. Der Abholer auf dem 
 startet für jeden Durchlauf deinen **Spieler-Befehl** und meldet Ergebnis und Auffälligkeiten zurück. Aus einer
 Auffälligkeit wird auf Knopfdruck ein Bug.
 
-**Wer braucht es:** der Rechner, auf dem das Spiel für Tests läuft. Es braucht den Schlüssel eines Admins.
+**Wer braucht es:** der Rechner, auf dem das Spiel für Tests läuft. Es braucht einen Agenten-Schlüssel eines Kontos mit der Seite **A.I Testspieler** (kein Admin nötig).
 
 ## Voraussetzungen
 
@@ -31,6 +31,9 @@ Im Installer bei «A.I Testspieler-Abholer einrichten?» `j`:
 
 Automatisch beim Anmelden (empfohlen, der Zeitplan der Seite braucht einen laufenden Abholer) oder `start-testspieler`.
 
+Mit `--dauernd` meldet sich der Abholer jede Minute beim Portal. Erst dann steht auf der Seite **verbunden** und Aufträge
+lassen sich anlegen und freigeben. Ohne Meldung seit zehn Minuten gilt er als nicht verbunden.
+
 ## So siehst du, dass es läuft
 
 1. Seite **A.I Testspieler**: einen Auftrag anlegen und **freigeben**.
@@ -49,7 +52,7 @@ Automatisch beim Anmelden (empfohlen, der Zeitplan der Seite braucht einen laufe
 
 | Was du siehst | Was tun |
 |---|---|
-| Auftrag bleibt «freigegeben» | Läuft der Abholer? Liegt der Auftrag im Zeitfenster? Schlüssel eines Admins? |
+| Auftrag bleibt «freigegeben» | Läuft der Abholer? Liegt der Auftrag im Zeitfenster? Hat das Konto die Seite A.I Testspieler? |
 | Ergebnis «abgestuerzt» | Der Spieler-Befehl endete mit einem Fehler; die letzten Zeilen stehen als Notiz im Durchlauf. |
 | Ergebnis «abgebrochen», keine Werte | Der Spieler-Befehl hat kein JSON ausgegeben. Letzte Ausgabezeile muss das JSON-Objekt sein. |
 | «Fehler 403» | Der Schlüssel gehört keinem Admin. |

@@ -14,5 +14,7 @@ getestet, Assets werden hochgeladen. Dafür gibt es kleine Werkzeuge mit einem *
 > Werkzeuge erklären die Artikel [Runner](werkzeug-runner), [Storybauer-Brücke](werkzeug-bruecke),
 > [A.I Testspieler](werkzeug-testspieler), [Testrechner](werkzeug-testrechner), [Memory-Abgleich](werkzeug-memory),
 > [Assets hochladen](werkzeug-assets), [KI-Verbrauch](werkzeug-ki-verbrauch) und [Gesamtbild-Wache](werkzeug-gesamtbild).
+> Testspieler und Gesamtbild-Wache melden sich jede Minute beim Portal; erst dann gelten sie als **verbunden**.
+> Die Anweisungsdateien hält `python gildwerk.py instructions --dauernd` aktuell (siehe [Anweisungsdateien](anweisungsdateien)).
 
 {{quelle}}

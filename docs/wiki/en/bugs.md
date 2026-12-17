@@ -13,7 +13,8 @@ A **bug** is an error in the game. The more precisely it is described, the faste
 
 1. Click **Report bug** at the top right (works from any page).
 2. **Title**: short and precise, e.g. "Camera stutters when zooming in the harbor".
-3. Choose the **Build** in which the bug occurred (default: the newest).
+3. Choose the **Build** in which the bug occurred (default: the newest). If there is no build yet, it says "unknown":
+   when you send, the portal creates the build **unbekannt** (unknown) once; an admin can rename it later.
 4. Fill in **What happens?**, **Steps** (1., 2., 3. …) and **What did you expect?**.
 5. Choose the **Severity**: Blocker, High, Medium or Low. Optionally an **Area**.
 6. Attach images or logs (drag and drop, or paste with [[Ctrl+V]]).
@@ -46,7 +47,7 @@ A **bug** is an error in the game. The more precisely it is described, the faste
 - **Me too**: you have the same problem? Click this instead of reporting a second bug.
 - **Comments** with images; with `@Name` you mention someone (see [Chat and mentions](chat-erwaehnungen)).
 - **Watch**: you get a notification on status changes and new comments.
-- **Create job**: turns the bug into an [AI job](auftragsbrett).
+- **Create job** (at the top of the bug, with the AI jobs page): turns the bug into an [AI job](auftragsbrett) with a link back to the bug.
 - **Convert to idea**: was it actually a wish? Comments, attachments and votes move along with it.
 - **Duplicate**: point to another bug; the reports are merged.
 

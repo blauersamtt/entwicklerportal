@@ -20,7 +20,9 @@ The **Agents overview** is the starting point for everything to do with AI agent
 ![The "Agents" menu at the top right](bild:agenten-menue)
 
 Use the tabs at the top to switch to [Agents](agenten), [AI jobs](auftragsbrett), [Connection](anbindung) and [Projects](projekte).
-Admins also start the [Setup wizard](projekte#einrichtungs-assistent) here.
+Admins also start the [Setup wizard](einrichtungs-assistent) here.
+
+At the bottom is the collapsible hint **Subscription or API key?**: when an AI subscription is enough and when an API key is better (see [Subscription or API key?](abo-oder-api)).
 
 ## Key figures and «Measuring set up» {#kennzahlen-und-messen-eingerichtet}
 

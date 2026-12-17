@@ -22,7 +22,8 @@ das Werkzeug [Memory-Abgleich](werkzeug-memory) von den Rechnern der Entwickler 
 2. Text ändern und **Speichern**. Die vorherige Fassung bleibt unter **Frühere Fassungen** erhalten und lässt sich wiederherstellen.
 
 > [!HINWEIS]
-> Lesen und Bearbeiten steuert die [Teamrolle](teamrollen) (Seite «A.I Memory»). Den Abgleich mit Rechnern starten nur Admins.
+> Lesen und Bearbeiten steuert die [Teamrolle](teamrollen) (Seite «A.I Memory»). Den Abgleich mit Rechnern (Werkzeug `gildwerk_memory.py`) darf jedes Konto mit Schreibrecht auf diese Seite – auch mit dem
+> Schlüssel seines eigenen Agenten. Agenten-Schlüssel bekommen dabei nie Admin-Rechte.
 
 > [!HINWEIS]
 > **Im Menü:** Projekt › A.I Memory.

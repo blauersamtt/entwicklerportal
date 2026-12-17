@@ -5,7 +5,8 @@ reihenfolge: 3
 kurz: Profilbild, Profil, Kontakt mit Sichtbarkeit, Teamrolle, Passwort, Sprache und Design.
 stichworte: Konto, Profil, Profilbild, Avatar, Passwort ändern, Sprache, Design, hell, dunkel, Abmelden, Zeitzone, Kontakt
 ---
-Dein **Konto** erreichst du über dein Bild oben rechts. Hier stellst du alles ein, was nur dich betrifft.
+Dein **Konto** erreichst du über dein Bild oben rechts: Ein Klick öffnet ein kleines Menü mit **Konto und Profil**,
+**Meinen Agenten verbinden** (siehe [Agenten](agenten#verbinden)) und **Abmelden**. Im Konto stellst du alles ein, was nur dich betrifft.
 
 ![Die Konto-Seite](bild:konto)
 

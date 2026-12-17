@@ -6,7 +6,8 @@ Nur Zahlen verlassen den Rechner, keine Inhalte deiner Gespräche.
 
 **Wer braucht es:** jeder Entwickler mit KI-Abo, damit die Statistik zeigt, was die KIs im Projekt verbraucht haben.
 Es reicht dein eigener Schlüssel (kein Spielschlüssel): Die Zahlen zählen für dich und deine Teamrolle und erscheinen unter
-Statistik › KI-Nutzung. Mit `--abrechnung abo` oder `--abrechnung api` sagst du, ob du ein Abo hast oder nach Verbrauch bezahlst.
+Statistik › KI-Nutzung. Auch mit einem Agenten-Schlüssel zählen sie für **dich** (Person), nicht für den Agenten: Was ein
+Agent selbst verbraucht, melden Runner und Agent getrennt. Mit `--abrechnung abo` oder `--abrechnung api` sagst du, ob du ein Abo hast oder nach Verbrauch bezahlst.
 
 ## Was gelesen wird
 

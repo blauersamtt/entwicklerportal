@@ -1,0 +1,6 @@
+{
+  "name": "handoff",
+  "version": "0.2.1",
+  "description": "/handover writes a structured HANDOFF.md (goal, state, files, changes, failures, next steps); /pickup resumes from it in a fresh session. Shows how full the context is and can save and clear in one press.",
+  "types": "./types/index.d.ts"
+}

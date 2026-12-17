@@ -6,7 +6,8 @@ leave the computer, never the content of your conversations.
 
 **Who needs it:** every developer with an AI subscription, so the statistics show what the AIs used in the project.
 Your own key is enough (not a game key): the numbers count for you and your team role and appear under
-Statistics › AI usage. With `--abrechnung abo` or `--abrechnung api` you say whether you have a subscription or pay per use.
+Statistics › AI usage. Even with an agent key they count for **you** (the person), not for the agent: what an agent uses
+itself is reported separately by the runner and the agent. With `--abrechnung abo` or `--abrechnung api` you say whether you have a subscription or pay per use.
 
 ## What is read
 

@@ -10,6 +10,25 @@ a pickup on a computer plays and reports the results back.
 
 ![The A.I test player with jobs](bild:kitest)
 
+## First: connect the test player agent {#verbinden}
+
+Playing only happens when a **test player agent is connected**: the picker on a test rig with your game. As long as it
+does not report in, the page shows the card **1. Connect the test player agent** and locks **New job**, **Play now**,
+**Play on schedule** and **play automatically**. Reading reports always works.
+
+![The card «Connect the test player agent»](bild:kitest-verbinden)
+
+1. Install the [tools](werkzeuge) on the test rig.
+2. Start the picker permanently: `python tools/gildwerk_kitest.py --dauernd --cmd "<player command>"` (or `start-testspieler`).
+3. It reports every minute. After one minute at most, the top shows in green **connected: <name>, last seen …**.
+
+If it does not report for ten minutes, it counts as not connected again. The server then refuses new or released jobs
+(message «No test player agent connected»).
+
+> [!NOTE]
+> **Admins only: Queue anyway.** This lets you create and release jobs although nobody is playing right now. They wait
+> until a picker comes. Whether a subscription or an API key fits better: [Subscription or API key?](abo-oder-api)
+
 ## Creating a test job
 
 1. Open **A.I test player** and choose **New job**.

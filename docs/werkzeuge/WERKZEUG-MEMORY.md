@@ -5,7 +5,7 @@
 Portal gleich – in beide Richtungen. So wissen alle Agenten im Team dasselbe, und Menschen können das Gedächtnis im Portal
 lesen und korrigieren.
 
-**Wer braucht es:** jeder Entwickler mit Agenten. Es braucht den Schlüssel eines Admins.
+**Wer braucht es:** jeder Entwickler mit Agenten. Es braucht einen Agenten-Schlüssel eines Kontos mit der Seite **Memory** (kein Admin nötig).
 
 ## Wie abgeglichen wird
 
@@ -44,6 +44,6 @@ Automatisch beim Anmelden (gleicht jede Minute ab) oder `start-memory`. Nur anze
 | Ordner «Claude» fehlt | Claude Code hat für diesen Repo-Ordner noch kein Gedächtnis angelegt; das kommt von selbst. |
 | Meine Änderung im Portal wurde überschrieben | Die Datei wurde gleichzeitig auf dem Rechner geändert; die Portal-Fassung steht in der Geschichte der Datei. |
 | Alte Fassung zurückholen | `~/.gildwerk/memory-sicherung/` (auf dem Rechner) oder die Geschichte im Portal. |
-| «Fehler 403» | Der Schlüssel gehört keinem Admin. |
+| «Fehler 403» | Dem Konto fehlt die Seite Memory (Team › Rollen & Rechte) oder es ist ein Spielschlüssel. `python gildwerk.py pruefen` zeigt es. |
 
 [Zurück zur Übersicht](../ANLEITUNG-WERKZEUGE.md)

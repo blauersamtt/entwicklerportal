@@ -16,6 +16,12 @@ LANG_UI=""
 PROFIL=""
 OHNE_EINRICHTEN=0
 OHNE_DIENSTE=0
+UNBEAUFSICHTIGT=0
+P_URL=""
+P_PROJEKT=""
+P_NAME=""
+P_WERKZEUGE=""
+P_DIENSTE=""
 PROBE=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -23,6 +29,12 @@ while [ $# -gt 0 ]; do
     --profil|--profile) PROFIL="${2:-}"; shift ;;
     --ohne-einrichten) OHNE_EINRICHTEN=1 ;;
     --ohne-dienste) OHNE_DIENSTE=1 ;;
+    --unbeaufsichtigt|--unattended|--ja|--yes) UNBEAUFSICHTIGT=1 ;;
+    --url) P_URL="${2:-}"; shift ;;
+    --projekt|--project) P_PROJEKT="${2:-}"; shift ;;
+    --name) P_NAME="${2:-}"; shift ;;
+    --werkzeuge|--tools) P_WERKZEUGE="${2:-}"; shift ;;
+    --dienste|--services) P_DIENSTE="${2:-}"; shift ;;
     --probelauf|--dry-run) PROBE=1 ;;
     -h|--help|--hilfe) HILFE=1 ;;
     *) echo "Unbekannte Option / unknown option: $1"; exit 2 ;;
@@ -37,6 +49,7 @@ ok() { printf '  OK  %s\n' "$(t "$1" "$2")"; }
 warn() { printf '  !!  %s\n' "$(t "$1" "$2")"; }
 ask_yes() {
   local a
+  if [ "$UNBEAUFSICHTIGT" = 1 ] || [ ! -t 0 ]; then return 1; fi
   read -r -p "$(t "$1 (j/n) " "$2 (y/n) ")" a || a=""
   case "$a" in j*|J*|y*|Y*) return 0 ;; *) return 1 ;; esac
 }
@@ -44,8 +57,12 @@ ask_yes() {
 if [ "${HILFE:-0}" = 1 ]; then
   t "Gildwerk-Werkzeuge installieren:
   bash install.sh [--lang de|en] [--profil NAME] [--ohne-einrichten] [--ohne-dienste] [--probelauf]
+Ohne Fragen (Schluessel vorher in GILDWERK_KEY):
+  bash install.sh --unbeaufsichtigt --url https://portal.example.com [--projekt KURZNAME] [--werkzeuge runner,memory] [--dienste runner]
 Entfernen: bash uninstall.sh" "Install the Gildwerk tools:
   bash install.sh [--lang de|en] [--profil NAME] [--ohne-einrichten] [--ohne-dienste] [--probelauf]
+Without questions (key in GILDWERK_KEY first):
+  bash install.sh --unattended --url https://portal.example.com [--project SHORTNAME] [--tools runner,memory] [--services runner]
 Remove: bash uninstall.sh"
   exit 0
 fi
@@ -124,7 +141,17 @@ if [ "$OHNE_EINRICHTEN" = 1 ] || [ "$PROBE" = 1 ]; then
 else
   t "  Den Schluessel bekommst du im Portal unter «Anbindung» -> «Schluessel fuer Agenten erzeugen». Jeder Entwickler nimmt seinen eigenen." \
     "  You get the key in the portal under «Connection» -> «Create key for agents». Every developer uses their own."
-  "$PY" "$CFG_TOOL" --lang "$LANG_UI" "${PROF_ARGS[@]+"${PROF_ARGS[@]}"}" einrichten || { warn "Einrichten fehlgeschlagen." "Setup failed."; exit 1; }
+  EIN_ARGS=()
+  if [ "$UNBEAUFSICHTIGT" = 1 ]; then
+    if [ -z "$P_URL" ] && [ -z "${GILDWERK_URL:-}" ]; then warn "Ohne Fragen braucht es --url (oder GILDWERK_URL)." "Without questions --url (or GILDWERK_URL) is needed."; exit 1; fi
+    if [ -z "${GILDWERK_KEY:-}" ]; then warn "Ohne Fragen braucht es den Schluessel in GILDWERK_KEY." "Without questions the key is needed in GILDWERK_KEY."; exit 1; fi
+    EIN_ARGS+=(--ja)
+  fi
+  [ -n "$P_URL" ] && EIN_ARGS+=(--url "$P_URL")
+  [ -n "$P_PROJEKT" ] && EIN_ARGS+=(--project "$P_PROJEKT")
+  [ -n "$P_NAME" ] && EIN_ARGS+=(--name "$P_NAME")
+  [ -n "$P_WERKZEUGE" ] && EIN_ARGS+=(--werkzeuge "$P_WERKZEUGE")
+  "$PY" "$CFG_TOOL" --lang "$LANG_UI" "${PROF_ARGS[@]+"${PROF_ARGS[@]}"}" einrichten "${EIN_ARGS[@]+"${EIN_ARGS[@]}"}" || { warn "Einrichten fehlgeschlagen." "Setup failed."; exit 1; }
   "$PY" "$CFG_TOOL" --lang "$LANG_UI" "${PROF_ARGS[@]+"${PROF_ARGS[@]}"}" pruefen || warn "Verbindungstest fehlgeschlagen: Adresse und Schluessel pruefen." "Connection test failed: check address and key."
 fi
 
@@ -181,7 +208,11 @@ else
     case " $CONFIGURED " in *" $tool "*) ;; *) continue ;; esac
     once=0; when="$(t "beim Anmelden, dauernd" "at login, continuously")"
     [ "$tool" = "ki-verbrauch" ] && { once=1; when="$(t "stuendlich" "hourly")"; }
-    ask_yes "  «$tool» automatisch starten ($when)?" "  Start «$tool» automatically ($when)?" || continue
+    if [ "$UNBEAUFSICHTIGT" = 1 ]; then
+      case ",$P_DIENSTE," in *",$tool,"*) ;; *) continue ;; esac
+    else
+      ask_yes "  «$tool» automatisch starten ($when)?" "  Start «$tool» automatically ($when)?" || continue
+    fi
     if [ "$OS" = "Darwin" ]; then make_launchd "$tool" "$once"
     elif command -v systemctl >/dev/null 2>&1; then make_systemd "$tool" "$once"
     else warn "Weder systemd noch launchd gefunden: bitte $BASE/start-$tool.sh selbst beim Start ausfuehren." "Neither systemd nor launchd found: please run $BASE/start-$tool.sh at startup yourself."; continue; fi
@@ -195,13 +226,13 @@ fi
 echo
 t "=== Fertig ===" "=== Done ==="
 t "So siehst du, dass es laeuft:
-  - Verbindung:       $BASE/start-pruefen.sh   (zeigt «Alles bereit.»)
+  - Verbindung:       $BASE/start-pruefen.sh   (zeigt je Werkzeug OK oder was fehlt)
   - Von Hand starten: $BASE/start-runner.sh (usw.)
   - Dienste Linux:    systemctl --user status 'gildwerk-*'
   - Dienste macOS:    launchctl list | grep gildwerk
   - Protokolle:       $LOGS/<werkzeug>.log
 Entfernen: bash $BASE/uninstall.sh" "How to see that it runs:
-  - Connection:       $BASE/start-pruefen.sh   (shows «All set.»)
+  - Connection:       $BASE/start-pruefen.sh   (shows OK per tool or what is missing)
   - Start by hand:    $BASE/start-runner.sh (etc.)
   - Services Linux:   systemctl --user status 'gildwerk-*'
   - Services macOS:   launchctl list | grep gildwerk

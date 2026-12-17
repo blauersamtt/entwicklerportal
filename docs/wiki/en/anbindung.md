@@ -2,19 +2,30 @@
 titel: Connection (step-by-step wizard)
 thema: agenten
 reihenfolge: 5
-kurz: Connect the game and AI agents to the project in four steps – the portal recognizes finished steps by itself.
-stichworte: connection, game key, reporting feature, connect, download tools, MCP, wizard
+kurz: Connect the game and AI agents to the project in six steps – the portal recognizes finished steps by itself.
+stichworte: connection, game key, reporting feature, connect, download tools, MCP, wizard, extensions, handoff
 ---
-The **Connection** page guides you in four steps through everything that connects the project to the outside world. The portal
+The **Connection** page guides you in six steps through everything that connects the project to the outside world. The portal
 ticks the boxes itself; only the next open step is expanded.
 
-![The connection page with four steps](bild:anbindung)
+![The connection page with its steps](bild:anbindung)
 
-1. **Create game key**: this allows your game to send bugs and ideas to this project.
+1. **Create game key**: this allows your game to send bugs and ideas to this project. The key you just created then appears
+   right away in the job and the PowerShell test of step 2, and the step shows "done" at once.
 2. **Build the reporting feature into the game**: choose your engine, copy the ready-made job (prompt) and let Claude Code or Codex
    build it in; sample code and a PowerShell test are included. Details: [Connect the game](spiel-anbinden).
-3. **Connect AI agents**: every developer connects their own agents with their own key (see [Agents](agenten)). This is also where you find the MCP address and the commands for Claude Code and the Chief CLI.
+3. **Connect AI agents**: every developer connects their own agents with their own key. Fastest with the button
+   **Connect my agent** (see [Connect your own agent](agenten#verbinden)). This is also where you find the MCP address and the
+   commands for Claude Code and the Chief CLI.
 4. **Install tools**: download the packages for Windows and for Mac/Linux with installer (see [Tools](werkzeuge)).
+5. **Set up measuring**: play time, AI usage, working time and expenses (see [below](#messen-einrichten)).
+6. **More AI access** (admins only): ChatGPT, Gemini, Claude Desktop … (see [below](#ki-zugaenge)).
+
+Below follows the card [Recommended extensions](#erweiterungen).
+
+> [!TIP]
+> Below it the hint **Subscription or API key?** explains which way fits which task – e.g. an API key for the
+> [overall picture](gesamtbild). More: [Subscription or API key?](abo-oder-api).
 
 > [!WARNING]
 > The game key may only send reports (bugs, ideas, crashes, play time). Even so: never write it into the source code or into
@@ -57,3 +68,23 @@ Step 5 of the Connection sets up what the [Cockpit](cockpit#kennzahlen) and the 
 4. **Expenses**: only with the «Finance» right (see [Expenses and budget](ausgaben-budget)).
 
 A checklist shows what already arrives.
+
+## Recommended extensions {#erweiterungen}
+
+![The card Recommended extensions](bild:erweiterungen)
+
+The card **Recommended extensions** is below the steps. It holds the **Handoff mod for Claude Code**: when a session ends,
+it writes a `HANDOFF.md` with the state of work (goal, done, open, decisions, pitfalls, next step). The next session – or
+another agent – continues right there.
+
+1. **Download ZIP** (also included in the tool packages for Windows and Linux/Mac, folder `extras/handoff-mod`).
+2. Unpack the ZIP and run the commands shown in the terminal (**Copy commands**).
+3. Work as usual. Before stopping run `python gildwerk.py uebergabe` – the handover then appears in the portal under
+   [Handovers](changelog-uebergaben#handoff).
+
+**"Handover" rule in the instruction files** (only admins change it, on from the start): it is part of CLAUDE.md and AGENTS.md
+and tells the agents to write a HANDOFF.md before stopping, report it and ask for a handover for them at the start.
+
+> [!NOTE]
+> The handoff mod comes from the Gildwerk team and is kept unchanged in the folder `extras/handoff-mod`. It does not come with a licence
+> yet; until that is settled it is marked as an add-on and not part of Gildwerk itself.

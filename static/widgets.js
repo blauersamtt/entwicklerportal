@@ -1,4 +1,4 @@
-// Dominion - Entwicklerportal: zwei Schaubausteine als reines JavaScript (ohne React, ohne Bauschritt).
+// Gildwerk: zwei Schaubausteine als reines JavaScript (ohne React, ohne Bauschritt).
 // k9Peak: leuchtende Karte mit Verlaufslinie und Spitzenwert (nach «Peak Chart», Louis Studios).
 // k9Skyline: Jahresraster, das sich zur 3D-Skyline aufklappt (nach «Contribution Skyline»).
 (() => {

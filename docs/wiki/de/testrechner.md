@@ -24,7 +24,9 @@ das Spiel im Testmodus), liest Messpunkte aus der Ausgabe und schickt sie ans Po
 «So meldet ein Testrechner», welche Angaben möglich sind.
 
 > [!HINWEIS]
-> Melden darf nur ein Schlüssel eines Admins. Spielschlüssel haben keinen Zugriff.
+> Melden darf jeder Schlüssel eines Kontos mit Schreibrecht auf die Seite «Testrechner» – auch der Schlüssel des eigenen
+> Agenten. Prüfen: `python gildwerk_config.py pruefen` zeigt je Werkzeug, ob es mit dem Schlüssel geht. Testrechner löschen
+> dürfen nur Admins. Spielschlüssel haben keinen Zugriff.
 
 > [!HINWEIS]
 > **Im Menü:** Entwicklung › Testen [+] › Testrechner.

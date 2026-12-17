@@ -1,14 +1,24 @@
 ---
-titel: Teamrollen und Rechte
+titel: Rollen & Rechte
 thema: team
 reihenfolge: 2
-kurz: Rollen wie Story, Art oder QA bündeln Seitenrechte; ein Konto kann mehrere Rollen haben.
-stichworte: Teamrolle, Rolle, Rechte, Seitenrechte, Matrix, lesen, bearbeiten, Zusatzrecht, Storybauer, Builds, Projekte verwalten, angepasst
+kurz: Wer sieht was? Admin darf alles; Teamrollen wie Story, Art oder QA bündeln Seitenrechte – mit Matrix für alle Rollen auf einen Blick.
+stichworte: Rollen & Rechte, Wer sieht was, Admin, Teamrolle, Rolle, Rechte, Seitenrechte, Matrix, lesen, bearbeiten, Zusatzrecht, Storybauer, Builds, Projekte verwalten, angepasst
 ---
 Eine **Teamrolle** bündelt Rechte: welche Seiten jemand sieht und wo er nur lesen oder auch bearbeiten darf. Statt bei jeder
 Person einzeln Häkchen zu setzen, gibst du ihr eine Rolle.
 
-![Die Teamrollen mit der Rechte-Matrix](bild:teamrollen)
+![Rollen & Rechte mit der Matrix «Wer sieht was?»](bild:teamrollen)
+
+## Wer sieht was? Die Matrix
+
+Unter **Team › Rollen & Rechte** steht oben die Matrix: **Zeilen sind Seiten, Spalten sind Teamrollen**. Ein Klick auf eine
+Zelle schaltet weiter: **nicht sichtbar → lesen → bearbeiten**. Darunter stehen die Zusatzrechte als Häkchen. Die Spalte
+**Admin** ist fest: Admins dürfen immer alles, auch Team, Rechte und Einstellungen. Ein Konto mit mehreren Rollen bekommt
+jeweils das Höchste. Änderungen gelten sofort für alle Konten mit dieser Rolle.
+
+Einzelnen Personen gibst du ihre Rollen auf der Seite [Team](team) mit **Rolle & Rechte**. Dort führt auch der Satz
+**Was darf welche Rolle? → Rollen & Rechte** hierher.
 
 ## Vorgaben
 
@@ -17,7 +27,7 @@ Marketing, Betrieb**. Du kannst sie ändern, löschen oder eigene anlegen.
 
 ## Eine Rolle bearbeiten (Admins)
 
-1. **Team** öffnen und den Reiter **Teamrollen** wählen.
+1. **Team** öffnen und den Reiter **Rollen & Rechte** wählen.
 2. Bei einer Rolle **Bearbeiten** klicken (oder **Neue Teamrolle**).
 3. Name, Beschreibung, Farbe und Symbol wählen.
 4. In der **Matrix** je Seite **aus**, **lesen** oder **bearbeiten** setzen. «Alle bearbeiten / lesen / aus» setzt alles auf einmal.
@@ -42,7 +52,8 @@ ausdrücklich auf **lesen** oder **bearbeiten** stehen. Ein Hinweis unter der Ma
 ## Mehrere Rollen und «angepasst»
 
 - Ein Konto kann **mehrere Rollen** haben, z. B. Art und QA. Es gilt die Summe; «bearbeiten» schlägt «lesen».
-- **Angepasst**: eigene Auswahl statt Rolle. Rollenänderungen wirken dann nicht auf dieses Konto.
+- **Angepasst**: eigene Auswahl statt Rolle – nur für Ausnahmen, darum im Dialog zugeklappt. Rollenänderungen wirken dann nicht auf dieses Konto.
+- **Admin** ist keine Teamrolle, sondern der erste Chip bei jeder Person. Der letzte Admin lässt sich nicht entfernen oder sperren.
 
 > [!HINWEIS]
 > Rechte gelten überall – auch für API- und Agenten-Schlüssel des Kontos. Ein Agent kann nie mehr als sein Besitzer und hat

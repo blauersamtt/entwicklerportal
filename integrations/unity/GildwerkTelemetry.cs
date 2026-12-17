@@ -1,14 +1,23 @@
 // Gildwerk telemetry for Unity (2019.4+). Put it on one GameObject in your first scene (next to GildwerkReport, if used).
 // Measures play time per session and reports it to the portal: start, a heartbeat every minute, end, and - at the next
-// start - a crash if the last session did not end cleanly. Without network the reports wait in a queue file.
+// start - a crash if the last session did not end cleanly.
+// Time comes from a wall clock (Stopwatch), independent of frame rate and Time.timeScale. Time.timeScale == 0 (the usual
+// pause), SetPaused(true) and an inactive window count as open, not as played. Loading screens count; gaps longer than
+// 5 minutes (standby, debugger) are not counted.
+// Reports are sent one after another, in order. Without network they wait in memory and in a queue file. On quit the end
+// report is saved first and then sent (at most 2 seconds); if the portal is not reachable it follows at the next start.
 // Key: the one GildwerkReport stored when the player linked the game (PlayerPrefs "gildwerk.key"); for internal test
 // builds you may enter the restricted GAME key of the project below. Never put any other key into a game.
-// Privacy: GildwerkTelemetry.SetEnabled(false) (e.g. from your options menu) sends nothing and deletes the queue.
+// Without a key nothing is sent and nothing is queued on disk; reports of the running session wait in memory until a key
+// exists (e.g. the player links the game with F8).
+// Privacy: GildwerkTelemetry.Instance.SetEnabled(false) (e.g. from your options menu) sends nothing more and deletes the
+// queue; SetEnabled(true) starts a new session.
 // Written in plain C# 5 so it also compiles with old toolchains.
 
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using UnityEngine;
@@ -33,18 +42,29 @@ public class GildwerkTelemetry : MonoBehaviour
 
     const string PrefKey = "gildwerk.key", PrefName = "gildwerk.name", PrefOn = "gildwerk.telemetry";
     const int QueueMax = 200;
+    const double MaxGap = 300.0;       // longer gaps are not counted
+    const double RetrySeconds = 15.0;  // after a network error
+    const double QuitBudget = 2.0;     // the end report may delay quitting at most this long
+
+    class Item { public int id; public string path, body; }
 
     static GildwerkTelemetry instance;
+    static readonly Stopwatch clock = Stopwatch.StartNew();
     string session = "";
-    float played, opened, nextBeat;
-    int errors, matches;
-    bool sending, quitting;
+    double played, opened, nextBeat, lastClock, retryAt;
+    int errors, matches, nextId = 1, inFlight;
+    bool paused, quitting, started;
+    readonly List<Item> outbox = new List<Item>();
+    UnityWebRequest current;
 
     public static GildwerkTelemetry Instance { get { return instance; } }
+    public int PlayedSeconds { get { return (int)played; } }
+    public int OpenSeconds { get { return (int)opened; } }
+    public string Session { get { return session; } }
 
-    string Api(string path) { return portalUrl.TrimEnd('/') + "/api/" + path; }
     string QueueFile { get { return Path.Combine(Application.persistentDataPath, "gildwerk_queue.jsonl"); } }
     string MarkerFile { get { return Path.Combine(Application.persistentDataPath, "gildwerk_session.json"); } }
+    static double Now { get { return clock.Elapsed.TotalSeconds; } }
 
     public bool Enabled { get { return PlayerPrefs.GetInt(PrefOn, telemetryDefault ? 1 : 0) == 1; } }
 
@@ -52,6 +72,14 @@ public class GildwerkTelemetry : MonoBehaviour
     {
         string k = PlayerPrefs.GetString(PrefKey, "");
         return string.IsNullOrEmpty(k) ? gameKey : k;
+    }
+
+    string BaseUrl()
+    {
+        string u = (portalUrl ?? "").Trim().TrimEnd('/');
+        if (u.EndsWith("/api")) u = u.Substring(0, u.Length - 4);
+        if (u.StartsWith("https://") || u.StartsWith("http://localhost") || u.StartsWith("http://127.0.0.1") || u.StartsWith("http://[::1]")) return u;
+        return "";  // placeholder, empty or plain http to another host: nothing is sent
     }
 
     void Awake()
@@ -62,44 +90,101 @@ public class GildwerkTelemetry : MonoBehaviour
         Application.logMessageReceived += OnLog;
     }
 
-    void OnDestroy() { Application.logMessageReceived -= OnLog; }
+    void OnDestroy()
+    {
+        Application.logMessageReceived -= OnLog;
+        if (instance == this) instance = null;
+    }
 
     void Start()
     {
+        started = true;
+        lastClock = Now;
         if (!Enabled) return;
+        LoadQueue();
         if (File.Exists(MarkerFile))
         {
             string old = "";
             try { old = File.ReadAllText(MarkerFile); } catch (Exception) { }
-            if (old.Length > 2) StartCoroutine(Post("game/session", old.Replace("\"state\":\"beat\"", "\"state\":\"crash\"")));
+            if (old.Length > 2) Send("game/session", old.Replace("\"state\":\"beat\"", "\"state\":\"crash\""));
         }
+        StartSession();
+    }
+
+    void StartSession()
+    {
         session = Guid.NewGuid().ToString("N");
-        played = opened = 0f;
-        nextBeat = beatSeconds;
-        StartCoroutine(Post("game/session", Body("start")));
+        played = opened = 0;
+        errors = matches = 0;
+        nextBeat = Math.Max(beatSeconds, 10f);
+        lastClock = Now;
+        Send("game/session", Body("start"));
         WriteMarker();
+    }
+
+    void Advance()
+    {
+        double now = Now, step = now - lastClock;
+        lastClock = now;
+        if (step < 0 || step > MaxGap) step = 0;
+        opened += step;
+        if (!paused && (Application.isFocused || Application.isBatchMode) && Time.timeScale > 0f) played += step;
     }
 
     void Update()
     {
-        if (string.IsNullOrEmpty(session)) return;
-        float dt = Time.unscaledDeltaTime;
-        opened += dt;
-        if (Application.isFocused && Time.timeScale > 0f) played += dt;
-        if (opened >= nextBeat)
+        if (string.IsNullOrEmpty(session)) lastClock = Now;
+        else
         {
-            nextBeat = opened + beatSeconds;
-            WriteMarker();
-            if (Enabled) StartCoroutine(Post("game/session", Body("beat")));
+            Advance();
+            if (opened >= nextBeat)
+            {
+                nextBeat = opened + Math.Max(beatSeconds, 10f);
+                WriteMarker();
+                if (Enabled) Send("game/session", Body("beat"));
+                if (outbox.Count > 1) SaveQueue();  // a backlog is waiting (no network or no key yet): keep it on disk
+            }
         }
+        Pump();
+    }
+
+    void OnApplicationPause(bool pause)
+    {
+        // Mobile: the system may end the app in the background without a quit; keep everything on disk.
+        if (pause && !string.IsNullOrEmpty(session)) { Advance(); WriteMarker(); SaveQueue(); }
     }
 
     void OnApplicationQuit()
     {
-        if (string.IsNullOrEmpty(session) || quitting) return;
+        if (quitting) return;
         quitting = true;
-        if (Enabled) SendNow("game/session", Body("end"));
+        if (!string.IsNullOrEmpty(session) && Enabled)
+        {
+            Advance();
+            outbox.Add(new Item { id = nextId++, path = "game/session", body = Body("end") });
+        }
+        session = "";
+        SaveQueue();  // first on disk: whatever does not arrive below follows at the next start
         try { File.Delete(MarkerFile); } catch (Exception) { }
+        // There is no next frame: send synchronously, one after another, for at most two seconds.
+        double until = Now + QuitBudget;
+        if (current != null)
+        {
+            while (!current.isDone && Now < until) System.Threading.Thread.Sleep(10);
+            if (current.isDone) Finish(inFlight, Retry(current));
+        }
+        while (outbox.Count > 0 && Now < until && Key().Length > 0 && BaseUrl().Length > 0)
+        {
+            Item it = outbox[0];
+            UnityWebRequest req = Request(it.path, it.body, Math.Max(1, (int)(until - Now)));
+            req.SendWebRequest();
+            while (!req.isDone && Now < until) System.Threading.Thread.Sleep(10);
+            bool retry = !req.isDone || Retry(req);
+            req.Dispose();
+            if (retry) break;
+            outbox.RemoveAt(0);
+            SaveQueue();
+        }
     }
 
     void OnLog(string condition, string stack, LogType type)
@@ -110,20 +195,32 @@ public class GildwerkTelemetry : MonoBehaviour
     // ---------- public API
     public void MatchDone() { matches++; }
 
+    public void ErrorHappened() { errors++; }
+
+    /// <summary>Pause menu without Time.timeScale = 0: time counts as open, not as played.</summary>
+    public void SetPaused(bool on) { paused = on; }
+
     public void ReportEvent(string name, float value)
     {
         if (!Enabled || string.IsNullOrEmpty(session)) return;
-        string body = "{\"session\":" + Q(session) + ",\"events\":[{\"name\":" + Q(name.Length > 40 ? name.Substring(0, 40) : name) + ",\"value\":" + Num(value) + "}]}";
-        StartCoroutine(Post("game/events", body));
+        Send("game/events", "{\"session\":" + Q(session) + ",\"events\":[{\"name\":" + Q(name.Length > 40 ? name.Substring(0, 40) : name) + ",\"value\":" + Num(value) + "}]}");
     }
 
     public void SetEnabled(bool on)
     {
+        bool wasOn = Enabled;
         PlayerPrefs.SetInt(PrefOn, on ? 1 : 0);
         PlayerPrefs.Save();
         if (!on)
         {
+            // Nothing more leaves the game; the portal keeps the session as "running" with the last heartbeat.
+            outbox.Clear();
+            session = "";
             try { File.Delete(QueueFile); File.Delete(MarkerFile); } catch (Exception) { }
+        }
+        else if (!wasOn && started && string.IsNullOrEmpty(session) && !quitting)  // before Start(), Start() opens the session
+        {
+            StartSession();
         }
     }
 
@@ -152,84 +249,100 @@ public class GildwerkTelemetry : MonoBehaviour
         try { File.WriteAllText(MarkerFile, Body("beat")); } catch (Exception) { }
     }
 
-    void Enqueue(string path, string body)
+    void Send(string path, string body)
+    {
+        outbox.Add(new Item { id = nextId++, path = path, body = body });
+        int keep = inFlight != 0 ? 1 : 0;  // never drop the request that is on its way
+        while (outbox.Count > QueueMax) outbox.RemoveAt(keep);
+        Pump();
+    }
+
+    void Pump()
+    {
+        if (inFlight != 0 || quitting || outbox.Count == 0 || Now < retryAt) return;
+        if (Key().Length == 0 || BaseUrl().Length == 0) return;  // waits in memory until a key exists
+        StartCoroutine(SendItem(outbox[0]));
+    }
+
+    IEnumerator SendItem(Item it)
+    {
+        inFlight = it.id;
+        UnityWebRequest req = Request(it.path, it.body, 10);
+        current = req;
+        yield return req.SendWebRequest();
+        if (current != req) yield break;  // already handled while quitting
+        current = null;
+        bool retry = Retry(req);
+        req.Dispose();
+        Finish(it.id, retry);
+        Pump();
+    }
+
+    void Finish(int id, bool retry)
+    {
+        inFlight = 0;
+        current = null;
+        if (retry)
+        {
+            retryAt = Now + RetrySeconds;
+            SaveQueue();
+            return;
+        }
+        int i = outbox.FindIndex(x => x.id == id);
+        if (i >= 0) outbox.RemoveAt(i);
+        if (outbox.Count == 0 || File.Exists(QueueFile)) SaveQueue();  // keep the copy on disk in step
+    }
+
+    void LoadQueue()
     {
         try
         {
-            File.AppendAllText(QueueFile, path + "\t" + body + "\n");
-            string[] lines = File.ReadAllLines(QueueFile);
-            if (lines.Length > QueueMax)
+            if (!File.Exists(QueueFile)) return;
+            foreach (string line in File.ReadAllLines(QueueFile))
             {
-                string[] keep = new string[QueueMax];
-                Array.Copy(lines, lines.Length - QueueMax, keep, 0, QueueMax);
-                File.WriteAllLines(QueueFile, keep);
+                int tab = line.IndexOf('\t');
+                if (tab < 1 || tab + 1 >= line.Length || line[tab + 1] != '{') continue;
+                outbox.Add(new Item { id = nextId++, path = line.Substring(0, tab), body = line.Substring(tab + 1) });
             }
+            while (outbox.Count > QueueMax) outbox.RemoveAt(0);
         }
         catch (Exception) { }
     }
 
-    IEnumerator Flush()
+    void SaveQueue()
     {
-        if (sending || !File.Exists(QueueFile)) yield break;
-        sending = true;
-        string[] lines;
-        try { lines = File.ReadAllLines(QueueFile); File.Delete(QueueFile); }
-        catch (Exception) { sending = false; yield break; }
-        var left = new List<string>();
-        foreach (string line in lines)
+        try
         {
-            int tab = line.IndexOf('\t');
-            if (tab < 1) continue;
-            if (left.Count > 0) { left.Add(line); continue; }
-            UnityWebRequest req = Request(line.Substring(0, tab), line.Substring(tab + 1));
-            yield return req.SendWebRequest();
-            if (Retry(req)) left.Add(line);
-            req.Dispose();
+            if (outbox.Count == 0 || Key().Length == 0 || !Enabled)
+            {
+                // Without a key nothing is kept on disk: reports of an unlinked game are not collected.
+                if (File.Exists(QueueFile)) File.Delete(QueueFile);
+                return;
+            }
+            var lines = new string[outbox.Count];
+            for (int i = 0; i < outbox.Count; i++) lines[i] = outbox[i].path + "\t" + outbox[i].body;
+            File.WriteAllLines(QueueFile, lines);
         }
-        foreach (string line in left) Enqueue(line.Substring(0, line.IndexOf('\t')), line.Substring(line.IndexOf('\t') + 1));
-        sending = false;
+        catch (Exception) { }
     }
 
-    UnityWebRequest Request(string path, string body)
+    UnityWebRequest Request(string path, string body, int timeout)
     {
-        var req = new UnityWebRequest(Api(path), "POST");
+        var req = new UnityWebRequest(BaseUrl() + "/api/" + path, "POST");
         req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
         req.downloadHandler = new DownloadHandlerBuffer();
         req.SetRequestHeader("Content-Type", "application/json");
         req.SetRequestHeader("X-Api-Key", Key());
         if (project.Length > 0) req.SetRequestHeader("X-K9-Project", project);
-        req.timeout = 10;
+        req.timeout = timeout;
         return req;
     }
 
-    // true = try again later (no network or server error); 4xx = rejected for good
+    // true = try again later (no network or server error); 4xx = rejected for good (bad data does not get better)
     static bool Retry(UnityWebRequest req)
     {
         long code = req.responseCode;
         return code == 0 || code == 429 || code >= 500;
-    }
-
-    IEnumerator Post(string path, string body)
-    {
-        if (string.IsNullOrEmpty(Key())) yield break;
-        UnityWebRequest req = Request(path, body);
-        yield return req.SendWebRequest();
-        bool retry = Retry(req);
-        req.Dispose();
-        if (retry) Enqueue(path, body);
-        else StartCoroutine(Flush());
-    }
-
-    // On quit there is no next frame: send synchronously for at most two seconds, otherwise queue it.
-    void SendNow(string path, string body)
-    {
-        if (string.IsNullOrEmpty(Key())) return;
-        UnityWebRequest req = Request(path, body);
-        UnityWebRequestAsyncOperation op = req.SendWebRequest();
-        DateTime until = DateTime.UtcNow.AddSeconds(2);
-        while (!op.isDone && DateTime.UtcNow < until) System.Threading.Thread.Sleep(20);
-        if (!op.isDone || Retry(req)) Enqueue(path, body);
-        req.Dispose();
     }
 
     static string Num(float v) { return v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture); }

@@ -4,7 +4,7 @@
 page: status, duration, frames per second, units, stalls and counted errors. At the end it reports «fertig» (done),
 «fehler» (error) or «abgebrochen» (aborted).
 
-**Who needs it:** whoever runs performance or endurance tests. It needs the key of an admin.
+**Who needs it:** whoever runs performance or endurance tests. It needs an agent key of an account with the **Test rig** page (no admin needed).
 
 ## Requirements
 
@@ -64,7 +64,7 @@ Own scripts can also report single steps: `melden --name night1 --status laeuft`
 
 | What you see | What to do |
 |---|---|
-| Run does not show in the portal | Key of an admin? Run `start-pruefen`. With `--dry-run` nothing is reported on purpose. |
+| Run does not show in the portal | Does the account have the Test rig page? Run `start-pruefen`. With `--dry-run` nothing is reported on purpose. |
 | «Portal: reports switched off for this run» | The connection was lost; the test still runs to the end, the result is shown in the window. |
 | No measurements | Does the game write lines with `fps=`? Check with `auswerten <file>`. Is the log file where you said? |
 | «--name: letters, digits …» | Name of the run without spaces or special characters. |

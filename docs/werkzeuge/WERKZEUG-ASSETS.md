@@ -21,6 +21,16 @@ Dann wirklich hochladen (ohne `--dry-run`). Weitere Optionen:
 
 Die Werkzeuge lesen Adresse und Schlüssel aus deinen Einstellungen (`~/.gildwerk/config.json`).
 
+**Asset-Werkstatt:** Eine einzelne Datei geht als neue Fassung eines Werkstatt-Assets hoch – Konzeptbilder mit der Ansicht als
+Bezeichnung, 3D-Modelle (FBX, GLB, OBJ) ohne:
+
+```
+python ~/.gildwerk/werkzeuge/gildwerk.py assets push vorne.png --werkstatt 12 --label vorne --job 34
+python ~/.gildwerk/werkzeuge/gildwerk.py assets push anker.fbx --werkstatt 12 --job 35
+```
+
+Die Nummern stehen im Werkstatt-Auftrag. Mehr im Wiki-Artikel «Asset-Werkstatt».
+
 ## So siehst du, dass es läuft
 
 1. Der Probelauf zeigt «würde hochladen (neu): …» für jede neue Datei.

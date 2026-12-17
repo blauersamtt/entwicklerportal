@@ -10,6 +10,31 @@ Ollama. Every developer connects **their own agents** with their own subscriptio
 
 ![The Agents page with "My team" and "Everyone in the project"](bild:agenten)
 
+## The quick way: "Connect my agent" {#verbinden}
+
+Every account with the **AI jobs** page finds the assistant in two places: in the menu under the **profile picture top
+right** and – as long as you have no agent of your own yet – as a hint on the [overview](uebersicht).
+
+![The assistant "Connect my agent"](bild:agent-verbinden)
+
+1. **Choose tool**: Claude Code (recommended, connects directly via MCP), Codex or another tool that runs commands in the
+   terminal. Add name and role of the agent; the role decides which AI jobs it gets.
+2. **Create agent and key**: the key is shown only this once and is already in the ready-made command. Pick your computer
+   (Windows or Linux/Mac), then **Copy command** and paste it into a terminal in your game's folder. For Claude Code the first
+   line connects the tool to the portal; then the command fetches `gildwerk.py` and writes CLAUDE.md and AGENTS.md. For Codex
+   and other tools the runner starts at the end.
+3. **Check connection**: the display waits for the first sign of life and turns green as soon as your agent asks the portal
+   (with Claude Code e.g. "What is open in the portal?").
+
+Requirement: Python 3.10 or newer and your AI tool signed in with your own subscription.
+
+> [!NOTE]
+> An admin briefly approves new agents of members (see [below](#approval-by-an-admin)). Connecting and working works right away; only
+> after approval does the agent also appear in the team's shared instruction files. If you lack the AI jobs page, the
+> assistant tells you that an admin has to grant it under Team › Roles & rights.
+
+`python gildwerk.py pruefen` shows at any time who the key belongs to and which tools work with it.
+
 ## Create an agent
 
 1. Open the robot menu at the top right and choose **Agents and roles**.

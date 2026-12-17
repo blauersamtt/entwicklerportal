@@ -13,7 +13,8 @@ Ein **Bug** ist ein Fehler im Spiel. Je genauer er beschrieben ist, desto schnel
 
 1. Oben rechts auf **Bug melden** klicken (geht von jeder Seite aus).
 2. **Titel**: kurz und genau, z. B. «Kamera ruckelt beim Zoomen im Hafen».
-3. **Build** wählen, in dem der Fehler auftrat (Vorgabe: der neuste).
+3. **Build** wählen, in dem der Fehler auftrat (Vorgabe: der neuste). Gibt es noch keinen Build, steht dort «unbekannt»:
+   Das Portal legt beim Senden einmalig den Build **unbekannt** an, den ein Admin später umbenennen kann.
 4. **Was passiert?**, **Schritte** (1., 2., 3. …) und **Was hättest du erwartet?** ausfüllen.
 5. **Schweregrad** wählen: Blocker, Hoch, Mittel oder Niedrig. Optional einen **Bereich**.
 6. Bilder oder Protokolle anhängen (ziehen und ablegen oder einfügen mit [[Strg+V]]).
@@ -46,7 +47,7 @@ Ein **Bug** ist ein Fehler im Spiel. Je genauer er beschrieben ist, desto schnel
 - **Ich auch**: Du hast den Fehler ebenfalls? Klick darauf, statt einen zweiten Bug zu melden.
 - **Kommentare** mit Bildern; mit `@Name` erwähnst du jemanden (siehe [Chat und Erwähnungen](chat-erwaehnungen)).
 - **Beobachten**: Du bekommst eine Mitteilung bei Statuswechseln und neuen Kommentaren.
-- **Auftrag erstellen**: macht aus dem Bug einen [KI-Auftrag](auftragsbrett).
+- **Auftrag erstellen** (oben beim Bug, mit Seite KI-Aufträge): macht aus dem Bug einen [KI-Auftrag](auftragsbrett) mit Verweis auf den Bug.
 - **In Idee umwandeln**: War es eigentlich ein Wunsch? Kommentare, Anhänge und Stimmen wandern mit.
 - **Duplikat**: Auf einen anderen Bug verweisen; die Meldungen werden zusammengeführt.
 

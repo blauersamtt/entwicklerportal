@@ -10,9 +10,10 @@ kurzer Text, senden. Das Spiel verbindet sich einmalig über den Browser mit dem
 | `godot/` | `gildwerk_report.gd`: Autoload für Godot 4 (HTTPRequest, Viewport-Bild, Fenster aus Bordmitteln). |
 | `prompts.json` | Die Aufträge unten als Daten; das Portal zeigt sie mit Adresse und Schlüssel ausgefüllt an. |
 
-**Wichtig:** Die Vorlagen sind nicht kompiliert und nicht in einer Engine ausprobiert. Sie folgen der Unreal-Fassung, die im Spiel
-«Dominion» läuft, sind aber neu geschrieben. Am einfachsten lässt man sie per Auftrag (unten) einbauen; Claude Code oder Codex
-kompiliert dann im eigenen Projekt und behebt, was nicht passt.
+**Wichtig:** Geprüft (Dezember 2026) in Unreal 5.8 und 5.9 (Editor und gepacktes Spiel), Godot 4.8 und Unity 6000.7
+(Windows-Player). Jedes Spiel ist anders: Am einfachsten lässt man sie per Auftrag (unten) einbauen; Claude Code oder Codex
+kompiliert dann im eigenen Projekt und behebt, was nicht passt. Ein Beispiel für die Unreal-`Build.cs` und `DefaultGame.ini` liegt in
+`unreal/GildwerkExample.Build.cs.txt`. Unreal: `PortalUrl` in `DefaultGame.ini` immer in Anführungszeichen schreiben.
 
 ## Schnittstelle
 
@@ -71,7 +72,7 @@ Bau in dieses Unreal-Engine-Projekt (UE5, C++) eine Meldefunktion für unser Ent
 
 Ziel: F8 im Spiel macht ein Bildschirmfoto und öffnet ein kleines Fenster, in dem man einen Bug oder eine Idee meldet. Ist das Spiel noch nicht verbunden, führt F8 zuerst durch das Verbinden im Browser. Abstürze der letzten Sitzung (Saved/Crashes/*/CrashContext.runtime-xml) gehen beim nächsten Start mit Absturz-Kennung ans Portal.
 
-Vorlage: Liegen dir die Dateien integrations/unreal/GildwerkReport.h und .cpp aus dem Gildwerk-Repo vor, übernimm sie als UGameInstanceSubsystem ins Spielmodul (API-Makro des Moduls ergänzen), sonst schreib sie nach dieser Beschreibung neu. In der Build.cs die Module HTTP, Json, JsonUtilities, Slate, SlateCore, InputCore und ImageCore ergänzen. Einstellungen in Config/DefaultGame.ini, Abschnitt [Gildwerk]: PortalUrl=<PORTAL_URL>, BuildLabel, Hotkey=F8, AutoSendCrashes=False. Danach das Projekt kompilieren und Fehler beheben.
+Vorlage: Liegen dir die Dateien integrations/unreal/GildwerkReport.h und .cpp aus dem Gildwerk-Repo vor, übernimm sie als UGameInstanceSubsystem ins Spielmodul (API-Makro des Moduls ergänzen), sonst schreib sie nach dieser Beschreibung neu. In der Build.cs die Module HTTP, Json, JsonUtilities, Slate, SlateCore, InputCore und ImageCore ergänzen. Einstellungen in Config/DefaultGame.ini, Abschnitt [Gildwerk]: PortalUrl="<PORTAL_URL>" (mit Anführungszeichen, sonst liest Unreal // als Kommentar und behält nur https:), BuildLabel, Hotkey=F8, AutoSendCrashes=False. Danach das Projekt kompilieren und Fehler beheben.
 
 Schnittstelle des Portals (Basis <PORTAL_URL>/api/, Kopfzeile «X-Api-Key: <Schlüssel>» bei POST und PUT):
 - POST game/report, JSON: title (3–160 Zeichen, Pflicht), description (bis 7000), steps, build (Name eines Builds im Portal, leer = neuster), severity (blocker|hoch|mittel|niedrig), area, system (Systemangaben, mehrzeilig, bis 2000), want="idea" (legt eine Idee statt eines Bugs an), kind="crash" + signature (bis 80 Zeichen) für Absturzberichte: gleiche Kennung = derselbe Bug, ein erledigter wird wieder geöffnet. Bei Abstürzen description höchstens 3000 Zeichen. Zu lange Felder werden mit Fehler 400 abgelehnt, also vorher kürzen. Antwort {id, known, reopened?, idea?, url?}.

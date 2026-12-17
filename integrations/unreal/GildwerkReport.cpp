@@ -10,6 +10,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformOutputDevices.h"
 #include "HttpModule.h"
 #include "InputCoreTypes.h"
 #include "Misc/EngineVersion.h"
@@ -65,6 +66,52 @@ namespace
 		const int32 From = Start + A.Len();
 		const int32 End = Text.Find(B, ESearchCase::CaseSensitive, ESearchDir::FromStart, From);
 		return End == INDEX_NONE ? FString() : Text.Mid(From, End - From);
+	}
+
+	/** PortalUrl from DefaultGame.ini. UE cuts an unquoted value at "//" (comment), leaving "https:": then the line is read
+	 *  from the file itself and a warning asks for quotes. */
+	FString ReadGildwerkUrl()
+	{
+		FString Url;
+		GConfig->GetString(Section, TEXT("PortalUrl"), Url, GGameIni);
+		Url.TrimStartAndEndInline();
+		Url.TrimQuotesInline();
+		if (Url.IsEmpty() || Url.Contains(TEXT("://")))
+		{
+			return Url;
+		}
+		FString Raw, Current;
+		if (FFileHelper::LoadFileToString(Raw, *(FPaths::ProjectConfigDir() / TEXT("DefaultGame.ini"))))
+		{
+			TArray<FString> Lines;
+			Raw.ParseIntoArrayLines(Lines);
+			for (FString Line : Lines)
+			{
+				Line.TrimStartAndEndInline();
+				if (Line.StartsWith(TEXT("[")))
+				{
+					Current = Line;
+				}
+				else if (Current == TEXT("[Gildwerk]") && Line.StartsWith(TEXT("PortalUrl="), ESearchCase::IgnoreCase))
+				{
+					FString Value = Line.Mid(10);
+					int32 Semi = INDEX_NONE;
+					if (!Value.StartsWith(TEXT("\"")) && Value.FindChar(TEXT(';'), Semi))
+					{
+						Value.LeftInline(Semi);
+					}
+					Value.TrimStartAndEndInline();
+					Value.TrimQuotesInline();
+					if (Value.Contains(TEXT("://")))
+					{
+						Url = Value;
+					}
+				}
+			}
+		}
+		UE_LOG(LogGildwerk, Warning, TEXT("PortalUrl in DefaultGame.ini must be in quotes, e.g. PortalUrl=\"https://portal.example.com\" (UE reads // as a comment). %s"),
+			Url.Contains(TEXT("://")) ? *(TEXT("Using the value from the file: ") + Url) : TEXT("Reporting disabled."));
+		return Url;
 	}
 
 	/** Removes user folder, user name and computer name from text that leaves the machine. */
@@ -197,7 +244,7 @@ void UGildwerkReportSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		return;
 	}
 	FString HotkeyName = TEXT("F8");
-	GConfig->GetString(Section, TEXT("PortalUrl"), PortalUrl, GGameIni);
+	PortalUrl = ReadGildwerkUrl();
 	GConfig->GetString(Section, TEXT("BuildLabel"), BuildLabel, GGameIni);
 	GConfig->GetString(Section, TEXT("Hotkey"), HotkeyName, GGameIni);
 	GConfig->GetBool(Section, TEXT("AutoSendCrashes"), bAutoSendCrashes, GGameIni);
@@ -205,8 +252,12 @@ void UGildwerkReportSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	GConfig->GetString(Section, TEXT("Name"), PlayerName, GGameUserSettingsIni);
 	FParse::Value(FCommandLine::Get(), TEXT("GildwerkUrl="), PortalUrl);
 	FParse::Value(FCommandLine::Get(), TEXT("GildwerkKey="), ApiKey);
-	PortalUrl.RemoveFromEnd(TEXT("/"));
-	if (!PortalUrl.StartsWith(TEXT("https://")) && !PortalUrl.StartsWith(TEXT("http://localhost")) && !PortalUrl.StartsWith(TEXT("http://127.0.0.1")))
+	PortalUrl.TrimStartAndEndInline();
+	PortalUrl.TrimQuotesInline();
+	while (PortalUrl.RemoveFromEnd(TEXT("/"))) {}
+	PortalUrl.RemoveFromEnd(TEXT("/api"));
+	if (!PortalUrl.StartsWith(TEXT("https://")) && !PortalUrl.StartsWith(TEXT("http://localhost")) && !PortalUrl.StartsWith(TEXT("http://127.0.0.1"))
+		&& !PortalUrl.StartsWith(TEXT("http://[::1]")))
 	{
 		UE_LOG(LogGildwerk, Warning, TEXT("PortalUrl missing or not https, reporting disabled: '%s'"), *PortalUrl);
 		PortalUrl.Empty();
@@ -437,7 +488,12 @@ void UGildwerkReportSubsystem::Submit(const FString& Title, const FString& Descr
 	if (bIdea) Body->SetStringField(TEXT("want"), TEXT("idea"));
 	if (bWithLog) Body->SetStringField(TEXT("system"), SystemText().Left(2000));
 
-	const FString LogFile = FPaths::ProjectLogDir() / FString(FApp::GetProjectName()) + TEXT(".log");
+	// The log file this process really writes (also with -log=<name> or -abslog=<path>).
+	FString LogFile = FPlatformOutputDevices::GetAbsoluteLogFilename();
+	if (LogFile.IsEmpty() || !IFileManager::Get().FileExists(*LogFile))
+	{
+		LogFile = FPaths::ProjectLogDir() / FString(FApp::GetProjectName()) + TEXT(".log");
+	}
 	const TArray<uint8> Log = (bWithLog && !bIdea) ? TailOfLog(LogFile, 300 * 1024) : TArray<uint8>();
 	const TArray<uint8> Shot = (bWithShot && !bIdea) ? ShotPng : TArray<uint8>();
 

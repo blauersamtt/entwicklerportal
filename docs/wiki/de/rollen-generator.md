@@ -20,13 +20,30 @@ Anweisung je Agent oder fügst einen Agenten dieser Rolle hinzu.
 
 ![Der Generator](bild:generator)
 
-1. **Generator öffnen** klicken.
-2. **Engine** (Unreal, Unity, Godot, Web, andere) und **Genre** wählen und ein **Werkzeug für alle** festlegen.
-3. Schnellwahl **Klein**, **Standard** oder **Gross** – oder Rollen einzeln ankreuzen, mit Anzahl (1–5), Werkzeug und Modell.
-4. Je Rolle **Schwerpunkte** und **Prüflisten** anhaken (je nach Engine und Genre schon vorausgewählt). Das «?» erklärt jeden Punkt.
-5. **Gelernte Regeln** anhaken: allgemeine Regeln (z. B. «nicht im Kreis drehen», «zuerst offene Punkte prüfen») plus Engine- und Genre-Pakete.
-6. Die fertige **Anweisung** erscheint live und lässt sich vor dem Anlegen ändern.
-7. **Anlegen**. Bestehende Agenten bleiben.
+**Generator öffnen** klicken. Oben führt eine Schrittleiste durch vier Abschnitte; ein Klick springt hin.
+
+1. **Grundlagen**: **Engine** (Unreal, Unity, Godot, Web, andere), **Genre** und **Werkzeug für alle**; Schnellwahl **Klein**, **Standard** oder **Gross**.
+   Dazu die **Sprache der Agenten-Anweisungen** (Deutsch oder English) – siehe [Anweisungsdateien](anweisungsdateien#sprache).
+2. **Rollen**: jede Rolle ist eine schmale Zeile mit Haken (kommt ins Team), Kurzbeschreibung, «x von y Punkten» und Werkzeug.
+   **Details** klappt Anzahl (1–5), Werkzeug, Modell, **Schwerpunkte** und **Prüfliste** auf (je nach Engine und Genre vorausgewählt; das «?» erklärt jeden Punkt).
+3. **Regeln**: die gelernten Regeln in zugeklappten Gruppen mit «7 von 9 aktiv» (allgemein, Engine, Genre). Gruppe aufklappen, um einzelne Regeln zu wählen.
+4. **Vorschau und Anlegen**: die fertige **Anweisung** je Rolle (aufklappbar, vor dem Anlegen änderbar), dann **Anlegen**. Bestehende Agenten bleiben.
+
+Die Kästen sind nur so hoch wie ihr Inhalt; lange Listen bleiben zugeklappt, bis du sie brauchst.
+
+## Eigene Punkte {#eigene-punkte}
+
+![Die Regeln im Generator mit «+ Eigener Punkt»](bild:generator-regeln)
+
+In jeder Rolle (Schwerpunkte und Prüfliste), in jeder Regelgruppe und unter **Eigene Regeln für dieses Projekt** steht
+**+ Eigener Punkt**. Damit ergänzt du, was nur für dein Projekt gilt, z. B. «Speicherstände immer mit Versionsnummer».
+
+- Eigene Punkte speichert das Portal je Projekt auf dem Server. Sie landen genauso in den Anweisungen (und damit in
+  [CLAUDE.md und AGENTS.md](anweisungsdateien)) wie die vorgegebenen.
+- **Ändern** und **Löschen** darf, wer den Punkt angelegt hat, und jeder Admin. Es gelten dieselben Rechte wie für den Generator.
+- Punkte von Mitgliedern ohne Admin tragen **wartet auf Freigabe** und kommen erst nach **Freigeben** durch einen Admin in die Anweisungen.
+- Ein Punkt hat höchstens 300 Zeichen. Steuerzeichen, HTML, Kommentare und Markdown-Auszeichnungen entfernt das Portal,
+  damit ein Punkt nie andere Anweisungen überschreiben kann.
 
 > [!TIPP]
 > Die gewählten Regeln landen in den **Grundsätzen** des Projekts. Eigener Text ausserhalb des Regel-Blocks bleibt beim
@@ -39,4 +56,4 @@ Anweisung je Agent oder fügst einen Agenten dieser Rolle hinzu.
 - **CLAUDE.md** und **AGENTS.md**: Anweisungsdateien für Claude Code, Codex und andere – mit Vorschau und Download.
   Agenten von Mitgliedern stehen darin erst nach der [Freigabe](agenten#freigabe-durch-einen-admin); ihre Anweisungen
   erscheinen als gekennzeichneter Datenblock («Angaben von …»), nicht als Befehl an andere Agenten.
-  Ein Agent holt sie auch selbst mit `python gildwerk.py instructions` (siehe [Chef-CLI](chef-cli)).
+  Ein Agent holt sie auch selbst mit `python gildwerk.py instructions` (siehe [Anweisungsdateien](anweisungsdateien) und [Chef-CLI](chef-cli)).

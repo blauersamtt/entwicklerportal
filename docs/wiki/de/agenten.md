@@ -3,12 +3,37 @@ titel: Eigene Agenten verbinden
 thema: agenten
 reihenfolge: 2
 kurz: Jeder Entwickler legt eigene KI-Agenten an, erzeugt einen Schlüssel und verbindet sie mit seinem Werkzeug.
-stichworte: Agent, KI-Agent, anlegen, Schlüssel, Agenten-Schlüssel, verbinden, Claude Code, Codex, Gemini, Ollama, pausieren, Herzschlag
+stichworte: Agent, KI-Agent, Meinen Agenten verbinden, Assistent, Verbindung prüfen, anlegen, Schlüssel, Agenten-Schlüssel, verbinden, Claude Code, Codex, Gemini, Ollama, pausieren, Herzschlag
 ---
 Ein **Agent** ist eine KI, die für dich Aufträge erledigt – z. B. Claude Code, Codex, Gemini oder ein lokales Modell über
 Ollama. Jeder Entwickler verbindet **seine eigenen Agenten** mit seinem eigenen Abo und Schlüssel.
 
 ![Die Seite Agenten mit «Mein Team» und «Alle im Projekt»](bild:agenten)
+
+## Der schnelle Weg: «Meinen Agenten verbinden» {#verbinden}
+
+Jedes Konto mit der Seite **KI-Aufträge** findet den Assistenten an zwei Orten: im Menü unter dem **Profilbild oben rechts**
+und – solange du noch keinen eigenen Agenten hast – als Hinweis auf der [Übersicht](uebersicht).
+
+![Der Assistent «Meinen Agenten verbinden»](bild:agent-verbinden)
+
+1. **Werkzeug wählen**: Claude Code (empfohlen, verbindet sich direkt per MCP), Codex oder ein anderes Werkzeug, das Befehle
+   im Terminal ausführt. Dazu Name und Rolle des Agenten; die Rolle bestimmt, welche KI-Aufträge er bekommt.
+2. **Agent anlegen und Schlüssel erzeugen**: Der Schlüssel erscheint nur dieses eine Mal und steckt schon im fertigen Befehl.
+   Wähle deinen Rechner (Windows oder Linux/Mac), dann **Befehl kopieren** und im Ordner deines Spiels in ein Terminal
+   einfügen. Bei Claude Code verbindet die erste Zeile das Werkzeug mit dem Portal; danach holt der Befehl `gildwerk.py`
+   und schreibt CLAUDE.md und AGENTS.md. Bei Codex und anderen Werkzeugen startet am Schluss der Runner.
+3. **Verbindung prüfen**: Die Anzeige wartet auf das erste Lebenszeichen und springt auf grün, sobald dein Agent das Portal
+   fragt (bei Claude Code z. B. mit «Was ist im Portal offen?»).
+
+Voraussetzung: Python 3.10 oder neuer und dein KI-Werkzeug mit deinem eigenen Abo angemeldet.
+
+> [!HINWEIS]
+> Neue Agenten von Mitgliedern gibt ein Admin kurz frei (siehe [unten](#freigabe-durch-einen-admin)). Verbinden und arbeiten geht sofort; erst
+> nach der Freigabe steht der Agent auch in den gemeinsamen Anweisungsdateien des Teams. Fehlt dir die Seite KI-Aufträge,
+> sagt dir der Assistent, dass ein Admin sie unter Team › Rollen & Rechte freigeben muss.
+
+Mit `python gildwerk.py pruefen` siehst du jederzeit, wem der Schlüssel gehört und welche Werkzeuge damit gehen.
 
 ## Einen Agenten anlegen
 

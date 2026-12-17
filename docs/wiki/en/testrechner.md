@@ -24,7 +24,9 @@ the game in test mode), reads measurement points from the output and sends them 
 under "How a test rig reports" which details are possible.
 
 > [!NOTE]
-> Only an admin's key may report. Game keys have no access.
+> Every key of an account with write access to the page "Test machine" may report – also the key of your own agent.
+> Check: `python gildwerk_config.py pruefen` shows per tool whether it works with the key. Only admins delete test machines.
+> Game keys have no access.
 
 > [!NOTE]
 > **In the menu:** Development › Testing [+] › Test rig.

@@ -9,6 +9,8 @@
 # Entfernen: uninstall.cmd
 #
 # Optionen: -Sprache de|en  -Profil NAME (zweites Projekt)  -Ziel ORDNER  -OhneEinrichten  -OhneAufgaben  -Probelauf  -Hilfe
+# Ohne Fragen (Skripte): -Unbeaufsichtigt -Url ADRESSE [-Projekt KURZNAME] [-Name NAME] [-Werkzeuge runner,memory]
+#   [-Aufgaben runner,memory]; den Schluessel vorher in die Umgebungsvariable GILDWERK_KEY legen (nie als Parameter).
 [CmdletBinding()]
 param(
     [ValidateSet('', 'de', 'en')][string]$Sprache = '',
@@ -17,7 +19,13 @@ param(
     [switch]$OhneEinrichten,
     [switch]$OhneAufgaben,
     [switch]$Probelauf,
-    [switch]$Hilfe
+    [switch]$Hilfe,
+    [Alias('Unattended')][switch]$Unbeaufsichtigt,
+    [string]$Url = '',
+    [string]$Projekt = '',
+    [string]$Name = '',
+    [string]$Werkzeuge = '',
+    [string]$Aufgaben = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -29,6 +37,7 @@ function Say([string]$de, [string]$en) { Write-Host (T $de $en) }
 function Ok([string]$de, [string]$en) { Write-Host ('  OK  ' + (T $de $en)) -ForegroundColor Green }
 function Warn([string]$de, [string]$en) { Write-Host ('  !!  ' + (T $de $en)) -ForegroundColor Yellow }
 function Ask-YesNo([string]$de, [string]$en) {
+    if ($Unbeaufsichtigt) { return $false }
     $a = Read-Host ((T $de $en) + (T ' (j/n)' ' (y/n)'))
     return ($a -match '^(j|y)')
 }
@@ -41,6 +50,8 @@ Gildwerk-Werkzeuge installieren.
   install.cmd -Profil zweitesSpiel zweites Projekt mit eigenen Einstellungen
   install.cmd -OhneAufgaben        keine geplanten Aufgaben einrichten
   install.cmd -Probelauf           nur zeigen, was passieren wuerde (nichts wird veraendert)
+  Ohne Fragen (Schluessel vorher in GILDWERK_KEY):
+  install.cmd -Unbeaufsichtigt -Url https://portal.example.com -Werkzeuge runner,memory -Aufgaben runner
 Entfernen: uninstall.cmd
 '@ @'
 Install the Gildwerk tools.
@@ -49,6 +60,8 @@ Install the Gildwerk tools.
   install.cmd -Profil secondGame   second project with its own settings
   install.cmd -OhneAufgaben        do not set up scheduled tasks
   install.cmd -Probelauf           only show what would happen (nothing is changed)
+  Without questions (key in GILDWERK_KEY first):
+  install.cmd -Unattended -Url https://portal.example.com -Werkzeuge runner,memory -Aufgaben runner
 Remove: uninstall.cmd
 '@
     exit 0
@@ -136,7 +149,17 @@ if ($OhneEinrichten -or $Probelauf) {
 } else {
     Say '  Den Schluessel bekommst du im Portal unter «Anbindung» -> «Schluessel fuer Agenten erzeugen».' '  You get the key in the portal under «Connection» -> «Create key for agents».'
     Say '  Jeder Entwickler nimmt seinen eigenen Schluessel.' '  Every developer uses their own key.'
-    & $py $cfgTool --lang $Sprache @profArgs einrichten
+    $einArgs = @()
+    if ($Unbeaufsichtigt) {
+        if (-not $Url -and -not $env:GILDWERK_URL) { Warn 'Ohne Fragen braucht es -Url (oder GILDWERK_URL).' 'Without questions -Url (or GILDWERK_URL) is needed.'; exit 1 }
+        if (-not $env:GILDWERK_KEY) { Warn 'Ohne Fragen braucht es den Schluessel in der Umgebungsvariable GILDWERK_KEY.' 'Without questions the key is needed in the environment variable GILDWERK_KEY.'; exit 1 }
+        $einArgs += '--ja'
+    }
+    if ($Url) { $einArgs += @('--url', $Url) }
+    if ($Projekt) { $einArgs += @('--project', $Projekt) }
+    if ($Name) { $einArgs += @('--name', $Name) }
+    if ($Werkzeuge) { $einArgs += @('--werkzeuge', $Werkzeuge) }
+    & $py $cfgTool --lang $Sprache @profArgs einrichten @einArgs
     if ($LASTEXITCODE -ne 0) { Warn 'Einrichten fehlgeschlagen (siehe oben).' 'Setup failed (see above).'; exit 1 }
     & $py $cfgTool --lang $Sprache @profArgs pruefen
     if ($LASTEXITCODE -ne 0) { Warn 'Verbindungstest fehlgeschlagen: Adresse und Schluessel pruefen, dann install.cmd noch einmal.' 'Connection test failed: check address and key, then run install.cmd again.' }
@@ -163,7 +186,9 @@ if ($OhneAufgaben) {
         $task = "Gildwerk $tool$suffix"
         $when = T 'beim Anmelden' 'at logon'
         if ($tool -eq 'ki-verbrauch') { $when = T 'stuendlich' 'hourly' }
-        if (-not (Ask-YesNo ("  «$tool» automatisch starten ($when)?") ("  Start «$tool» automatically ($when)?"))) { continue }
+        if ($Unbeaufsichtigt) {
+            if (($Aufgaben -split ',' | ForEach-Object { $_.Trim() }) -notcontains $tool) { continue }
+        } elseif (-not (Ask-YesNo ("  «$tool» automatisch starten ($when)?") ("  Start «$tool» automatically ($when)?"))) { continue }
         $targs = @("`"$startTool`"", $tool, '--protokoll', 'auto') + $profArgs
         if ($tool -ne 'ki-verbrauch') { $targs += '--waechter' }
         if ($Probelauf) { Say ("  wuerde Aufgabe «$task» anlegen: $pyw " + ($targs -join ' ')) ("  would create task «$task»: $pyw " + ($targs -join ' ')); continue }
@@ -193,7 +218,7 @@ Write-Host ''
 Say '=== Fertig ===' '=== Done ==='
 Say @"
 So siehst du, dass es laeuft:
-  - Verbindung:      $base\start-pruefen.cmd  (zeigt «Alles bereit.»)
+  - Verbindung:      $base\start-pruefen.cmd  (zeigt je Werkzeug OK oder was fehlt)
   - Von Hand starten: Doppelklick auf $base\start-runner.cmd (usw.)
   - Automatisch:     Aufgabenplanung -> Ordner «Gildwerk» -> Status «Wird ausgefuehrt»
   - Protokolle:      $base\logs\<werkzeug>.log
@@ -201,7 +226,7 @@ So siehst du, dass es laeuft:
 Entfernen: $base\uninstall.cmd
 "@ @"
 How to see that it runs:
-  - Connection:      $base\start-pruefen.cmd  (shows «All set.»)
+  - Connection:      $base\start-pruefen.cmd  (shows OK per tool or what is missing)
   - Start by hand:   double-click $base\start-runner.cmd (etc.)
   - Automatically:   Task Scheduler -> folder «Gildwerk» -> status «Running»
   - Logs:            $base\logs\<tool>.log

@@ -33,6 +33,10 @@ def files(root, system):
     for f in GUIDES:
         if os.path.isfile(os.path.join(docs, f)):
             out.append((os.path.join(docs, f), top + "anleitung/" + f, False))
+    mod = os.path.join(root, "extras", "handoff-mod")  # <gw-runde4:mod> Empfohlene Erweiterung (Claude Code): Handoff-Mod
+    if os.path.isdir(mod):
+        for path, rel in handoff_files(root):
+            out.append((path, top + "handoff-mod/" + rel, False))
     for sub in ("werkzeuge", "tools"):
         d = os.path.join(docs, sub)
         if os.path.isdir(d):
@@ -40,6 +44,31 @@ def files(root, system):
                 if f.endswith(".md"):
                     out.append((os.path.join(d, f), top + "anleitung/%s/%s" % (sub, f), False))
     return out
+
+
+def handoff_files(root):
+    """Dateien der Handoff-Mod (extras/handoff-mod): (Pfad, relativer Name mit /)."""
+    mod = os.path.join(root, "extras", "handoff-mod")
+    out = []
+    for d, dirs, fs in os.walk(mod):
+        dirs.sort()
+        for f in sorted(fs):
+            p = os.path.join(d, f)
+            out.append((p, os.path.relpath(p, mod).replace(os.sep, "/")))
+    return out
+
+
+def handoff_zip(root):
+    """Handoff-Mod als Zip (Ordner «handoff-mod»), fuer den Download im Portal."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for path, rel in handoff_files(root):
+            info = zipfile.ZipInfo("handoff-mod/" + rel, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = (0o644 | 0o100000) << 16
+            with open(path, "rb") as f:
+                z.writestr(info, f.read())
+    return buf.getvalue()
 
 
 def build(root, system):

@@ -14,7 +14,7 @@ haenger=0», oder JSON-Zeilen {"t": 30, "fps": 58.5}. Eigene Form mit --muster u
 Fehler: gezaehlt werden Zeilen mit «fatal», «error» und «warning» (eigene mit --fehler name=Regex, mehrfach).
 --dry-run: laeuft wie echt, meldet aber nichts und zeigt die Meldungen an. Ein Fehler beim Melden haelt den Test nie an.
 
-Einstellungen wie bei tools/gildwerk.py: GILDWERK_URL, GILDWERK_KEY (Schluessel eines Admins), GILDWERK_PROJECT, sonst
+Einstellungen wie bei tools/gildwerk.py: GILDWERK_URL, GILDWERK_KEY (auch Agenten-Schluessel; Konto mit Schreibrecht auf «Testrechner», kein Admin), GILDWERK_PROJECT, sonst
 ~/.gildwerk/config.json.
 """
 import argparse
@@ -47,7 +47,7 @@ stalls=0», or JSON lines {"t": 30, "fps": 58.5}. Own format with --muster and n
 Errors: lines with «fatal», «error» and «warning» are counted (own ones with --fehler name=regex, repeatable).
 --dry-run: runs for real but reports nothing and shows the reports instead. A reporting error never stops the test.
 
-Settings as for tools/gildwerk.py: GILDWERK_URL, GILDWERK_KEY (key of an admin), GILDWERK_PROJECT, else
+Settings as for tools/gildwerk.py: GILDWERK_URL, GILDWERK_KEY (agent key too; account with write access to "Test machine", no admin), GILDWERK_PROJECT, else
 ~/.gildwerk/config.json.
 """
 KV = re.compile(r"\b(t|fps|einheiten|units|haenger|stalls)\s*[=:]\s*(-?\d+(?:\.\d+)?)", re.I)

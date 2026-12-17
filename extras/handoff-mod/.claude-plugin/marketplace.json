@@ -1,0 +1,5 @@
+{
+  "name": "handoff-mod",
+  "owner": { "name": "handoff" },
+  "plugins": [{ "name": "handoff", "source": "./mods/handoff" }]
+}

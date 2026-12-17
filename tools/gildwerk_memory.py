@@ -10,7 +10,7 @@ Wie: Je Datei merkt sich das Werkzeug den Stand des letzten Abgleichs (~/.gildwe
 Portal. Nur im Portal geaendert: wird hier geschrieben (die alte Datei kommt vorher nach ~/.gildwerk/memory-sicherung/). Auf
 beiden Seiten geaendert: der Rechner gewinnt, das Portal hebt seine Fassung auf. Im Portal neu angelegte Dateien entstehen hier.
 
-Einstellungen wie bei tools/gildwerk.py: GILDWERK_URL, GILDWERK_KEY (Agenten-Schluessel eines Admins), GILDWERK_PROJECT.
+Einstellungen wie bei tools/gildwerk.py: GILDWERK_URL, GILDWERK_KEY (Agenten-Schluessel; das Konto braucht Schreibrecht auf die Seite «A.I Memory», kein Admin), GILDWERK_PROJECT.
 
   python gildwerk_memory.py --repo .              einmal abgleichen
   python gildwerk_memory.py --repo . --dauernd    jede Minute

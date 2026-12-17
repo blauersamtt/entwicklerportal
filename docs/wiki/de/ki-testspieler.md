@@ -10,6 +10,25 @@ soll; ein Abholer auf einem Rechner spielt und meldet die Ergebnisse zurück.
 
 ![Der A.I Testspieler mit Aufträgen](bild:kitest)
 
+## Zuerst: Testspieler-Agent verbinden {#verbinden}
+
+Gespielt wird nur, wenn ein **Testspieler-Agent verbunden** ist: der Abholer auf einem Testrechner mit deinem Spiel.
+Solange er sich nicht meldet, zeigt die Seite die Karte **1. Testspieler-Agent verbinden** und sperrt **Neuer Auftrag**,
+**Jetzt spielen**, **Im Zeitplan spielen** und **automatisch spielen**. Berichte lesen geht immer.
+
+![Die Karte «Testspieler-Agent verbinden»](bild:kitest-verbinden)
+
+1. Auf dem Testrechner die [Werkzeuge](werkzeuge) installieren.
+2. Den Abholer dauerhaft starten: `python tools/gildwerk_kitest.py --dauernd --cmd "<Spieler-Befehl>"` (oder `start-testspieler`).
+3. Er meldet sich jede Minute. Spätestens nach einer Minute steht oben grün **verbunden: <Name>, zuletzt gesehen vor …**.
+
+Meldet er sich zehn Minuten nicht, gilt er wieder als nicht verbunden. Der Server lehnt neue oder freigegebene Aufträge
+dann ab (Meldung «Kein Testspieler-Agent verbunden»).
+
+> [!HINWEIS]
+> **Nur für Admins: Trotzdem vormerken.** Damit legst du Aufträge an und gibst sie frei, obwohl gerade niemand spielt.
+> Sie warten, bis ein Abholer kommt. Ob dafür ein KI-Abo oder ein API-Schlüssel besser passt: [Abo oder API-Schlüssel?](abo-oder-api)
+
 ## Einen Testauftrag anlegen
 
 1. **A.I Testspieler** öffnen und **Neuer Auftrag** wählen.

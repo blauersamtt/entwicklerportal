@@ -5,7 +5,8 @@ reihenfolge: 3
 kurz: Profile picture, profile, contact with visibility, team role, password, language and theme.
 stichworte: account, profile, profile picture, avatar, change password, language, theme, light, dark, sign out, time zone, contact
 ---
-You reach your **Account** via your picture at the top right. Here you set everything that only concerns you.
+You reach your **Account** via your picture at the top right: a click opens a small menu with **Account and profile**,
+**Connect my agent** (see [Agents](agenten#verbinden)) and **Sign out**. In the account you set everything that only concerns you.
 
 ![The Account page](bild:konto)
 
