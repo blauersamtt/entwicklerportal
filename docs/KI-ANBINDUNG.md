@@ -18,13 +18,13 @@ Es gibt zwei Wege. Beide benutzen denselben API-Schlüssel.
 1. **Team → Konto anlegen:** ein eigenes Konto für die KI, z. B. Benutzername `claude` oder `chatgpt`.
    - Rolle **Mitarbeiter** (empfohlen): Die KI liest, meldet und schlägt vor; an Story und Weltdossier entscheidet ein Admin über jeden Vorschlag.
    - Rolle **Admin**: Die KI darf alles direkt ändern. Nur wählen, wenn du das wirklich willst.
-2. **Team → KI-Zugänge:** das Konto wählen, dem Schlüssel einen Namen geben, **Schlüssel erzeugen**.
+2. **Agenten → Anbindung → Weitere KI-Zugänge** (nur Admins): das Konto wählen, dem Schlüssel einen Namen geben, **Schlüssel erzeugen**.
 3. Schlüssel, Schema-Adresse und MCP-Adresse kopieren. **Der Schlüssel wird nur dieses eine Mal angezeigt.**
 
 Wichtig:
 
 - Wer den Schlüssel hat, arbeitet im Portal als dieses Konto. Behandle ihn wie ein Passwort.
-- Widerrufen jederzeit unter **Team → KI-Zugänge → Aktive Schlüssel → Widerrufen**.
+- Widerrufen jederzeit unter **Agenten → Anbindung → Weitere KI-Zugänge → Widerrufen** (dort auch alle anderen Schlüssel mit ihrer Art).
 - Cloud-Dienste (claude.ai, ChatGPT, Gemini-App) erreichen dein Portal nur, wenn es **aus dem Internet über HTTPS** erreichbar ist.
   Programme auf deinem eigenen Rechner (Claude Code, Claude Desktop, Gemini CLI) erreichen auch ein Portal im Heimnetz.
 - Der Schlüssel kann auf drei Arten mitgegeben werden: Header `X-Api-Key: SCHLÜSSEL`, Header `Authorization: Bearer SCHLÜSSEL`,

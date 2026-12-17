@@ -1,0 +1,51 @@
+---
+titel: Statistik
+thema: projekt
+reihenfolge: 4
+kurz: Arbeitszeit, Stoppuhr, Ausgaben und KI-Verbrauch je Projekt – mit Nachweis und CSV-Export.
+stichworte: Statistik, Zeit, Stoppuhr, Aufwand, Kosten, Ausgaben, Tokens, KI-Verbrauch, Kontingent, CSV, Live
+---
+Die **Statistik** zeigt, wie viel Aufwand ein Projekt gekostet hat: Zeit von Menschen und Agenten, Ausgaben und KI-Verbrauch.
+
+![Die Statistik mit Zahlenbändern und Diagrammen](bild:statistik)
+
+## Was gezählt wird
+
+- **Zeit im Portal**: automatisch, solange du im Portal arbeitest (je Projekt).
+- **Zeit im Spiel**: meldet das Spiel über die [Anbindung](spiel-anbinden).
+- **Zeit von Agenten**: wenn ein Agent einen Auftrag abschliesst.
+- **Eigene Einträge**: Zeit von Hand oder per Stoppuhr.
+- **Ausgaben und KI-Verbrauch**: trägt die Projektleitung ein oder das Werkzeug [KI-Verbrauch](werkzeug-ki-verbrauch).
+
+## Zeit mit der Stoppuhr erfassen
+
+1. Auf der Seite **Statistik** die Karte **Stoppuhr** suchen.
+2. Optional eine Kategorie und Notiz eintragen, dann **Start** drücken.
+3. Am Ende **Stopp** drücken. Die Zeit landet als Eintrag im Nachweis. Mit **Abbrechen** verwirfst du die Messung.
+
+## Zeit oder Ausgabe von Hand eintragen
+
+1. Karte **Eintrag von Hand** öffnen.
+2. Art wählen (Zeit, Verbrauch oder Ausgabe), Tag, Dauer oder Betrag und eine Notiz eintragen.
+3. **Speichern**. Mitarbeitende erfassen nur eigene Zeit; Verbrauch und Ausgaben trägt die Projektleitung ein.
+
+## Karten auf der Seite
+
+- **Zahlenbänder** für Aufwand, Test-Builds und KI-Kosten, dazu ein Jahresfeld (jeder Tag ein Kästchen).
+- **Ausgaben** und **KI-Verbrauch** mit den Reitern «Verbrauch» und «Abos»; Kontingente zeigen gross den Rest.
+- **KI-Verbrauch je Entwickler und Agent (30 Tage)** – Admins sehen alle Zeilen, alle anderen nur ihre eigenen und die ihrer Agenten.
+- **Nachweis**: alle Einträge mit Filter, Seitenwechsel und **CSV-Export**.
+
+Admins sehen zusätzlich die Unteransicht **Live**: wer gerade im Portal oder im Spiel ist.
+
+> [!TIPP]
+> In der Seitenleiste zeigt die Box **«Deine Zeit heute»** deine Zeit im Portal und im Spiel – für das gewählte Projekt.
+
+## Reiter der Statistik
+
+Oben auf der Seite wechselst du zwischen **Übersicht** (alles oben Beschriebene), [Team & Rollen](statistik-team),
+[KI-Nutzung](ki-nutzung), **Spiel** (siehe [Spielzeit messen](spielzeit-messen)), [Ausgaben](ausgaben-budget) (nur Admins und
+Zusatzrecht «Finanzen») und **Agenten** (siehe [KI-Nutzung](ki-nutzung#agenten)). Jeder Reiter hat Zeitraum, Filter und **CSV**.
+
+Admins und Konten, die die Statistik bearbeiten dürfen, sehen alle Personen. Wer die Seite nur lesen darf, sieht seine eigenen
+Zahlen und die seiner Agenten. Beträge sehen nur Admins und Konten mit dem Zusatzrecht **Finanzen**.

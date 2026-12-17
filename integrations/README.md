@@ -133,3 +133,10 @@ Schnittstelle des Portals (Basis <PORTAL_URL>/api/, Kopfzeile «X-Api-Key: <Schl
 
 Regeln: Den Schlüssel <API_KEY> nur zum Testen verwenden (z. B. als Startparameter oder Umgebungsvariable), nie in den Quelltext, in Konfigurationsdateien im Repo oder in einen ausgelieferten Build schreiben. Automatische Absturzberichte nur mit Einwilligung des Spielers (Schalter, standardmässig aus). Keine Benutzernamen oder Benutzerpfade mitschicken. Zum Schluss: kurz erklären, was ich im Editor einstellen muss, und mit dem Testschlüssel eine Probemeldung «Probe aus dem Spiel» schicken, falls das geht.
 ```
+
+<!-- gw-statistik2 -->
+## Spielzeit messen (Telemetrie)
+
+Neben der Meldefunktion gibt es für jede Engine einen zweiten Baustein, der Sitzungen, Spielzeit, Builds, Plattformen und
+Abstürze meldet: `unreal/GildwerkTelemetry.h/.cpp`, `unity/GildwerkTelemetry.cs`, `godot/gildwerk_telemetry.gd` und für eigene
+Engines `generic/gildwerk_telemetry.py`. Anleitung: `TELEMETRIE.md` (Deutsch) und `TELEMETRY.md` (English).

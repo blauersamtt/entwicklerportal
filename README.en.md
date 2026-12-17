@@ -1,7 +1,7 @@
 # Dominion Entwicklerportal (Developer Portal)
 
 **A portal for small game and software projects: bugs, ideas, story, builds and test rounds in one place – for you and your test team.**
-made by zerokool.ch · License: AGPL 3.0 · 🇩🇪 [Deutsche Anleitung](README.md)
+made with ♥ by zerokool.ch · License: AGPL 3.0 · 🇩🇪 [Deutsche Anleitung](README.md)
 
 The portal was built to develop a game together with friends: they download the latest build, report bugs with screenshots,
 suggest ideas and help write the story. The project lead sees at a glance what is open.
@@ -45,7 +45,7 @@ As admin on **Team → Appearance** (and already in the setup wizard):
 - **Text on the sign-in page**
 - Light or dark theme and the language are each person's own choice.
 
-The only thing that is fixed and not configurable is the footer "made by zerokool.ch · AGPL 3.0 · Source code".
+The only thing that is fixed and not configurable is the footer "made with ♥ by zerokool.ch · AGPL 3.0 · Source code".
 
 ---
 
@@ -206,7 +206,7 @@ The portal ships with an MCP endpoint (`<address>/api/mcp`) and an OpenAPI descr
 In short:
 
 1. Create an account for the AI under **Team** (role Member recommended).
-2. Generate a key under **Team → AI access**.
+2. Generate a key under **Agents → Connection → More AI access**.
 3. Enter it in the AI program, for example Claude Code:
    ```
    claude mcp add --transport http portal https://YOUR-PORTAL/api/mcp --header "X-Api-Key: YOUR-KEY"
@@ -214,6 +214,9 @@ In short:
 
 The full guide for Claude (Code, Desktop, claude.ai), ChatGPT (custom GPT, connector), Gemini (CLI, API), Cursor, VS Code
 and your own scripts is in **[docs/AI-CONNECTION.md](docs/AI-CONNECTION.md)**.
+
+<!-- gw-installer -->
+**Tools on your computer** (runner for agents, story builder bridge, AI test player, test machine, memory sync, AI usage, overview watcher) are set up with the installer in `installer/` – step by step, no programming needed: **[docs/TOOLS-GUIDE.md](docs/TOOLS-GUIDE.md)**. Several developers each install them on their own computer, with their own agent key and their own AI subscription.
 
 ## Settings (environment variables)
 
@@ -268,4 +271,4 @@ GNU Affero General Public License, version 3 (`AGPL-3.0-only`), see `LICENSE` an
 
 In short: you may use, change and pass it on. Whoever passes on a changed version or offers it to others over a network
 also puts it under the AGPL 3.0 and offers the source code – the "Source code" link in the footer takes care of that.
-The notice **"made by zerokool.ch"** stays in every version.
+The notice **"made with ♥ by zerokool.ch"** stays in every version.

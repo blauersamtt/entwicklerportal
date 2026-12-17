@@ -18,13 +18,13 @@ There are two ways. Both use the same API key.
 1. **Team → Create account:** a separate account for the AI, e.g. username `claude` or `chatgpt`.
    - Role **Member** (recommended): the AI reads, reports and suggests; an admin decides on every suggestion to story and world bible.
    - Role **Admin**: the AI may change everything directly. Only choose this if you really want it.
-2. **Team → AI access:** pick the account, name the key, **Generate key**.
+2. **Agents → Connection → More AI access** (admins only): pick the account, name the key, **Generate key**.
 3. Copy key, schema address and MCP address. **The key is shown only this once.**
 
 Important:
 
 - Whoever has the key works in the portal as that account. Treat it like a password.
-- Revoke at any time under **Team → AI access → Active keys → Revoke**.
+- Revoke at any time under **Agents → Connection → More AI access → Revoke** (where all other keys are listed with their type, too).
 - Cloud services (claude.ai, ChatGPT, the Gemini app) can only reach your portal if it is reachable **from the internet over HTTPS**.
   Programs on your own machine (Claude Code, Claude Desktop, Gemini CLI) also reach a portal in your home network.
 - The key can be passed in three ways: header `X-Api-Key: KEY`, header `Authorization: Bearer KEY`, or – MCP only, when the

@@ -416,7 +416,7 @@
     github: { light: ['#c6e48b', '#7bc96f', '#239a3b', '#196127'], dark: ['#0e4429', '#006d32', '#26a641', '#39d353'] },
     ember: { light: ['#fde2c4', '#fbad6e', '#f06b3a', '#b3261e'], dark: ['#4a1a10', '#8f2f16', '#e0572a', '#ffa46b'] },
     ocean: { light: ['#b8e3f5', '#6ec3eb', '#2a8fd1', '#0b4f8a'], dark: ['#0c2d4a', '#12508a', '#2a88d8', '#7cc7ff'] },
-    dominion: { light: ['#ffd9ad', '#ffb163', '#ee7d12', '#a84e00'], dark: ['#4a2a0c', '#8f4d10', '#e87a14', '#ffc46b'] },
+    dominion: { light: ['#ffd9ad', '#ffb163', '#ee7d12', '#a84e00'], dark: ['#4a2a0c', '#8f4d10', '#e87a14', '#c8ffd4'] },
   };
   let probe = null;
   function toRGB(color, fallback) {

@@ -5,7 +5,7 @@
   'use strict';
   const LANGS = { de: { label: 'Deutsch', locale: 'de-CH', dict: null }, en: { label: 'English', locale: 'en-GB', dict: window.K9_EN || {} } };
   let lang = null;
-  try { lang = localStorage.getItem('dom-lang'); } catch (e) { /* kein Speicher */ }
+  try { lang = localStorage.getItem('gw-lang') || localStorage.getItem('dom-lang'); } catch (e) { /* kein Speicher */ }
   if (!LANGS[lang]) lang = String(navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en';
   const dict = LANGS[lang].dict;
   document.documentElement.lang = lang;
@@ -15,6 +15,6 @@
   window.k9Lang = {
     current: lang, locale: LANGS[lang].locale, all: Object.keys(LANGS).map((k) => [k, LANGS[k].label]),
     ago: function (n, unit) { return lang === 'en' ? n + ' ' + ({ 'Min.': 'min', 'Std.': 'h', 'Tagen': 'days' })[unit] + ' ago' : 'vor ' + n + ' ' + unit; },
-    set: function (l) { if (!LANGS[l] || l === lang) return; try { localStorage.setItem('dom-lang', l); } catch (e) { /* egal */ } location.reload(); },
+    set: function (l) { if (!LANGS[l] || l === lang) return; try { localStorage.setItem('gw-lang', l); } catch (e) { /* egal */ } location.reload(); },
   };
 })();

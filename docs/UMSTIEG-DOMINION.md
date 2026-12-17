@@ -17,8 +17,10 @@ Umstieg sind zu klären:
 
 1. **Dominion-Zusätze** (Katalog, Agent-Figur, Spieluhr, Storybauer): als zuschaltbare Module ins Repo holen oder als
    Zusatzpatch neben Gildwerk weiterführen.
-2. **Statistik (ledger) und Spielzeit:** Dominions `POST game/session` und `PUT game/idea-file/<id>` gibt es im Repo noch
-   nicht. Das Spiel bekäme dort heute die Antwort 404. Beides zuerst übernehmen.
+2. **Spielzeit und Bild zur Idee:** erledigt (17.12.2026). `POST game/session` und `PUT game/idea-file/<id>` sind im Repo
+   und verhalten sich wie bei Dominion (gleiche Felder, gleiche Grenzen). Die Spielzeit landet in derselben Tabelle `ledger`;
+   Dominions bisherige Einträge bleiben also gültig. Noch offen ist die Statistik-Seite selbst (Auswertung, Zeiterfassung,
+   KI-Kosten): Bis sie übernommen ist, zeigt Gildwerk die Spielzeit nur im Lagebild.
 3. **Name:** In der Umgebung `K9_NAME=Dominion` setzen (die Vorgabe im Repo ist jetzt «Mein Spiel»). Untertitel und Logo
    in den Einstellungen setzen, damit Dominion wie bisher aussieht.
 4. **Spiel-Schlüssel:** Neue Schlüssel beginnen mit `gw_` statt `dom_`. Bestehende `dom_`-Schlüssel bleiben gültig, weil

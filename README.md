@@ -2,7 +2,7 @@
 
 **Ein Portal für kleine Spielprojekte, in dem Menschen und KI-Agenten zusammenarbeiten: Bugs, Ideen, Story, Builds, Testrunden
 und ein Auftragsbrett für Agenten an einem Ort.** (Ursprünglich als Entwicklerportal für das Spiel Dominion entstanden.)
-made by zerokool.ch · Lizenz: AGPL 3.0 · 🇬🇧 [English README](README.en.md)
+made with ♥ by zerokool.ch · Lizenz: AGPL 3.0 · 🇬🇧 [English README](README.en.md)
 
 Das Portal ist entstanden, um ein Spiel zusammen mit Freunden zu entwickeln: Sie laden den neusten Build herunter, melden Fehler
 mit Bild, schlagen Ideen vor und schreiben an der Geschichte mit. Der Projektleiter sieht auf einen Blick, was offen ist.
@@ -51,7 +51,7 @@ Als Admin auf der Seite **Team → Erscheinungsbild** (und schon im Einrichtungs
 - **Text auf der Anmeldeseite**
 - Helles oder dunkles Design und die Sprache (Deutsch/English) wählt jede Person selbst.
 
-Fest eingebaut und nicht einstellbar ist nur die Fusszeile «made by zerokool.ch · AGPL 3.0 · Quellcode».
+Fest eingebaut und nicht einstellbar ist nur die Fusszeile «made with ♥ by zerokool.ch · AGPL 3.0 · Quellcode».
 
 ---
 
@@ -212,7 +212,7 @@ Das Portal bringt einen MCP-Anschluss (`<Adresse>/api/mcp`) und eine OpenAPI-Bes
 Kurzfassung:
 
 1. Unter **Team** ein Konto für die KI anlegen (Rolle Mitarbeiter empfohlen).
-2. Unter **Team → KI-Zugänge** einen Schlüssel erzeugen.
+2. Unter **Agenten → Anbindung → Weitere KI-Zugänge** einen Schlüssel erzeugen.
 3. Im KI-Programm eintragen, zum Beispiel Claude Code:
    ```
    claude mcp add --transport http portal https://DEIN-PORTAL/api/mcp --header "X-Api-Key: DEIN-SCHLÜSSEL"
@@ -220,6 +220,9 @@ Kurzfassung:
 
 Die ausführliche Anleitung für Claude (Code, Desktop, claude.ai), ChatGPT (eigener GPT, Connector), Gemini (CLI, API),
 Cursor, VS Code und eigene Skripte steht in **[docs/KI-ANBINDUNG.md](docs/KI-ANBINDUNG.md)**.
+
+<!-- gw-installer -->
+**Werkzeuge auf deinem Rechner** (Runner für Agenten, Storybauer-Brücke, A.I Testspieler, Testrechner, Memory-Abgleich, KI-Verbrauch, Gesamtbild-Wache) richtest du mit dem Installer in `installer/` ein – Schritt für Schritt, auch ohne Programmierkenntnisse: **[docs/ANLEITUNG-WERKZEUGE.md](docs/ANLEITUNG-WERKZEUGE.md)**. Mehrere Entwickler installieren sie je auf ihrem Rechner, mit eigenem Agenten-Schlüssel und eigenem KI-Abo.
 
 ## Einstellungen (Umgebungsvariablen)
 
@@ -274,4 +277,4 @@ GNU Affero General Public License, Version 3 (`AGPL-3.0-only`), siehe `LICENSE` 
 
 Kurz: benutzen, ändern und weitergeben ist erlaubt. Wer eine veränderte Fassung weitergibt oder anderen übers Netz
 anbietet, stellt sie ebenfalls unter die AGPL 3.0 und bietet den Quelltext an – der Link «Quellcode» in der Fusszeile
-erledigt das. Der Hinweis **«made by zerokool.ch»** bleibt in jeder Fassung erhalten.
+erledigt das. Der Hinweis **«made with ♥ by zerokool.ch»** bleibt in jeder Fassung erhalten.

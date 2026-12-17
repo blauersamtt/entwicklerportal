@@ -2,7 +2,7 @@
 
 Stand: 17.12.2026 · Entwurf zur Besprechung, nichts davon ist umgesetzt.
 Früherer Arbeitstitel «DevOS» (belegt, siehe Abschnitt 6). Wo unten noch «DevOS» steht, ist Gildwerk gemeint.
-6. Logo: Der Entwurf (Amboss mit Funken, `static/favicon.svg`) ist ein Platzhalter. Behalten oder gestalten lassen?
+6. Logo: entschieden – Bildmarke «Build-Schichten», Brandbook unter `docs/brand/brandbook.html`.
 7. Wiki: Wo genau auf zerokool.ch, und wer lädt hoch (der Generator erzeugt nur die Seiten)?
 
 

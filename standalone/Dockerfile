@@ -14,6 +14,7 @@ COPY LICENSE NOTICE.md README.md README.en.md /app/
 COPY standalone /app/standalone
 COPY docs /app/docs
 COPY tools /app/tools
+COPY installer /app/installer
 # Das Portal braucht nur die Python-Standardbibliothek. Eigener Benutzer, Daten liegen im Volume /data.
 RUN useradd --uid 99 --gid 100 --no-create-home --shell /usr/sbin/nologin portal 2>/dev/null || true \
  && mkdir -p /data && chown 99:100 /data

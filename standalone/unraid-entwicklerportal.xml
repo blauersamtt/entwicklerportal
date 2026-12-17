@@ -9,7 +9,7 @@
   <Overview>Entwicklerportal fuer ein Spielprojekt: Bugs, Ideen, Story, Builds zum Herunterladen, Konten nur per Einladung. Reines Python, Daten in einer SQLite-Datei.</Overview>
   <Category>Productivity: Tools:</Category>
   <WebUI>http://[IP]:[PORT:8090]/</WebUI>
-  <Icon/>
+  <Icon>https://raw.githubusercontent.com/blauersamtt/entwicklerportal/main/docs/brand/icons/unraid-icon.png</Icon>
   <ExtraParams>--restart unless-stopped</ExtraParams>
   <Config Name="Web-Port" Target="8090" Default="8090" Mode="tcp" Description="Port der Weboberflaeche" Type="Port" Display="always" Required="true" Mask="false">8090</Config>
   <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/entwicklerportal" Mode="rw" Description="Datenbank, Bilder und Spielpakete. Diesen Ordner sichern." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/entwicklerportal</Config>
