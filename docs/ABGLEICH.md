@@ -22,9 +22,9 @@ Status: **übernommen** · **offen** (soll ins Produkt) · **später** (soll ins
 | assetversionen | Assets mit bis zu vier Fassungen | **übernommen** (17.12.2026) | |
 | checkliste | Checkliste vor dem Absenden einer Meldung | **später** | Mechanismus allgemein, Inhalt aber Dominion (Rassen, Grundsätze G1–G14, Weltdossier). Kommt als Checkliste, die jedes Projekt selbst einstellt (Generator, Abschnitt 11.2). |
 | ideenbild | Bildschirmfoto zu einer Idee aus dem Spiel | **offen** | Braucht im Repo zuerst Dateianhänge an Ideen (Tabelle files hat noch keine idea_id). |
-| kitest, ktlog | A.I-Testspieler, Aktivitätslog | **offen** | Wird allgemein als «Agent-Aufträge» gebaut (Abschnitt 11.10). |
-| memory | Gedächtnis-Abgleich | **offen** | Wird Teil des Anweisungsdateien-Generators (11.4). |
-| gesamtbild | KI-Lagebild, Auto-Merge | **offen** | Schritt 9. |
+| kitest, ktlog | A.I-Testspieler, Aktivitätslog | **offen** | Das Auftragsbrett ist jetzt da; KI-Testspieler als Rolle «tester» darauf aufbauen. |
+| memory | Gedächtnis-Abgleich | **teilweise** | Projektwissen und Anweisungsdateien sind im Repo; Abgleich mit Dominions Gedächtnis beim Umstieg. |
+| gesamtbild | KI-Lagebild, Auto-Merge | **teilweise** | Lagebild ist im Repo (Zahlen und dringendste Bugs); KI-Zusammenfassung und Auto-Merge offen. |
 | kiverbrauch, kontingentrest, kisymbole | KI-Verbrauch in der Statistik | **später** | Braucht Statistik/ledger (im Repo noch nicht vorhanden). |
 | testrechner | Testrechner live | **offen** | Wird als «Runner» verallgemeinert. |
 | audits | Code › Audits | **offen** | Prüfen, ob es ohne Dominion-Repo Sinn ergibt. |
@@ -45,4 +45,11 @@ Status: **übernommen** · **offen** (soll ins Produkt) · **später** (soll ins
 | Was | Seit | Bemerkung |
 |---|---|---|
 | `PUT api/media/<name>` | 17.12.2026 | Bilder/Logs per API-Schlüssel hochladen statt per SSH. |
+| Mehrere Projekte (`projects`, `X-K9-Project`) | 17.12.2026 | Dominion wird beim Umstieg das Hauptprojekt «main». |
+| Agenten und Rollen, Anweisungsdateien, Projektwissen | 17.12.2026 | Ersetzt bei Dominion später «memory». |
+| Auftragsbrett und Chef-CLI mit Runner | 17.12.2026 | Grundlage für kitest/ktlog und testrechner. |
+| Seite «Anbindung», `integrations/` (Unreal, Unity, Godot) | 17.12.2026 | Spielschlüssel nur zum Melden (`api_keys.scope = game`). |
+| Lagebild | 17.12.2026 | Erste Fassung von «gesamtbild» (ohne KI-Zusammenfassung). |
+| Wiki-Generator `tools/wiki_build.py` | 17.12.2026 | Baut Seiten nach `dist/wiki`, lädt nichts hoch. |
+| Spielschlüssel `gw_` statt `dom_`; bekannter Absturz nimmt 7000 Zeichen | 17.12.2026 | Alte `dom_`-Schlüssel bleiben gültig. |
 | Einrichtungsassistent, Erscheinungsbild, Deutsch/Englisch | 11.12.2026 | Bestand des Repos. |

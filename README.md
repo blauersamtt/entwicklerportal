@@ -1,6 +1,7 @@
-# Dominion Entwicklerportal
+# Gildwerk – Agentic Game Development
 
-**Ein Portal für kleine Spiel- und Softwareprojekte: Bugs, Ideen, Story, Builds und Testrunden an einem Ort – für dich und dein Testteam.**
+**Ein Portal für kleine Spielprojekte, in dem Menschen und KI-Agenten zusammenarbeiten: Bugs, Ideen, Story, Builds, Testrunden
+und ein Auftragsbrett für Agenten an einem Ort.** (Ursprünglich als Entwicklerportal für das Spiel Dominion entstanden.)
 made by zerokool.ch · Lizenz: AGPL 3.0 · 🇬🇧 [English README](README.en.md)
 
 Das Portal ist entstanden, um ein Spiel zusammen mit Freunden zu entwickeln: Sie laden den neusten Build herunter, melden Fehler
@@ -30,6 +31,11 @@ Du kannst es für dein eigenes Projekt aufsetzen, umbenennen, mit eigenem Logo v
 | **Team** | Konten nur per Einladung oder direkt angelegt, Rollen (Admin, Mitarbeiter), Seitenrechte, Passwort-Links |
 | **Schnittstelle und KI** | Alles geht auch per HTTP-Schnittstelle (`api/…`, Beschreibung unter `api/openapi.json`) und per MCP (`api/mcp`), mit API-Schlüsseln für Skripte und KI-Assistenten |
 | **Mitteilungen und Suche** | Glocke bei Statuswechseln und Kommentaren, Suche über alles |
+| **Projekte** | Mehrere Spiele in einer Installation, Auswahl oben rechts; Konten gelten für alle Projekte |
+| **Agenten und Rollen** | Chef-Generator, Rollen mit Anweisungen, Werkzeug je Agent (Claude Code, Codex, Gemini, Ollama …), CLAUDE.md und AGENTS.md auf Knopfdruck |
+| **Auftragsbrett** | Aufträge für Agenten und Menschen; Agenten holen sie über MCP oder die Chef-CLI (`tools/gildwerk.py`), auf Wunsch mit Runner – siehe [docs/AGENTEN.md](docs/AGENTEN.md) |
+| **Anbindung** | Meldefunktion fürs Spiel als fertiger Prompt und Beispielcode für Unreal, Unity und Godot ([integrations/](integrations/README.md)) |
+| **Umfragen und Testberichte** | Abstimmungen im Team; Testberichte mit Bildern, auch von Agenten |
 
 Einige Seiten («Cockpit», «Assets») und die Anbindung «Bug melden aus dem Spiel» werden über die Schnittstelle von
 eigenen Werkzeugen gefüllt. In einer neuen Installation sind sie leer, bis du selbst Daten schickst – oder du baust sie um.

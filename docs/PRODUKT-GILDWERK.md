@@ -2,6 +2,9 @@
 
 Stand: 17.12.2026 · Entwurf zur Besprechung, nichts davon ist umgesetzt.
 Früherer Arbeitstitel «DevOS» (belegt, siehe Abschnitt 6). Wo unten noch «DevOS» steht, ist Gildwerk gemeint.
+6. Logo: Der Entwurf (Amboss mit Funken, `static/favicon.svg`) ist ein Platzhalter. Behalten oder gestalten lassen?
+7. Wiki: Wo genau auf zerokool.ch, und wer lädt hoch (der Generator erzeugt nur die Seiten)?
+
 
 ---
 
@@ -68,6 +71,7 @@ Statistik (auch KI-Verbrauch).
   Ich kann auf Wunsch 5 bis 10 Vorschläge machen und jeden prüfen (Marken, Domains, GitHub, Steam/itch).
 - Der Untertitel «Agentic Developer Portal» ist beschreibend und kann bleiben.
 
+
 ---
 
 ## Teil B – Plan: allgemeine Teile ins Repo holen
@@ -131,6 +135,7 @@ Ersetzt durch Abschnitt 12, weil Noahs Ideen (Teil C) die Reihenfolge ändern.
 ### 10. Offene Entscheide
 
 Ersetzt durch Abschnitt 13.
+
 
 ---
 
@@ -315,28 +320,29 @@ weiterwachsen, laufen sie auseinander, und jede Änderung muss doppelt gemacht w
 
 ### 12. Reihenfolge (neu)
 
-| Schritt | Inhalt | Ergebnis |
+| Schritt | Inhalt | Stand (17.12.2026) |
 |---|---|---|
-| 0 | Namensprüfung (11.9) und Abgleichliste anlegen (11.11) | Name steht fest, nichts geht verloren |
-| 1 | Gruppe 1 übernehmen (Umfragen, Testberichte, Idee aus dem Spiel, Checkliste) | Repo holt auf |
-| 2 | Mehrere Projekte (11.6) | Grundlage für alles Weitere, später viel teurer |
-| 3 | Seite «Agenten» mit Verbindungen und Rollen (11.1, 11.2) | Kern sichtbar |
-| 4 | Anweisungsdateien-Generator + Gedächtnis-Abgleich (11.4) | Kern |
-| 5 | Seite «Anbindung» mit Prompt und Beispielcode (11.3) | Fremde Spiele können melden |
-| 6 | Auftragsbrett + Runner (11.10), KI-Testspieler darauf aufbauen | Agenten arbeiten über das Portal |
-| 7 | Assistent «Neues Projekt» (11.5) mit Leistungsheft-Vorlage (11.8) | Einstieg in Minuten |
-| 8 | Dominion auf das Repo umstellen (11.11) | Nur noch ein Code |
-| 9 | Wiki (11.7), Lagebild, Verbrauch, Sicherheitsprüfung, Logo, Demo, Video | Bereit zum Zeigen |
+| 0 | Namensprüfung (11.9) und Abgleichliste (11.11) | **erledigt**: Name Gildwerk, `docs/ABGLEICH.md` |
+| 1 | Gruppe 1 übernehmen | **erledigt**: Umfragen, Testberichte, Idee aus dem Spiel, Asset-Fassungen; Checkliste später als einstellbare Liste |
+| 2 | Mehrere Projekte (11.6) | **erledigt**: eigene Datenbank je Projekt, Auswahl oben rechts, Schlüssel an Projekte gebunden |
+| 3 | Seite «Agenten» mit Rollen und Chef-Generator (11.1, 11.2) | **erledigt**: sechs Rollen, Werkzeug je Agent (auch Ollama) |
+| 4 | Anweisungsdateien + Gedächtnis (11.4) | **erledigt**: CLAUDE.md und AGENTS.md, Grundsätze, Projektwissen über `agents/memory` |
+| 5 | Seite «Anbindung» mit Prompt und Beispielcode (11.3) | **erledigt**: Unreal, Unity, Godot in `integrations/`, Spielschlüssel nur zum Melden. Nicht in einer Engine kompiliert. |
+| 6 | Auftragsbrett + Runner (11.10) | **erledigt**: Auftragsbrett, Chef-CLI `tools/gildwerk.py` mit Runner. KI-Testspieler baut darauf auf (offen). |
+| 7 | Assistent «Neues Projekt» (11.5) | **erledigt**: vier Schritte. Leistungsheft-Vorlage (11.8) fehlt, bis das Ergebnis der Leistungsheft-Sitzung vorliegt. |
+| 8 | Dominion auf das Repo umstellen (11.11) | **vorbereitet**: `docs/UMSTIEG-DOMINION.md`. Ausführen nur auf Noahs Auftrag. |
+| 9 | Wiki, Lagebild, Sicherheitsprüfung, Logo | **teilweise**: Lagebild, Wiki-Generator `tools/wiki_build.py` (ohne Hochladen), Sicherheitsprüfung mit Korrekturen, Logo-Entwurf. Offen: KI-Verbrauch, Demo, Video, Veröffentlichung auf zerokool.ch. |
 
 Jeder Schritt wird lokal getestet. Commit, Push und Veröffentlichung nur auf ausdrücklichen Auftrag.
 
 ### 13. Offene Entscheide für Noah
 
 1. ~~Grundsatz 11.10~~ entschieden: Chef-CLI. Zuerst Stufe 1 ohne Runner, Runner später.
-2. ~~Grundsatz 11.11~~ entschieden: Umstieg auf einen Code nach Schritt 7.
+2. ~~Grundsatz 11.11~~ entschieden: Umstieg auf einen Code nach Schritt 7. Vorbereitet; wann umgestellt wird, entscheidet Noah.
 3. ~~Name~~ entschieden: «Gildwerk – Agentic Game Development». Offen: Adressen und GitHub-Organisation sichern (6.2)?
 4. Englisch als Hauptsprache des Produkts, Deutsch als zweite Sprache?
 5. Wo liegt das Ergebnis der Sitzung «Ultimatives Leistungsheft für Games»?
+
 
 ---
 

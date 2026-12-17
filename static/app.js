@@ -6,7 +6,7 @@
   const $app = document.getElementById('app');
   const state = { user: null };
   // Erscheinungsbild (Name, Untertitel, Logo, Akzentfarbe): kommt vom Server (api/branding), der Admin stellt es ein.
-  const brand = { name: 'Dominion', subtitle: T('Entwicklerportal'), accent: '', login_text: '', logo: '', setup: false };
+  const brand = { name: 'Gildwerk', subtitle: 'Gildwerk', accent: '', login_text: '', logo: '', setup: false };
   const wizard = { step: 0 };
 
   const BUG_STATUS = { neu: T('Neu'), bestaetigt: T('Bestätigt'), in_arbeit: T('In Arbeit'), behoben: T('Behoben'), geschlossen: T('Geschlossen'), nicht_reproduzierbar: T('Nicht reproduzierbar'), duplikat: T('Duplikat') };
@@ -44,8 +44,24 @@
   }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
 
+  // Projekte: Das gewählte Projekt geht bei jeder Anfrage mit (Kopfzeile, und als Cookie für Bilder und Downloads).
+  const proj = { cur: 'main', list: null };
+  function setProject(slug, quiet) {
+    proj.cur = slug || 'main';
+    try { localStorage.setItem('gw-project', proj.cur); } catch (e) { /* privat */ }
+    document.cookie = 'gw_p=' + proj.cur + '; path=' + location.pathname.replace(/[^/]*$/, '') + '; SameSite=Lax';
+    if (!quiet) { location.hash = '#/'; location.reload(); }
+  }
+  (function initProject() {
+    const m = /[?&]p=([a-z0-9-]+)/.exec(location.search);
+    let cur = m ? m[1] : null;
+    if (m) history.replaceState(null, '', location.pathname + location.hash);
+    try { cur = cur || localStorage.getItem('gw-project'); } catch (e) { /* privat */ }
+    setProject(cur || 'main', true);
+  })();
+
   async function api(method, path, body, raw) {
-    const opts = { method, credentials: 'same-origin', headers: { 'X-K9': '1' } };
+    const opts = { method, credentials: 'same-origin', headers: { 'X-K9': '1', 'X-K9-Project': proj.cur } };
     if (raw) { opts.body = raw.body; opts.headers['Content-Type'] = raw.type; }
     else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
     let res;
@@ -54,6 +70,7 @@
     let data = {};
     try { data = await res.json(); } catch (e) { /* leer */ }
     if (!res.ok) {
+      if (res.status === 404 && data.error === 'Projekt nicht gefunden.' && proj.cur !== 'main') { setProject('main'); return new Promise(() => {}); }
       if (res.status === 401 && state.user) { state.user = null; render(); }
       throw new Error(T(data.error || '') || T('Fehler ') + res.status);
     }
@@ -560,7 +577,7 @@
     const save = async () => {
       if (!name.value.trim()) { toast(T('Bitte einen Namen eingeben.'), true); return; }
       const ok = await run(async () => {
-        applyBrand(await api('PATCH', 'settings', { name: name.value.trim(), subtitle: sub.value.trim() || T('Entwicklerportal'), accent: accentSet ? accent.value : '', login_text: text.value.trim() }));
+        applyBrand(await api('PATCH', 'settings', { name: name.value.trim(), subtitle: sub.value.trim() || 'Gildwerk', accent: accentSet ? accent.value : '', login_text: text.value.trim() }));
         const f = fileIn.files[0];
         if (f) { applyBrand(await api('PUT', 'settings/logo', undefined, { body: f, type: f.type })); fileIn.value = ''; }
       }, T('Gespeichert.'));
@@ -569,7 +586,7 @@
     };
     return h('div', { class: 'form' }, preview,
       field(T('Name des Portals'), name, T('Steht gross im Seitenkopf, im Titel und in Einladungen.')),
-      field(T('Untertitel'), sub, T('Kleine Zeile unter dem Namen. Vorgabe: Entwicklerportal.')),
+      field(T('Untertitel'), sub, T('Kleine Zeile unter dem Namen. Vorgabe: Gildwerk.')),
       field(T('Logo'), fileIn, T('PNG, JPG oder WEBP, höchstens 1 MB, am besten quadratisch. Leer = bisheriges Logo behalten.')),
       field(T('Akzentfarbe'), accent, T('Farbe für Hervorhebungen.')),
       field(T('Text auf der Anmeldeseite'), text, T('Freiwillig.')),
@@ -749,16 +766,18 @@
     [T('Geschichte'), [['story', T('Story-Entwurf'), 'book'], ['story/ideen', T('Story-Ideen'), 'spark'], ['welt', T('Weltdossier'), 'globe']]],
     [T('Entwicklung'), [['builds', T('Builds'), 'box'], ['assets', T('Assets'), 'cube'], ['test', T('Testplan'), 'flask'], ['testberichte', T('Testberichte'), 'log'], ['changelog', T('Changelog'), 'log'], ['uebergaben', T('Übergaben'), 'hand'], ['umfragen', T('Umfragen'), 'poll']]],
     [T('Leute'), [['chat', T('Chat'), 'chat'], ['team', T('Team'), 'team'], ['konto', T('Konto'), 'user']]],
+    [T('Agenten'), [['agenten', T('Agenten und Rollen'), 'spark'], ['auftraege', T('Auftragsbrett'), 'check'], ['anbindung', T('Anbindung'), 'box'], ['projekte', T('Projekte'), 'globe']]],
   ];
 
   // Seitenrechte: Admins sehen alles; bei Mitarbeitern kann ein Admin einzelne Seiten freigeben (Übersicht, Team, Konto immer).
   const PAGES = [['cockpit', T('Cockpit')], ['leistungsheft', T('Leistungsheft')], ['bugs', T('Bugs')], ['ideen', T('Spielideen')], ['story', T('Story-Entwurf')], ['story/ideen', T('Story-Ideen')],
-    ['welt', T('Weltdossier')], ['builds', T('Builds')], ['assets', T('Assets')], ['changelog', T('Changelog')], ['uebergaben', T('Übergaben')], ['testberichte', T('Testberichte')], ['umfragen', T('Umfragen')], ['chat', T('Chat')]];
-  const can = (key) => key === 'aufgaben' ? !!(state.user && state.user.role === 'admin') : !key || key === 'team' || key === 'konto' || key === 'verbinden' || !state.user || !state.user.pages || state.user.pages.includes(key)
+    ['welt', T('Weltdossier')], ['builds', T('Builds')], ['assets', T('Assets')], ['changelog', T('Changelog')], ['uebergaben', T('Übergaben')], ['testberichte', T('Testberichte')], ['umfragen', T('Umfragen')], ['auftraege', T('Auftragsbrett')], ['chat', T('Chat')]];
+  const ADMIN_ONLY = ['aufgaben', 'projekte', 'agenten'];
+  const can = (key) => ADMIN_ONLY.includes(key) ? !!(state.user && state.user.role === 'admin') : !key || key === 'team' || key === 'konto' || key === 'verbinden' || !state.user || !state.user.pages || state.user.pages.includes(key)
     || (key === 'test' && (state.user.pages.includes('builds') || state.user.pages.includes('bugs')));
   // Kästchen zum Auswählen der Seiten. value() gibt null zurück, wenn alle angehakt sind.
   // Auf diesen Seiten können Mitarbeiter etwas schreiben; nur hier ergibt «nur lesen» einen Unterschied.
-  const WRITABLE = ['bugs', 'ideen', 'story', 'story/ideen', 'welt', 'chat', 'umfragen'];
+  const WRITABLE = ['bugs', 'ideen', 'story', 'story/ideen', 'welt', 'chat', 'umfragen', 'auftraege'];
   const canWrite = (key) => can(key) && !(state.user && (state.user.readonly || []).includes(key));
   // Auswahl je Seite: nicht sichtbar, nur lesen oder lesen und schreiben. current: Liste wie ['bugs', 'ideen:r'], null = alles.
   function pagesPicker(current) {
@@ -853,6 +872,7 @@
     return h('header', { class: 'topbar' },
       h('h1', { id: 'toptitle' }, label),
       h('div', { class: 'tb-r' },
+        projectPicker(),
         canWrite('bugs') ? h('a', { class: 'btn primary small', href: '#/bugs/neu' }, T('Bug melden')) : null,
         h('button', { type: 'button', class: 'tb-ic', title: T('Suchen (Strg+K)'), 'aria-label': T('Suchen'), onclick: searchDialog }, icon('search')),
         h('span', { class: 'tb-bell' }, bellBtn),
@@ -3227,6 +3247,7 @@
     const buildCard = [...main.querySelectorAll('.sc')].find((e) => e.textContent.trim().startsWith(T('Aktueller Build')));
     const top = main.querySelector('.dash');
     if (buildCard && top) { buildCard.classList.add('sc-top'); top.prepend(buildCard); }
+    await lagebildCard(main);
     if (!can('aufgaben')) return;
     const hint = h('a', { href: '#/aufgaben', class: 'card taskhint', id: 'taskhint', style: bell.tasks ? '' : 'display:none' }, icon('check'),
       h('span', {}, h('b', {}, bell.tasks === 1 ? T('1 Aufgabe wartet auf dich') : bell.tasks + T(' Aufgaben warten auf dich')), h('span', { class: 'muted' }, T(' Entscheide und Prüfpunkte ansehen →'))));
@@ -3244,7 +3265,258 @@
     if (head) head.after(hint);
   }
 
-  const VIEWS = { aufgaben: tasksView, test: playtestView, verbinden: linkGameView, '': homeView, cockpit: async (m, p) => { await cockpitView(m, p); await matchesCard(m); }, assets: assetsView, bugs: bugsView, ideen: ideasView, story: (m, p) => storyWithTasks(m, p, 'story'), welt: (m, p) => storyWithTasks(m, p, 'welt'), builds: buildsView, changelog: (m, p) => notesView(m, p, 'changelog'), uebergaben: (m, p) => notesView(m, p, 'uebergaben'), testberichte: (m, p) => notesView(m, p, 'testberichte'), leistungsheft: (m, p) => notesView(m, p, 'leistungsheft'), team: teamView, konto: accountView, chat: chatView, umfragen: pollsView };
+  // ---------- Projekte (Gildwerk): Auswahl oben rechts, Seite «Projekte» mit Anlegen und Archivieren
+  function projectPicker() {
+    const sel = h('select', { class: 'projpick', title: T('Projekt wechseln'), 'aria-label': T('Projekt') });
+    sel.addEventListener('change', () => {
+      if (sel.value === '+') { sel.value = proj.cur; go('#/projekte/neu'); } else setProject(sel.value);
+    });
+    const fill = () => {
+      const list = proj.list.filter((p) => !p.archived || p.slug === proj.cur);
+      sel.replaceChildren(...list.map((p) => h('option', { value: p.slug }, p.name)), ...(isAdmin() ? [h('option', { value: '+' }, T('+ Neues Projekt …'))] : []));
+      sel.value = proj.cur;
+      sel.style.display = list.length > 1 || isAdmin() ? '' : 'none';
+    };
+    sel.style.display = 'none';
+    if (proj.list) fill(); else api('GET', 'projects').then((d) => { proj.list = d.projects; fill(); }).catch(() => {});
+    return sel;
+  }
+  const ENGINES = [['unreal', 'Unreal Engine'], ['unity', 'Unity'], ['godot', 'Godot'], ['andere', T('Andere / eigene Engine')]];
+  const engineName = (e) => (ENGINES.find(([k]) => k === e) || [, e || '–'])[1];
+
+  async function projectsView(main, parts) {
+    if (parts[0] === 'neu') return newProjectView(main);
+    if (parts[0] === 'start') return projectStartView(main);
+    const d = await api('GET', 'projects');
+    proj.list = d.projects;
+    const rowOf = (p) => h('div', { class: 'card flat proj-row' + (p.archived ? ' muted' : '') },
+      h('div', {}, h('b', {}, p.name), ' ', p.slug === proj.cur ? badge(T('aktiv'), 'ok') : null, p.archived ? badge(T('archiviert')) : null,
+        h('div', { class: 'muted small' }, T('Kurzname: ') + p.slug + ' · ' + T('Engine: ') + engineName(p.engine))),
+      h('div', { class: 'row' },
+        p.slug !== proj.cur ? btn(T('Öffnen'), () => setProject(p.slug)) : null,
+        p.slug !== 'main' ? btn(p.archived ? T('Zurückholen') : T('Archivieren'), () => run(async () => { await api('PATCH', 'projects/' + p.slug, { archived: !p.archived }); render(); })) : null));
+    clear(main).append(
+      header(T('Projekte'), T('Jedes Projekt hat eigene Bugs, Ideen, Builds, Agenten und Aufträge. Konten und Team gelten für alle Projekte.'),
+        h('a', { class: 'btn primary', href: '#/projekte/neu' }, T('Neues Projekt'))),
+      h('div', { class: 'stack' }, d.projects.map(rowOf)));
+  }
+  // Einrichtungsassistent nach dem Anlegen: Agenten, Anbindung, Anweisungsdateien, Team. Jeder Schritt lässt sich überspringen.
+  async function projectStartView(main) {
+    const [ag, b] = await Promise.all([api('GET', 'agents'), api('GET', 'branding')]);
+    const done = (k) => { try { return localStorage.getItem('gw-start-' + proj.cur + '-' + k) === '1'; } catch (e) { return false; } };
+    const mark = (k) => { try { localStorage.setItem('gw-start-' + proj.cur + '-' + k, '1'); } catch (e) { /* privat */ } };
+    const step = (n, k, title, text, ...actions) => h('div', { class: 'card gw-step' + (done(k) ? ' done' : '') },
+      h('div', { class: 'gw-stepn' }, done(k) ? '✓' : String(n)), h('div', { class: 'stack' }, h('h2', {}, title), h('p', { class: 'muted' }, text), h('div', { class: 'row' }, actions)));
+    if (ag.agents.length) mark('agenten');
+    clear(main).append(header(T('Projekt einrichten: ') + b.name, T('Vier kurze Schritte. Du kannst jeden später nachholen; alles findest du auch im Menü unter «Agenten».')),
+      step(1, 'agenten', T('KI-Team zusammenstellen'), T('Der Chef-Generator legt einen Chef-Agenten und Agenten für Entwicklung, Test und Prüfung an, jeweils mit Grundanweisung.'),
+        ag.agents.length ? badge(T('erledigt'), 'ok') : btn(T('Standard-Team anlegen'), () => run(async () => { await api('POST', 'agents/generate', {}); mark('agenten'); render(); }), 'primary'),
+        h('a', { class: 'btn', href: '#/agenten' }, T('Selbst zusammenstellen'))),
+      step(2, 'anbindung', T('Spiel anbinden'), T('Erzeuge einen Schlüssel und gib den fertigen Prompt deinem KI-Werkzeug: Es baut die Meldefunktion (F8: Bug oder Idee mit Bildschirmfoto) in dein Spiel ein.'),
+        h('a', { class: 'btn primary', href: '#/anbindung', onclick: () => mark('anbindung') }, T('Zur Anbindung'))),
+      step(3, 'dateien', T('Anweisungsdateien ins Repo legen'), T('CLAUDE.md und AGENTS.md sagen jedem Agenten, wie er mit dem Portal arbeitet. Lege sie ins Hauptverzeichnis deines Spiel-Repos.'),
+        btn(T('CLAUDE.md herunterladen'), () => run(async () => { saveFile('CLAUDE.md', (await api('GET', 'agents/files')).claude_md); mark('dateien'); render(); }), 'primary'),
+        btn(T('AGENTS.md herunterladen'), () => run(async () => { saveFile('AGENTS.md', (await api('GET', 'agents/files')).agents_md); mark('dateien'); render(); }))),
+      step(4, 'team', T('Team einladen'), T('Konten gelten für alle Projekte. Lade Mitspieler, Tester und Entwickler über die Seite Team ein und gib ihnen die passenden Seiten frei.'),
+        h('a', { class: 'btn primary', href: '#/team', onclick: () => mark('team') }, T('Zum Team'))),
+      h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/' }, T('Fertig, zur Übersicht'))));
+  }
+  // Neues Projekt: Name und Engine; der Assistent führt danach durch Anbindung, Agenten und Anweisungsdateien.
+  async function newProjectView(main) {
+    const name = h('input', { type: 'text', maxlength: 60, placeholder: T('z. B. Mein Weltraumspiel'), required: true });
+    const engine = select(ENGINES, 'unreal');
+    const form = h('form', { class: 'card stack', onsubmit: (e) => { e.preventDefault(); run(async () => {
+      const r = await api('POST', 'projects', { name: name.value.trim(), engine: engine.value });
+      proj.list = null; setProject(r.slug, true); location.hash = '#/projekte/start'; location.reload();
+    }); } },
+      field(T('Name des Projekts'), name), field(T('Engine'), engine, T('Bestimmt, welches Beispiel für die Spielanbindung du bekommst.')),
+      h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary' }, T('Projekt anlegen')), h('a', { class: 'btn', href: '#/projekte' }, T('Abbrechen'))));
+    clear(main).append(header(T('Neues Projekt')), form);
+    name.focus();
+  }
+  // ---------- Gildwerk: Hilfen
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast(T('Kopiert.')); }
+    catch (e) { const ta = h('textarea', {}, text); document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast(T('Kopiert.')); }
+  }
+  function saveFile(name, text) {
+    const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' })), download: name });
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  const codeBox = (text) => h('pre', { class: 'gw-code' }, text);
+  const JOB_ST = { offen: T('Offen'), in_arbeit: T('In Arbeit'), pruefen: T('Prüfen'), erledigt: T('Erledigt'), abgebrochen: T('Abgebrochen') };
+  const JOB_PR = { hoch: T('hoch'), normal: T('normal'), niedrig: T('niedrig') };
+  const jobBadge = (s) => badge(JOB_ST[s] || s, { offen: '', in_arbeit: 'cy', pruefen: 'warn', erledigt: 'ok', abgebrochen: 'muted' }[s] || '');
+
+  // ---------- Agenten und Rollen: Chef-Generator, Agenten, Grundsätze, Projektwissen, Anweisungsdateien
+  async function agentsView(main) {
+    const d = await api('GET', 'agents');
+    const roleOpts = Object.entries(d.templates).map(([k, v]) => [k, T(v.label)]);
+    const provOpts = Object.entries(d.providers).map(([k, v]) => [k, T(v)]);
+    // Chef-Generator
+    const picks = roleOpts.map(([k, label]) => { const c = h('input', { type: 'checkbox', checked: ['chef', 'entwickler', 'tester', 'pruefer'].includes(k) }); return [k, h('label', { class: 'gw-chk' }, c, ' ', label), c]; });
+    const genProv = select(provOpts, 'claude-code');
+    const gen = h('div', { class: 'card stack' }, h('h2', {}, T('Team zusammenstellen (Chef-Generator)')),
+      h('p', { class: 'muted' }, T('Wähle die Rollen. Der Generator legt je Rolle einen Agenten mit passender Grundanweisung an; der Chef-Agent verteilt danach die Arbeit über das Auftragsbrett.')),
+      h('div', { class: 'gw-chks' }, picks.map((p) => p[1])), field(T('Werkzeug'), genProv),
+      h('div', { class: 'row' }, btn(T('Agenten anlegen'), () => run(async () => {
+        const r = await api('POST', 'agents/generate', { roles: picks.filter((p) => p[2].checked).map((p) => p[0]), provider: genProv.value });
+        toast(r.created.length ? T('Angelegt: ') + r.created.join(', ') : T('Diese Rollen gibt es schon.')); render();
+      }), 'primary')));
+    // Liste der Agenten
+    const agentCard = (a) => {
+      const name = h('input', { type: 'text', value: a.name, maxlength: 60 });
+      const role = h('input', { type: 'text', value: a.role, maxlength: 30 });
+      const prov = select(provOpts, a.provider);
+      const model = h('input', { type: 'text', value: a.model, maxlength: 80, placeholder: T('z. B. claude-opus-5-5, gpt-6, llama4') });
+      const instr = h('textarea', { rows: 6 }, a.instructions);
+      return h('details', { class: 'card flat gw-agent' + (a.active ? '' : ' muted') },
+        h('summary', {}, h('b', {}, a.name), ' · ', T((d.templates[a.role] || {}).label || a.role), ' · ', T(d.providers[a.provider] || a.provider),
+          a.active ? null : [' ', badge(T('pausiert'))], a.last_seen ? h('span', { class: 'muted small' }, ' · ' + T('zuletzt aktiv ') + fmtDate(a.last_seen)) : null),
+        h('div', { class: 'stack' }, h('div', { class: 'gw-grid' }, field(T('Name'), name), field(T('Rolle'), role), field(T('Werkzeug'), prov), field(T('Modell'), model)),
+          field(T('Anweisungen für diese Rolle'), instr),
+          h('div', { class: 'row' },
+            btn(T('Speichern'), () => run(async () => { await api('PATCH', 'agents/' + a.id, { name: name.value, role: role.value, provider: prov.value, model: model.value, instructions: instr.value }); render(); }, T('Gespeichert.')), 'primary'),
+            btn(a.active ? T('Pausieren') : T('Aktivieren'), () => run(async () => { await api('PATCH', 'agents/' + a.id, { active: !a.active }); render(); })),
+            btn(T('Löschen'), () => { if (confirm(T('Agent löschen?'))) run(async () => { await api('DELETE', 'agents/' + a.id); render(); }); }, 'danger'))));
+    };
+    const newName = h('input', { type: 'text', maxlength: 60, placeholder: T('Name') });
+    const newRole = select(roleOpts, 'entwickler');
+    const newProv = select(provOpts, 'claude-code');
+    const addOne = h('div', { class: 'row gw-add' }, newName, newRole, newProv, btn(T('Agent hinzufügen'), () => run(async () => {
+      await api('POST', 'agents', { name: newName.value.trim(), role: newRole.value, provider: newProv.value }); render();
+    })));
+    // Grundsätze und Projektwissen
+    const rules = h('textarea', { rows: 6, placeholder: T('z. B. Kein Code ohne Test. Texte im Spiel immer zweisprachig. Keine Zugangsdaten ins Repo.') }, d.rules);
+    const know = h('textarea', { rows: 6, placeholder: T('Was Agenten über das Projekt wissen sollen. Agenten ergänzen es selbst über api/agents/memory.') }, d.knowledge);
+    const settings = h('div', { class: 'card stack' }, h('h2', {}, T('Grundsätze und Projektwissen')),
+      field(T('Grundsätze (gelten für alle Agenten)'), rules), field(T('Projektwissen (Gedächtnis)'), know, T('Agenten hängen hier Gelerntes an; du kannst es kürzen und ordnen.')),
+      h('div', { class: 'row' }, btn(T('Speichern'), () => run(() => api('PATCH', 'agents/settings', { rules: rules.value, knowledge: know.value }), T('Gespeichert.')), 'primary')));
+    // Anweisungsdateien
+    const files = h('div', { class: 'card stack' }, h('h2', {}, T('Anweisungsdateien')),
+      h('p', { class: 'muted' }, T('CLAUDE.md (Claude Code) und AGENTS.md (Codex und andere Agenten) entstehen aus Projekt, Rollen, Grundsätzen und Projektwissen. Lege sie ins Hauptverzeichnis deines Spiel-Repos und erzeuge sie neu, wenn sich hier etwas ändert.')),
+      h('div', { class: 'row' },
+        btn(T('CLAUDE.md herunterladen'), () => run(async () => saveFile('CLAUDE.md', (await api('GET', 'agents/files')).claude_md)), 'primary'),
+        btn(T('AGENTS.md herunterladen'), () => run(async () => saveFile('AGENTS.md', (await api('GET', 'agents/files')).agents_md))),
+        btn(T('Vorschau'), () => run(async () => { const f = await api('GET', 'agents/files'); prev.replaceChildren(codeBox(f.claude_md)); }))),
+      h('div', { id: 'gw-prev' }));
+    const prev = files.querySelector('#gw-prev');
+    clear(main).append(header(T('Agenten und Rollen'), T('Wer arbeitet am Projekt mit, mit welchem Werkzeug und nach welchen Regeln.'), h('a', { class: 'btn', href: '#/auftraege' }, T('Zum Auftragsbrett'))),
+      ...[d.agents.length ? null : gen,
+      h('div', { class: 'stack' }, h('h2', {}, T('Agenten')), d.agents.length ? d.agents.map(agentCard) : h('div', { class: 'empty' }, T('Noch keine Agenten.')), addOne),
+      d.agents.length ? gen : null, settings, files].filter(Boolean));
+  }
+
+  // ---------- Auftragsbrett: Menschen und Chef-Agent legen Aufträge an, Agenten holen sie sich ab
+  async function jobsView(main, parts) {
+    if (parts[0] === 'neu') return jobForm(main);
+    if (parts[0]) return jobView(main, +parts[0]);
+    const filter = { status: sessionStorage.getItem('gw-jobst') || '' };
+    const d = await api('GET', 'jobs');
+    const cols = ['offen', 'in_arbeit', 'pruefen', 'erledigt'];
+    const card = (j) => h('a', { class: 'card flat gw-job', href: '#/auftraege/' + j.id },
+      h('b', {}, '#' + j.id + ' ' + j.title),
+      h('div', { class: 'muted small' }, [j.role ? (d.roles[j.role] ? T(d.roles[j.role]) : j.role) : T('alle Rollen'), j.priority !== 'normal' ? T('Priorität ') + JOB_PR[j.priority] : null, j.worker || j.agent_name].filter(Boolean).join(' · ')));
+    const board = h('div', { class: 'gw-board' }, cols.map((c) => {
+      const list = d.jobs.filter((j) => j.status === c);
+      return h('div', { class: 'gw-col' }, h('div', { class: 'gw-colh' }, JOB_ST[c], h('span', { class: 'muted' }, ' ' + list.length)), (c === 'erledigt' ? list.slice(0, 15) : list).map(card));
+    }));
+    void filter;
+    clear(main).append(header(T('Auftragsbrett'), T('Aufträge für Agenten und Menschen. Agenten holen sich mit der Chef-CLI oder über die KI-Anbindung den nächsten offenen Auftrag ihrer Rolle.'),
+      h('a', { class: 'btn primary', href: '#/auftraege/neu' }, T('Neuer Auftrag'))), board);
+  }
+  async function jobForm(main, job) {
+    const d = await api('GET', 'agents');
+    const title = h('input', { type: 'text', maxlength: 160, required: true, value: job ? job.title : '' });
+    const body = h('textarea', { rows: 8, placeholder: T('Was soll erreicht werden? Woran erkennt man, dass es fertig ist?') }, job ? job.body : '');
+    const role = select([['', T('alle Rollen')], ...Object.entries(d.templates).map(([k, v]) => [k, T(v.label)])], job ? job.role : 'entwickler');
+    const prio = select(Object.entries(JOB_PR), job ? job.priority : 'normal');
+    const form = h('form', { class: 'card stack', onsubmit: (e) => { e.preventDefault(); run(async () => {
+      const b = { title: title.value.trim(), body: body.value, role: role.value, priority: prio.value };
+      const r = job ? await api('PATCH', 'jobs/' + job.id, b) : await api('POST', 'jobs', b);
+      go('#/auftraege/' + (job ? job.id : r.id));
+    }); } }, field(T('Titel'), title), field(T('Beschreibung'), body), h('div', { class: 'gw-grid' }, field(T('Rolle'), role), field(T('Priorität'), prio)),
+      h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary' }, job ? T('Speichern') : T('Auftrag anlegen')), h('a', { class: 'btn', href: job ? '#/auftraege/' + job.id : '#/auftraege' }, T('Abbrechen'))));
+    clear(main).append(header(job ? T('Auftrag bearbeiten') : T('Neuer Auftrag')), form);
+  }
+  async function jobView(main, id) {
+    const { job: j } = await api('GET', 'jobs/' + id);
+    if (location.hash.endsWith('/bearbeiten')) return jobForm(main, j);
+    const setSt = (s) => run(async () => { await api('PATCH', 'jobs/' + id, { status: s }); render(); });
+    const note = h('textarea', { rows: 3, placeholder: T('Ergebnis, Rückfrage oder Hinweis …') });
+    clear(main).append(
+      header('#' + j.id + ' ' + j.title, null, h('a', { class: 'btn', href: '#/auftraege' }, T('← Auftragsbrett')), h('a', { class: 'btn', href: '#/auftraege/' + id + '/bearbeiten' }, T('Bearbeiten')),
+        isAdmin() ? btn(T('Löschen'), () => { if (confirm(T('Auftrag löschen?'))) run(async () => { await api('DELETE', 'jobs/' + id); go('#/auftraege'); }); }, 'danger') : null),
+      h('div', { class: 'gw-two' },
+        h('div', { class: 'stack' },
+          h('div', { class: 'card' }, j.body ? h('div', { class: 'gw-pre' }, j.body) : h('span', { class: 'muted' }, T('Keine Beschreibung.'))),
+          h('div', { class: 'card stack' }, h('h2', {}, T('Ergebnis und Verlauf')), j.result ? h('div', { class: 'gw-pre' }, j.result) : h('span', { class: 'muted' }, T('Noch nichts gemeldet.')),
+            note, h('div', { class: 'row' }, btn(T('Hinzufügen'), () => run(async () => { await api('POST', 'jobs/' + id + '/done', { status: j.status, result: note.value }); render(); }))))),
+        h('div', { class: 'card stack' },
+          sideRow('flag', T('Status'), jobBadge(j.status)), sideRow('bars', T('Priorität'), JOB_PR[j.priority]), sideRow('team', T('Rolle'), j.role || T('alle Rollen')),
+          sideRow('user', T('Bearbeitet von'), j.worker || null), sideRow('user', T('Erstellt von'), j.creator || null), sideRow('log', T('Erstellt'), fmtDate(j.created_at)),
+          j.ref ? sideRow('globe', T('Bezug'), h('a', { href: j.ref }, j.ref.replace('#/', ''))) : null,
+          h('div', { class: 'row' }, Object.keys(JOB_ST).filter((s) => s !== j.status).map((s) => btn(JOB_ST[s], () => setSt(s), 'small'))))));
+  }
+
+  // ---------- Anbindung: Spiel ans Portal (Engine-Beispiel, Prompt, Schlüssel) und KI-Agenten (MCP, Chef-CLI)
+  async function connectView(main) {
+    const d = await api('GET', 'integration');
+    let key = '';
+    const engine = select([['unreal', 'Unreal Engine'], ['unity', 'Unity'], ['godot', 'Godot'], ['other', T('Andere / eigene Engine')]], d.engine || 'unreal');
+    const promptBox = h('div');
+    const fillKey = (t) => (key ? t.replace(/<API_KEY>/g, key) : t);
+    const draw = () => {
+      const p = fillKey(d.prompts[engine.value] || d.prompts.other || '');
+      promptBox.replaceChildren(
+        h('p', {}, T('Gib diesen Auftrag deinem KI-Werkzeug (Claude Code, Codex …) im Ordner deines Spiels. Es baut die Meldefunktion selbst ein.')),
+        codeBox(p), h('div', { class: 'row' }, btn(T('Prompt kopieren'), () => copyText(p), 'primary'),
+          d.engines.includes(engine.value) ? h('a', { class: 'btn', href: 'api/integration/' + engine.value + '.zip' }, T('Beispielcode herunterladen')) : null));
+    };
+    engine.addEventListener('change', () => { draw(); if (isAdmin()) api('PATCH', 'agents/settings', { engine: engine.value }).catch(() => {}); });
+    const keyOut = h('div');
+    const keyBtn = isAdmin() ? btn(T('Schlüssel für dieses Projekt erzeugen'), () => run(async () => {
+      key = (await api('POST', 'integration/key', { scope: 'game', name: T('Spiel') })).key;
+      keyOut.replaceChildren(h('p', { class: 'warn-box' }, T('Der Schlüssel wird nur jetzt angezeigt und steht schon im Prompt unten. Er darf nur Meldungen schicken, weil er im Spiel steckt. Lege ihn nie ins Repo.')), codeBox(key));
+      draw();
+    }), 'primary') : null;
+    const agentOut = h('div');
+    const agentBtn = isAdmin() ? btn(T('Schlüssel für Agenten erzeugen'), () => run(async () => {
+      const k = (await api('POST', 'integration/key', { scope: 'agent', name: T('Agenten') })).key;
+      agentOut.replaceChildren(h('p', { class: 'warn-box' }, T('Nur jetzt sichtbar. Dieser Schlüssel hat deine Rechte in diesem Projekt: nur in Umgebungsvariablen oder der Einstellung des KI-Werkzeugs ablegen, nie ins Repo oder ins Spiel.')), codeBox(k));
+    })) : null;
+    const test = 'curl.exe -X POST "' + d.portal + '/api/game/report" -H "X-Api-Key: <API_KEY>" -H "Content-Type: application/json" --data "{\\"title\\": \\"Testmeldung\\", \\"want\\": \\"idea\\"}"';
+    draw();
+    clear(main).append(header(T('Anbindung'), T('Spiel und KI-Agenten mit diesem Projekt verbinden.')),
+      h('div', { class: 'card stack' }, h('h2', {}, T('1. Spielschlüssel')), h('p', { class: 'muted' }, T('Das Spiel meldet sich mit einem Schlüssel, der nur Bugs und Ideen an dieses Projekt schicken darf. Spieler können ihr Spiel auch selbst verbinden (F8 › «Mit Portal verbinden»); dann braucht es keinen gemeinsamen Schlüssel.')), keyBtn, keyOut),
+      h('div', { class: 'card stack' }, h('h2', {}, T('2. Meldungen aus dem Spiel')), field(T('Engine'), engine), promptBox,
+        h('details', {}, h('summary', {}, T('Von Hand testen (PowerShell)')), codeBox(test))),
+      h('div', { class: 'card stack' }, h('h2', {}, T('3. KI-Agenten')),
+        h('p', { class: 'muted' }, T('Agenten brauchen einen eigenen Schlüssel (nicht den Spielschlüssel).')), agentBtn, agentOut,
+        h('p', {}, T('KI-Werkzeuge mit MCP (Claude Code, Claude Desktop, ChatGPT, Gemini) verbinden sich mit dieser Adresse und dem Schlüssel:')), codeBox(d.mcp),
+        h('p', {}, T('Claude Code im Ordner des Spiels:')), codeBox('claude mcp add --transport http gildwerk ' + d.mcp + ' --header "X-Api-Key: <API_KEY>"' + (d.project !== 'main' ? ' --header "X-K9-Project: ' + d.project + '"' : '')),
+        h('p', {}, T('Chef-CLI (Python, ohne Zusatzpakete) aus dem Gildwerk-Ordner tools: Aufträge holen, abschliessen, Agenten laufen lassen.')),
+        codeBox('$env:GILDWERK_URL = "' + d.portal + '"\n$env:GILDWERK_KEY = "<API_KEY>"' + (d.project !== 'main' ? '\n$env:GILDWERK_PROJECT = "' + d.project + '"' : '') + '\npython gildwerk.py status\npython gildwerk.py claim --role entwickler\npython gildwerk.py run --role entwickler --cmd "claude -p"'),
+        h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/agenten' }, T('Agenten und Anweisungsdateien →')))));
+  }
+
+  // ---------- Lagebild auf der Übersicht
+  async function lagebildCard(main) {
+    let d;
+    if (!can('bugs') && !can('ideen')) return;
+    try { d = await api('GET', 'lagebild'); } catch (e) { return; }
+    const tile = (n, label, href, cls) => h('a', { class: 'gw-tile ' + (cls || ''), href }, h('b', {}, String(n)), h('span', {}, label));
+    const card = h('div', { class: 'card gw-lage' }, h('h2', {}, T('Lagebild')),
+      h('div', { class: 'gw-tiles' },
+        tile(d.bugs.open, T('offene Bugs'), '#/bugs', d.bugs.blocker ? 'bad' : ''), tile(d.bugs.blocker, T('davon dringend'), '#/bugs', d.bugs.blocker ? 'bad' : ''),
+        tile(d.bugs.new_week, T('neue Bugs (7 Tage)'), '#/bugs'), tile(d.ideas.open, T('offene Ideen'), '#/ideen'),
+        can('auftraege') ? tile(d.jobs.offen, T('Aufträge offen'), '#/auftraege') : null, can('auftraege') ? tile(d.jobs.in_arbeit, T('in Arbeit'), '#/auftraege') : null,
+        can('auftraege') ? tile(d.jobs.pruefen, T('zu prüfen'), '#/auftraege', d.jobs.pruefen ? 'warn' : '') : null, tile(d.agents, T('aktive Agenten'), '#/agenten')),
+      d.bugs.top.length ? h('div', { class: 'small' }, h('b', {}, T('Dringendste Bugs: ')), d.bugs.top.slice(0, 3).map((b, i) => [i ? ' · ' : '', h('a', { href: '#/bugs/' + b.id }, '#' + b.id + ' ' + b.title)])) : null);
+    const head = main.querySelector('.head');
+    if (head) head.after(card); else main.prepend(card);
+  }
+  const VIEWS = { projekte: projectsView, agenten: agentsView, auftraege: jobsView, anbindung: connectView, aufgaben: tasksView, test: playtestView, verbinden: linkGameView, '': homeView, cockpit: async (m, p) => { await cockpitView(m, p); await matchesCard(m); }, assets: assetsView, bugs: bugsView, ideen: ideasView, story: (m, p) => storyWithTasks(m, p, 'story'), welt: (m, p) => storyWithTasks(m, p, 'welt'), builds: buildsView, changelog: (m, p) => notesView(m, p, 'changelog'), uebergaben: (m, p) => notesView(m, p, 'uebergaben'), testberichte: (m, p) => notesView(m, p, 'testberichte'), leistungsheft: (m, p) => notesView(m, p, 'leistungsheft'), team: teamView, konto: accountView, chat: chatView, umfragen: pollsView };
 
   // ------------------------------------------------------------ Start
 
