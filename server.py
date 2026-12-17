@@ -65,10 +65,12 @@ MILESTONE_STATUS = ("geplant", "in_arbeit", "erledigt", "pausiert")
 # Aufgaben des Projektleiters: Entscheid (Auswahl treffen), Pruefen (ansehen und bestaetigen), Frage (frei beantworten).
 TASK_KINDS = ("entscheid", "pruefen", "frage")
 TASK_SELECT = "SELECT t.*, u.display_name AS done_name FROM tasks t LEFT JOIN users u ON u.id=t.done_by "
-NOTE_KINDS = {"changelog": "Changelog", "handover": "Übergabe", "spec": "Leistungsheft"}
-NOTE_PAGES = {"changelog": "changelog", "handover": "uebergaben", "spec": "leistungsheft"}
+NOTE_KINDS = {"changelog": "Changelog", "handover": "Übergabe", "spec": "Leistungsheft", "testbericht": "Testbericht"}
+NOTE_PAGES = {"changelog": "changelog", "handover": "uebergaben", "spec": "leistungsheft", "testbericht": "testberichte"}
 CLAUDE_USER = "claude"
 IDEA_STATUS = ("neu", "diskussion", "geplant", "umgesetzt", "abgelehnt", "duplikat")
+# Medienordner (Musik, Trailer, Bilder und Logs der Testberichte): Endung -> Typ
+MEDIA_TYPES = {".mp3": "audio/mpeg", ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8", ".json": "application/json"}
 UPLOAD_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif", "text/plain": ".txt"}
 
 SCHEMA = """
@@ -347,7 +349,7 @@ def as_int(value, label="Wert"):
 
 
 # Seiten, die ein Admin einem Mitarbeiter einzeln freigeben kann. Übersicht, Team und Konto sieht jeder.
-PAGE_KEYS = ("cockpit", "leistungsheft", "bugs", "ideen", "story", "story/ideen", "welt", "builds", "assets", "changelog", "uebergaben", "chat")
+PAGE_KEYS = ("cockpit", "leistungsheft", "bugs", "ideen", "story", "story/ideen", "welt", "builds", "assets", "changelog", "uebergaben", "chat", "testberichte", "umfragen")
 
 
 def user_pages(u):
@@ -518,6 +520,7 @@ def bootstrap():
         con.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')")
         con.executescript(CHAT_SCHEMA)
         con.executescript(EXTRA_SCHEMA)
+        con.executescript(POLL_SCHEMA)
         if not con.execute("SELECT 1 FROM survey_questions LIMIT 1").fetchone():
             for n, (text, kind) in enumerate(SURVEY_SEED):
                 con.execute("INSERT INTO survey_questions (text, kind, position) VALUES (?,?,?)", (text, kind, n))
@@ -1098,6 +1101,8 @@ def dispatch(h, con, m, parts, q, body):
             need_page("builds", "bugs")
         elif head == "matches":
             need_page("cockpit")
+        elif head == "polls":
+            need_page("umfragen")
         elif head == "notes":
             kind = q.get("kind") if q.get("kind") in NOTE_KINDS else "changelog"
             if ref and ref.isdigit():
@@ -1388,6 +1393,14 @@ def dispatch(h, con, m, parts, q, body):
             desc = S(data, "description", 7000)
             if system:
                 desc = (desc + "\n\n" if desc else "") + "**System**\n\n" + "\n".join("- " + l for l in system.splitlines() if l.strip())
+            if not crash and data.get("want") == "idea":  # Meldung aus dem Spiel als Idee statt als Bug
+                title = S(data, "title", 160, 3, "Titel")
+                body = (desc + "\n\n" if desc else "") + "*Aus dem Spiel gemeldet, %s.*" % build["label"]
+                cur = con.execute("INSERT INTO ideas (title, body, category, user_id, created_at, updated_at) VALUES (?,?,?,?,?,?)",
+                                  (title, body[:12000], "Aus dem Spiel", uid, t, t))
+                con.execute("INSERT OR IGNORE INTO idea_votes (idea_id, user_id) VALUES (?,?)", (cur.lastrowid, uid))
+                act(con, user, "idea", "Idee #%d aus dem Spiel gemeldet: %s" % (cur.lastrowid, title), "#/ideen/%d" % cur.lastrowid)
+                return 200, {"id": cur.lastrowid, "idea": True, "known": False, "url": SITE_URL + "/#/ideen/%d" % cur.lastrowid}
             severity = data.get("severity") if data.get("severity") in BUG_SEVERITY else ("hoch" if crash else "mittel")
             cur = con.execute("INSERT INTO bugs (title, description, steps, expected, build_id, severity, area, user_id, created_at, updated_at, signature, source) "
                               "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -1405,6 +1418,130 @@ def dispatch(h, con, m, parts, q, body):
                 raise ApiError(400, "Zu viele Partiedaten.")
             con.execute("INSERT INTO matches (user_id, build, map, duration, winner, data, created_at) VALUES (?,?,?,?,?,?,?)",
                         (uid, S(data, "build", 80), S(data, "map", 80), max(0, min(as_int(data.get("duration") or 0), 86400)), S(data, "winner", 60), raw, now()))
+            return 200, {"ok": True}
+        # ---------- Umfragen (Seite «Umfragen», Admins erstellen, alle mit der Seite stimmen ab)
+        case ("GET", "polls"):
+            t = now()
+            out = []
+            for p in rows(con, "SELECT p.*, u.display_name AS author FROM polls p LEFT JOIN users u ON u.id=p.user_id WHERE p.deleted_at IS NULL ORDER BY p.id DESC"):
+                aud = poll_audience(con, p)
+                if not admin and uid not in aud:
+                    continue
+                voters = {r["user_id"] for r in rows(con, "SELECT DISTINCT user_id FROM poll_votes WHERE poll_id=?", (p["id"],))}
+                out.append({"id": p["id"], "title": p["title"], "body": p["body"][:300], "author": p["author"], "created_at": p["created_at"],
+                            "closes_at": p["closes_at"], "closed_at": p["closed_at"], "open": poll_open(p, t), "multi": p["multi"],
+                            "anonymous": p["anonymous"], "limited": p["audience"] not in ("", "[]"), "eligible": len(aud),
+                            "answered": len(voters & set(aud)), "votes": len(voters), "mine": uid in voters, "can_vote": uid in aud,
+                            "options": one(con, "SELECT COUNT(*) AS n FROM poll_options WHERE poll_id=?", (p["id"],))["n"]})
+            return 200, {"polls": out, "now": t,
+                         "people": rows(con, "SELECT id, display_name FROM users WHERE disabled=0 AND lower(username)<>? ORDER BY display_name", (CLAUDE_USER,)) if admin else []}
+        case ("POST", "polls"):
+            need_admin()
+            t = now()
+            v = poll_fields(con, data)
+            if len(v["options"]) < 2:
+                raise ApiError(400, "Eine Umfrage braucht mindestens zwei Antworten.")
+            cur = con.execute("INSERT INTO polls (title, body, multi, max_choices, anonymous, results, audience, closes_at, user_id, created_at, updated_at) "
+                              "VALUES (?,?,?,?,?,?,?,?,?,?,?)", (v["title"], v["body"], v["multi"], v["max_choices"], v["anonymous"], v["results"],
+                                                                  v["audience"], v["closes_at"], uid, t, t))
+            pid = cur.lastrowid
+            for n, label in enumerate(v["options"]):
+                con.execute("INSERT INTO poll_options (poll_id, label, position) VALUES (?,?,?)", (pid, label, n))
+            p = one(con, "SELECT * FROM polls WHERE id=?", (pid,))
+            act(con, user, "poll", "Neue Umfrage: %s" % v["title"], "#/umfragen/%d" % pid)
+            notify(con, poll_audience(con, p), "Neue Umfrage: «%s»" % v["title"], "#/umfragen/%d" % pid, uid)
+            return 200, {"id": pid}
+        case ("GET", "polls", pid):
+            p = poll_get(con, pid)
+            t = now()
+            aud = poll_audience(con, p)
+            if not admin and uid not in aud:
+                raise ApiError(404, "Umfrage nicht gefunden.")
+            p["author"] = (one(con, "SELECT display_name FROM users WHERE id=?", (p["user_id"],)) or {}).get("display_name", "")
+            p["open"] = poll_open(p, t)
+            votes = rows(con, "SELECT v.option_id, v.user_id, v.created_at, u.display_name AS name FROM poll_votes v JOIN users u ON u.id=v.user_id "
+                              "WHERE v.poll_id=? ORDER BY v.created_at", (p["id"],))
+            voters = {v["user_id"] for v in votes}
+            mine = [v["option_id"] for v in votes if v["user_id"] == uid]
+            show = admin or not p["open"] or p["results"] == "immer" or (p["results"] == "nach_abstimmung" and bool(mine))
+            opts = rows(con, "SELECT id, label FROM poll_options WHERE poll_id=? ORDER BY position, id", (p["id"],))
+            for o in opts:
+                hit = [v for v in votes if v["option_id"] == o["id"]]
+                o["count"] = len(hit) if show else None
+                o["names"] = [v["name"] for v in hit] if show and not p["anonymous"] else []
+            names = {r["id"]: r["display_name"] for r in rows(con, "SELECT id, display_name FROM users")}
+            p["people"] = [{"id": i, "name": names.get(i, "?"), "answered": i in voters} for i in aud] if (admin or not p["anonymous"]) else []
+            p["audience_ids"] = json.loads(p["audience"] or "[]")
+            return 200, {"poll": p, "options": opts, "mine": mine, "show": show, "can_vote": uid in aud, "now": t,
+                         "voters": len(voters), "answered": len(voters & set(aud)), "eligible": len(aud)}
+        case ("PATCH", "polls", pid):
+            need_admin()
+            p = poll_get(con, pid)
+            t = now()
+            if data.get("close"):
+                con.execute("UPDATE polls SET closed_at=?, updated_at=? WHERE id=?", (t, t, p["id"]))
+                act(con, user, "poll", "Umfrage beendet: %s" % p["title"], "#/umfragen/%d" % p["id"])
+                return 200, {"ok": True}
+            if data.get("reopen"):
+                # Wieder öffnen: mit neuer Frist oder unbefristet; eine abgelaufene alte Frist fällt weg.
+                closes = poll_time(data.get("closes_at")) if data.get("closes_at") else (p["closes_at"] if (p["closes_at"] or "") > t else "")
+                con.execute("UPDATE polls SET closed_at='', closes_at=?, updated_at=? WHERE id=?", (closes, t, p["id"]))
+                return 200, {"ok": True}
+            merged = dict(p)
+            merged["audience"] = json.loads(p["audience"] or "[]")
+            merged.update(data)
+            v = poll_fields(con, merged)
+            con.execute("UPDATE polls SET title=?, body=?, multi=?, max_choices=?, anonymous=?, results=?, audience=?, closes_at=?, updated_at=? WHERE id=?",
+                        (v["title"], v["body"], v["multi"], v["max_choices"], v["anonymous"], v["results"], v["audience"], v["closes_at"], t, p["id"]))
+            if isinstance(data.get("options"), list):
+                keep = []
+                for n, o in enumerate(data["options"]):
+                    label = str((o.get("label") if isinstance(o, dict) else o) or "").strip()[:200]
+                    oid = as_int(o.get("id")) if isinstance(o, dict) and o.get("id") else 0
+                    if not label:
+                        continue
+                    if oid and one(con, "SELECT 1 AS x FROM poll_options WHERE id=? AND poll_id=?", (oid, p["id"])):
+                        con.execute("UPDATE poll_options SET label=?, position=? WHERE id=?", (label, n, oid))
+                        keep.append(oid)
+                    else:
+                        keep.append(con.execute("INSERT INTO poll_options (poll_id, label, position) VALUES (?,?,?)", (p["id"], label, n)).lastrowid)
+                if len(keep) < 2:
+                    raise ApiError(400, "Eine Umfrage braucht mindestens zwei Antworten.")
+                for r in rows(con, "SELECT id FROM poll_options WHERE poll_id=?", (p["id"],)):
+                    if r["id"] not in keep:
+                        con.execute("DELETE FROM poll_votes WHERE option_id=?", (r["id"],))
+                        con.execute("DELETE FROM poll_options WHERE id=?", (r["id"],))
+            return 200, {"ok": True}
+        case ("DELETE", "polls", pid):
+            need_admin()
+            p = poll_get(con, pid)
+            con.execute("UPDATE polls SET deleted_at=? WHERE id=?", (now(), p["id"]))
+            return 200, {"ok": True}
+        case ("POST", "polls", pid, "vote"):
+            p = poll_get(con, pid)
+            if uid not in poll_audience(con, p):
+                raise ApiError(403, "Diese Umfrage ist nicht an dich gerichtet.")
+            if not poll_open(p, now()):
+                raise ApiError(400, "Diese Umfrage ist beendet.")
+            valid = {r["id"] for r in rows(con, "SELECT id FROM poll_options WHERE poll_id=?", (p["id"],))}
+            chosen = []
+            for x in data.get("options") or []:
+                x = as_int(x)
+                if x not in valid:
+                    raise ApiError(400, "Unbekannte Antwort.")
+                if x not in chosen:
+                    chosen.append(x)
+            if not p["multi"] and len(chosen) > 1:
+                raise ApiError(400, "Bei dieser Umfrage ist nur eine Antwort möglich.")
+            if p["multi"] and p["max_choices"] and len(chosen) > p["max_choices"]:
+                raise ApiError(400, "Höchstens %d Antworten." % p["max_choices"])
+            first = not one(con, "SELECT 1 AS x FROM poll_votes WHERE poll_id=? AND user_id=?", (p["id"], uid))
+            con.execute("DELETE FROM poll_votes WHERE poll_id=? AND user_id=?", (p["id"], uid))
+            t = now()
+            for x in chosen:
+                con.execute("INSERT INTO poll_votes (poll_id, option_id, user_id, created_at) VALUES (?,?,?,?)", (p["id"], x, uid, t))
+            if first and chosen:
+                act(con, user, "poll", "Antwort auf die Umfrage «%s»" % p["title"], "#/umfragen/%d" % p["id"])
             return 200, {"ok": True}
         case ("GET", "matches"):
             ms = rows(con, "SELECT m.*, u.display_name AS player FROM matches m LEFT JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 400")
@@ -1659,6 +1796,19 @@ def dispatch(h, con, m, parts, q, body):
             con.execute("DELETE FROM links WHERE (a_kind='bug' AND a_id=?) OR (b_kind='bug' AND b_id=?)", (bid, bid))
             con.execute("DELETE FROM bugs WHERE id=?", (bid,))
             return 200, {"ok": True}
+        case ("PUT", "media", name):
+            # Datei in den Medienordner legen (z. B. Bild oder Log zu einem Testbericht). Verweis im Text: ![Text](api/media/<name>)
+            need_admin()
+            if not MEDIA_TYPES.get(os.path.splitext(name)[1]) or not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,120}", name):
+                raise ApiError(400, "Name: Kleinbuchstaben, Ziffern, Punkt und Bindestrich; Endung .jpg, .png, .webp, .txt, .json, .mp3 oder .mp4.")
+            if BUILDS_URL:
+                raise ApiError(400, "Der Medienordner liegt auf einem anderen Server (K9_BUILDS_URL); dort hochladen.")
+            if not body:
+                raise ApiError(400, "Die Datei ist leer.")
+            os.makedirs(os.path.join(BUILDS, "media"), exist_ok=True)
+            with open(os.path.join(BUILDS, "media", name), "wb") as f:
+                f.write(body)
+            return 200, {"ok": True, "url": "api/media/" + name}
         case ("PUT", "bugs", bid, "files"):
             bid = as_int(bid)
             if not one(con, "SELECT 1 AS x FROM bugs WHERE id=?", (bid,)):
@@ -2063,6 +2213,11 @@ def dispatch(h, con, m, parts, q, body):
                 bodies = {r["id"]: r["body"] for r in rows(con, "SELECT id, body FROM notes WHERE kind=? ORDER BY id DESC LIMIT 300", (kind,))}
                 for n in out:
                     n["blocks"] = split_blocks(bodies.get(n["id"], ""))
+            elif kind == "testbericht":  # Kopf jedes Berichts für die Liste
+                heads = {r["id"]: r["body"][:1500] for r in rows(con, "SELECT id, body FROM notes WHERE kind=? ORDER BY id DESC LIMIT 300", (kind,))}
+                for n in out:
+                    n["kopf"] = heads.get(n["id"], "")
+                    n["blocks"] = split_blocks(n["kopf"])[:2]
             return 200, {"notes": out}
         case ("GET", "notes", nid):
             n = one(con, "SELECT n.*, u.display_name AS author FROM notes n LEFT JOIN users u ON u.id=n.user_id WHERE n.id=?", (as_int(nid),))
@@ -2373,7 +2528,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self.send_path(os.path.join(BUILDS, build["file"]), build["file"], "application/zip", True)
         if m in ("GET", "HEAD") and len(parts) == 2 and parts[0] == "media":
-            # Musik und Trailer der Seite Assets: liegen neben den Paketen im Ordner media, Abruf nur angemeldet.
+            # Musik und Trailer der Seite Assets, Bilder und Logs der Testberichte: liegen neben den Paketen im Ordner media, Abruf nur angemeldet.
             with LOCK:
                 con = db()
                 try:
@@ -2381,12 +2536,12 @@ class Handler(BaseHTTPRequestHandler):
                     if not who:
                         raise ApiError(401, "Bitte anmelden.")
                     pages = user_pages(who)
-                    if pages is not None and "assets" not in pages:
+                    if pages is not None and "assets" not in pages and "testberichte" not in pages:
                         raise ApiError(403, "Diese Seite ist für dein Konto nicht freigegeben.")
                 finally:
                     con.close()
             name = parts[1]
-            mime = {".mp3": "audio/mpeg", ".mp4": "video/mp4", ".jpg": "image/jpeg"}.get(os.path.splitext(name)[1])
+            mime = MEDIA_TYPES.get(os.path.splitext(name)[1])
             if not mime or not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,120}", name):
                 raise ApiError(404, "Datei nicht gefunden.")
             if BUILDS_URL:
@@ -2601,6 +2756,77 @@ class ClaudeCall:
 
     def current_user(self, con):
         return self.user
+
+
+# ---------- Umfragen
+POLL_SCHEMA = """
+CREATE TABLE IF NOT EXISTS polls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', multi INTEGER NOT NULL DEFAULT 0,
+  max_choices INTEGER NOT NULL DEFAULT 0, anonymous INTEGER NOT NULL DEFAULT 0, results TEXT NOT NULL DEFAULT 'nach_abstimmung',
+  audience TEXT NOT NULL DEFAULT '[]', closes_at TEXT NOT NULL DEFAULT '', closed_at TEXT NOT NULL DEFAULT '', user_id INTEGER,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);
+CREATE TABLE IF NOT EXISTS poll_options (id INTEGER PRIMARY KEY AUTOINCREMENT, poll_id INTEGER NOT NULL, label TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS poll_votes (poll_id INTEGER NOT NULL, option_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at TEXT NOT NULL,
+  PRIMARY KEY (poll_id, option_id, user_id));
+CREATE INDEX IF NOT EXISTS poll_votes_poll ON poll_votes(poll_id);
+"""
+POLL_RESULTS = ("nach_abstimmung", "immer", "nach_ende")
+
+
+def poll_time(text):
+    """Zeitpunkt aus dem Browser (ISO, UTC) -> Format des Servers; leer bleibt leer."""
+    text = str(text or "").strip()
+    if not text:
+        return ""
+    try:
+        d = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        raise ApiError(400, "Ungültiges Enddatum.")
+    if d.tzinfo:
+        d = d.astimezone(timezone.utc).replace(tzinfo=None)
+    return d.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def poll_open(p, t):
+    return not p["closed_at"] and not (p["closes_at"] and p["closes_at"] <= t)
+
+
+def poll_get(con, pid):
+    p = one(con, "SELECT * FROM polls WHERE id=? AND deleted_at IS NULL", (as_int(pid),))
+    if not p:
+        raise ApiError(404, "Umfrage nicht gefunden.")
+    return p
+
+
+def poll_audience(con, p):
+    """Wer abstimmen darf: die gewählten Personen, sonst alle aktiven Konten mit der Seite «Umfragen» (ohne Claude)."""
+    ids = json.loads(p["audience"] or "[]")
+    active = rows(con, "SELECT * FROM users WHERE disabled=0 AND lower(username)<>? ORDER BY display_name", (CLAUDE_USER,))
+    if ids:
+        return [u["id"] for u in active if u["id"] in ids]
+    out = []
+    for u in active:
+        pages = user_pages(u)
+        if pages is None or "umfragen" in pages:
+            out.append(u["id"])
+    return out
+
+
+def poll_fields(con, d):
+    opts = []
+    for o in d.get("options") or []:
+        label = str((o.get("label") if isinstance(o, dict) else o) or "").strip()[:200]
+        if label:
+            opts.append(label)
+    if len(opts) > 40:
+        raise ApiError(400, "Höchstens 40 Antworten.")
+    aud = d.get("audience") if isinstance(d.get("audience"), list) else []
+    known = {r["id"] for r in rows(con, "SELECT id FROM users")}
+    aud = sorted({as_int(x) for x in aud} & known)
+    res = d.get("results") if d.get("results") in POLL_RESULTS else "nach_abstimmung"
+    return {"title": S(d, "title", 160, 3, "Titel"), "body": S(d, "body", 8000), "multi": 1 if d.get("multi") else 0,
+            "max_choices": max(0, min(as_int(d.get("max_choices") or 0), 50)), "anonymous": 1 if d.get("anonymous") else 0,
+            "results": res, "audience": json.dumps(aud), "closes_at": poll_time(d.get("closes_at")), "options": opts}
 
 
 def claude_cli(method, path):

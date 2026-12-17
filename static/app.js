@@ -89,6 +89,8 @@
   // Vermerk der Bearbeitung an Bugs und Ideen: gelesen und wo eingeplant.
   const planTag = (x) => (x && x.plan ? h('span', { class: 'badge cy', title: T('Von Claude gelesen und eingeplant') }, T('✓ Gelesen · ') + x.plan) : null);
   const field = (label, input, hint) => h('label', { class: 'f' }, h('span', {}, label), input, hint ? h('small', {}, hint) : null);
+  // Zeile «Bezeichnung: Wert» in einer Seitenspalte (z. B. Umfragen); ohne Wert keine Zeile.
+  const sideRow = (ic, label, val) => (val == null ? null : h('div', { class: 'ds-row' }, h('span', { class: 'ds-l' }, icon(ic), label), h('div', { class: 'ds-v' }, val)));
   function select(options, value, attrs) {
     return h('select', attrs || {}, options.map(([v, label]) => h('option', { value: v, selected: String(v) === String(value) }, label)));
   }
@@ -735,24 +737,28 @@
     search: T('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4'),
     bell: T('M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4'),
     flask: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9',
+    poll: 'M4 20h16M6 16V9M11 16V5M16 16v-4M20 16v-7',
+    bars: 'M4 20h16M7 20v-6M12 20V6M17 20v-10',
+    lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+    flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
   };
   const icon = (name) => { const s = sv('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }); s.append(sv('path', { d: ICONS[name] })); return s; };
   const NAV = [
     [T('Projekt'), [['', T('Übersicht'), 'home'], ['cockpit', T('Cockpit'), 'gauge'], ['leistungsheft', T('Leistungsheft'), 'book'], ['aufgaben', T('Aufgaben'), 'check']]],
     [T('Rückmeldungen'), [['bugs', T('Bugs'), 'bug'], ['ideen', T('Spielideen'), 'bulb']]],
     [T('Geschichte'), [['story', T('Story-Entwurf'), 'book'], ['story/ideen', T('Story-Ideen'), 'spark'], ['welt', T('Weltdossier'), 'globe']]],
-    [T('Entwicklung'), [['builds', T('Builds'), 'box'], ['assets', T('Assets'), 'cube'], ['test', T('Testplan'), 'flask'], ['changelog', T('Changelog'), 'log'], ['uebergaben', T('Übergaben'), 'hand']]],
+    [T('Entwicklung'), [['builds', T('Builds'), 'box'], ['assets', T('Assets'), 'cube'], ['test', T('Testplan'), 'flask'], ['testberichte', T('Testberichte'), 'log'], ['changelog', T('Changelog'), 'log'], ['uebergaben', T('Übergaben'), 'hand'], ['umfragen', T('Umfragen'), 'poll']]],
     [T('Leute'), [['chat', T('Chat'), 'chat'], ['team', T('Team'), 'team'], ['konto', T('Konto'), 'user']]],
   ];
 
   // Seitenrechte: Admins sehen alles; bei Mitarbeitern kann ein Admin einzelne Seiten freigeben (Übersicht, Team, Konto immer).
   const PAGES = [['cockpit', T('Cockpit')], ['leistungsheft', T('Leistungsheft')], ['bugs', T('Bugs')], ['ideen', T('Spielideen')], ['story', T('Story-Entwurf')], ['story/ideen', T('Story-Ideen')],
-    ['welt', T('Weltdossier')], ['builds', T('Builds')], ['assets', T('Assets')], ['changelog', T('Changelog')], ['uebergaben', T('Übergaben')], ['chat', T('Chat')]];
+    ['welt', T('Weltdossier')], ['builds', T('Builds')], ['assets', T('Assets')], ['changelog', T('Changelog')], ['uebergaben', T('Übergaben')], ['testberichte', T('Testberichte')], ['umfragen', T('Umfragen')], ['chat', T('Chat')]];
   const can = (key) => key === 'aufgaben' ? !!(state.user && state.user.role === 'admin') : !key || key === 'team' || key === 'konto' || key === 'verbinden' || !state.user || !state.user.pages || state.user.pages.includes(key)
     || (key === 'test' && (state.user.pages.includes('builds') || state.user.pages.includes('bugs')));
   // Kästchen zum Auswählen der Seiten. value() gibt null zurück, wenn alle angehakt sind.
   // Auf diesen Seiten können Mitarbeiter etwas schreiben; nur hier ergibt «nur lesen» einen Unterschied.
-  const WRITABLE = ['bugs', 'ideen', 'story', 'story/ideen', 'welt', 'chat'];
+  const WRITABLE = ['bugs', 'ideen', 'story', 'story/ideen', 'welt', 'chat', 'umfragen'];
   const canWrite = (key) => can(key) && !(state.user && (state.user.readonly || []).includes(key));
   // Auswahl je Seite: nicht sichtbar, nur lesen oder lesen und schreiben. current: Liste wie ['bugs', 'ideen:r'], null = alles.
   function pagesPicker(current) {
@@ -1939,8 +1945,18 @@
     changelog: { kind: 'changelog', title: T('Changelog'), one: T('Eintrag'), sub: T('Was sich am Spiel geändert hat. Claude trägt hier nach jeder Arbeitssitzung ein, was neu ist.'), empty: T('Noch kein Eintrag im Changelog.') },
     leistungsheft: { kind: 'spec', title: T('Leistungsheft'), one: T('Fassung'), sub: T('Was das Spiel werden soll und in welchen Schritten wir dorthin kommen. Grundlage sind die Fragerunden zu Beginn; die Ideen aus dem Portal sind den Schritten zugeteilt.'), empty: T('Das Leistungsheft ist noch nicht eingestellt.') },
     uebergaben: { kind: 'handover', title: T('Übergaben'), one: T('Übergabe'), sub: T('Der Arbeitsstand zwischen zwei Claude-Sitzungen: was erledigt ist, was offen ist, worauf man achten muss. So geht beim Wechsel nichts verloren.'), empty: T('Noch keine Übergabe gespeichert.') },
+    testberichte: { kind: 'testbericht', title: T('Testberichte'), one: T('Testbericht'), sub: T('Berichte von Testrunden, ob von Menschen oder KI-Agenten: mit Bildern, Logs und verknüpften Bugs. Neuste zuerst; die Suche oben findet auch Text in den Berichten.'), empty: T('Noch kein Testbericht gespeichert.') },
   };
-  const docOf = (blocks) => h('div', { class: 'doc' }, blocks.map((b) => renderBlock(b)));
+  // Bildzeilen ![Text](Adresse) erscheinen als Galerie, alles andere wie gewohnt.
+  const IMG_LINE = /^!\[([^\]]*)\]\(((?:https?:\/\/|api\/media\/)[^\s)]+)\)$/;
+  const docOf = (blocks) => h('div', { class: 'doc' }, blocks.map((b) => {
+    const ls = b.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (!ls.length || !ls.every((l) => IMG_LINE.test(l))) return renderBlock(b);
+    return h('div', { class: 'tb-gal' + (ls.length === 1 ? ' one' : '') }, ls.map((l) => {
+      const m = IMG_LINE.exec(l);
+      return h('figure', {}, h('a', { href: m[2], target: '_blank', rel: 'noopener' }, h('img', { src: m[2], alt: m[1], loading: 'lazy' })), m[1] ? h('figcaption', {}, m[1]) : null);
+    }));
+  }));
 
   async function notesView(main, parts, page) {
     const cfg = NOTES[page];
@@ -2064,8 +2080,267 @@
       notes.length ? holder : h('div', { class: 'empty' }, cfg.empty));
   }
 
+  // ------------------------------------------------------------ Umfragen
+  // Admins stellen dem Team Fragen mit festen Antworten; wer zur Umfrage gehört, stimmt ab (einfach oder mehrfach), solange sie läuft.
+  const umFilter = { scope: 'laufend', text: '', sort: 'neu' };
+  const UM_RESULTS = [['nach_abstimmung', T('Nach der eigenen Antwort')], ['immer', T('Immer, auch vor der Antwort')], ['nach_ende', T('Erst wenn die Umfrage beendet ist')]];
+  const umLeft = (iso) => {
+    const ms = Date.parse(iso) - Date.now();
+    if (!(ms > 0)) return T('abgelaufen');
+    const m = Math.floor(ms / 60000), hh = Math.floor(m / 60), d = Math.floor(hh / 24);
+    return d >= 2 ? T('noch ') + d + T(' Tage') : hh >= 1 ? T('noch ') + hh + T(' Std. ') + (m % 60) + T(' Min.') : T('noch ') + Math.max(1, m) + T(' Min.');
+  };
+  const umState = (p) => p.open ? badge(p.closes_at ? T('Läuft · ') + umLeft(p.closes_at) : T('Läuft'), 'good') : badge(T('Beendet'), '');
+  const umBar = (part, all, cls) => h('div', { class: 'um-bar ' + (cls || '') }, h('i', { style: 'width:' + (all ? Math.round(part * 100 / all) : 0) + '%' }));
+  const umPct = (part, all) => (all ? Math.round(part * 100 / all) : 0) + ' %';
+  // datetime-local <-> UTC-Zeitstempel des Servers
+  const umLocal = (iso) => { if (!iso) return ''; const d = new Date(iso), p2 = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  const umIso = (val) => { const d = new Date(val); return isNaN(d) ? '' : d.toISOString().replace(/\.\d+Z$/, 'Z'); };
+  // Läuft der Countdown noch auf dieser Seite? Alle 30 s die «noch …»-Texte auffrischen.
+  const umTick = (hash, fn) => { const t = setInterval(() => { if (location.hash !== hash) { clearInterval(t); return; } fn(); }, 30000); };
+
+  async function pollsView(main, p) {
+    if (p[0] === 'neu') return pollForm(main, null);
+    if (p[0] && p[1] === 'bearbeiten') return pollForm(main, p[0]);
+    if (p[0]) return pollView(main, p[0]);
+    const d = await api('GET', 'polls');
+    const polls = d.polls;
+    const running = polls.filter((x) => x.open), forMe = running.filter((x) => x.can_vote && !x.mine);
+    const rate = (() => { const ps = polls.filter((x) => x.eligible); return ps.length ? Math.round(ps.reduce((s, x) => s + x.answered / x.eligible, 0) * 100 / ps.length) + ' %' : '–'; })();
+    const kpi = (n, label, cls, scope) => h('button', { type: 'button', class: 'card um-kpi ' + (cls || ''), onclick: scope ? () => { umFilter.scope = scope; drawSeg(); draw(); } : null },
+      h('b', {}, String(n)), h('span', {}, label));
+    const box = h('div', { class: 'um-list' });
+    const seg = h('div', { class: 'seg' });
+    const draw = () => {
+      const q = umFilter.text.trim().toLowerCase();
+      let shown = polls.filter((x) => (umFilter.scope === 'alle' || (umFilter.scope === 'laufend' && x.open) || (umFilter.scope === 'beendet' && !x.open)
+        || (umFilter.scope === 'fuer-mich' && x.open && x.can_vote && !x.mine))
+        && (!q || (x.title + ' ' + x.body + ' ' + x.author + ' #' + x.id).toLowerCase().includes(q)));
+      const by = { neu: (a, b) => b.id - a.id, alt: (a, b) => a.id - b.id, ende: (a, b) => ((a.open && a.closes_at) || '9') < ((b.open && b.closes_at) || '9') ? -1 : 1,
+        antworten: (a, b) => b.answered - a.answered, beteiligung: (a, b) => (b.eligible ? b.answered / b.eligible : 0) - (a.eligible ? a.answered / a.eligible : 0) };
+      shown = [...shown].sort(by[umFilter.sort] || by.neu);
+      add(clear(box), [shown.length ? shown.map((x) => h('a', { class: 'card um-card' + (x.open ? '' : ' zu'), href: '#/umfragen/' + x.id },
+        h('div', { class: 'um-tags' }, umState(x), x.multi ? badge(T('Mehrfachauswahl'), '') : null, x.anonymous ? badge(T('Anonym'), '') : null,
+          x.limited ? badge(T('Ausgewählte Personen'), '') : null, x.can_vote ? (x.mine ? badge(T('Beantwortet'), 'good') : x.open ? badge(T('Offen für dich'), 'hot') : null) : null),
+        h('h3', {}, x.title),
+        x.body ? h('p', { class: 'muted' }, x.body.replace(/[*#`>_]/g, '').slice(0, 160)) : null,
+        h('div', { class: 'um-foot' }, umBar(x.answered, x.eligible),
+          h('small', { class: 'muted' }, x.answered + T(' von ') + x.eligible + T(' beantwortet · ') + x.options + T(' Antworten zur Wahl · ') + x.author + ', ' + fmtDate(x.created_at, true)))))
+        : h('div', { class: 'empty' }, polls.length ? T('Keine Umfrage passt zu diesem Filter.') : isAdmin() ? T('Noch keine Umfrage. Mit «Neue Umfrage» stellst du dem Team eine Frage.') : T('Noch keine Umfrage.'))]);
+    };
+    const drawSeg = () => add(clear(seg), [['laufend', T('Laufend')], ['fuer-mich', T('Offen für mich')], ['beendet', T('Beendet')], ['alle', T('Alle')]].map(([k, l]) =>
+      btn(l, () => { umFilter.scope = k; drawSeg(); draw(); }, umFilter.scope === k ? 'on' : '')));
+    drawSeg();
+    const sort = select([['neu', T('Neueste zuerst')], ['alt', T('Älteste zuerst')], ['ende', T('Endet bald')], ['antworten', T('Meiste Antworten')], ['beteiligung', T('Höchste Beteiligung')]], umFilter.sort,
+      { onchange: (e) => { umFilter.sort = e.target.value; draw(); } });
+    draw();
+    clear(main).append(
+      header(T('Umfragen'), T('Fragen ans Team mit festen Antworten. Wer zur Umfrage gehört, stimmt ab, solange sie läuft; die Ergebnisse stehen gleich daneben.'),
+        isAdmin() ? btn(T('Neue Umfrage'), () => go('#/umfragen/neu'), 'primary') : null),
+      h('div', { class: 'um-kpis' }, kpi(running.length, T('laufen'), 'good', 'laufend'), kpi(forMe.length, T('offen für dich'), forMe.length ? 'hot' : '', 'fuer-mich'),
+        kpi(polls.length - running.length, T('beendet'), '', 'beendet'), kpi(rate, T('Beteiligung im Schnitt'), '', null)),
+      h('div', { class: 'row um-tools' }, seg, h('input', { type: 'search', placeholder: T('Suchen …'), value: umFilter.text, oninput: (e) => { umFilter.text = e.target.value; draw(); } }), sort),
+      box);
+    umTick('#/umfragen', draw);
+  }
+
+  async function pollView(main, id) {
+    const d = await api('GET', 'polls/' + id);
+    const p = d.poll, reload = () => pollView(main, id);
+    const mine = new Set(d.mine);
+    const pick = new Set(d.mine);
+    const voteBox = h('div', { class: 'um-vote' });
+    const drawVote = () => {
+      const top = Math.max(0, ...d.options.map((o) => o.count || 0));
+      const canVote = d.can_vote && p.open;
+      const hint = p.multi ? (p.max_choices ? T('Bis zu ') + p.max_choices + T(' Antworten wählen.') : T('Mehrere Antworten möglich.')) : T('Eine Antwort wählen.');
+      add(clear(voteBox), [
+        h('h2', {}, canVote ? (mine.size ? T('Deine Antwort') : T('Abstimmen')) : T('Antworten')),
+        canVote ? h('p', { class: 'muted small' }, hint) : null,
+        d.options.map((o) => {
+          const on = pick.has(o.id);
+          const total = d.voters;
+          return h('label', { class: 'um-opt' + (on ? ' on' : '') + (canVote ? '' : ' ro') },
+            canVote ? h('input', { type: p.multi ? 'checkbox' : 'radio', name: 'um', checked: on, onchange: (e) => {
+              if (!p.multi) pick.clear();
+              if (e.target.checked) {
+                if (p.multi && p.max_choices && pick.size >= p.max_choices) { e.target.checked = false; toast(T('Höchstens ') + p.max_choices + T(' Antworten.'), true); return; }
+                pick.add(o.id);
+              } else pick.delete(o.id);
+              drawVote();
+            } }) : mine.has(o.id) ? h('span', { class: 'um-mark' }, icon('check')) : h('span', { class: 'um-mark' }),
+            h('div', { class: 'um-opt-b' },
+              h('div', { class: 'um-opt-h' }, h('span', {}, o.label), d.show ? h('b', {}, o.count + ' · ' + umPct(o.count, total)) : null),
+              d.show ? umBar(o.count, total, mine.has(o.id) ? 'mine' : (!p.open && top && o.count === top) ? 'win' : '') : null,
+              d.show && o.names.length ? h('small', { class: 'muted' }, o.names.join(', ')) : null));
+        }),
+        d.show ? null : h('p', { class: 'muted small' }, p.results === 'nach_ende' ? T('Die Ergebnisse erscheinen, wenn die Umfrage beendet ist.') : T('Die Ergebnisse siehst du nach deiner Antwort.')),
+        canVote ? h('div', { class: 'row' },
+          btn(mine.size ? T('Antwort ändern') : T('Abstimmen'), async () => {
+            if (!pick.size) { toast(T('Bitte zuerst eine Antwort wählen.'), true); return; }
+            if (await run(() => api('POST', 'polls/' + id + '/vote', { options: [...pick] }), mine.size ? T('Antwort geändert.') : T('Danke, deine Antwort ist gespeichert.'))) reload();
+          }, 'primary'),
+          mine.size ? btn(T('Antwort zurückziehen'), async () => { if (confirm(T('Deine Antwort zurückziehen?')) && await run(() => api('POST', 'polls/' + id + '/vote', { options: [] }), T('Antwort zurückgezogen.'))) reload(); }, 'ghost') : null)
+          : !d.can_vote ? h('p', { class: 'muted small' }, T('Diese Umfrage ist an ausgewählte Personen gerichtet; du siehst sie als Admin.')) : null]);
+    };
+    drawVote();
+    const left = h('span', {});
+    const drawLeft = () => { left.textContent = p.open ? (p.closes_at ? fmtDate(p.closes_at) + ' (' + umLeft(p.closes_at) + ')' : T('unbefristet')) : T('beendet ') + fmtDate(p.closed_at || p.closes_at); };
+    drawLeft();
+    const shift = (ms) => async () => {
+      const base = p.closes_at && Date.parse(p.closes_at) > Date.now() ? Date.parse(p.closes_at) : Date.now();
+      if (await run(() => api('PATCH', 'polls/' + id, { closes_at: umIso(new Date(base + ms)) }), T('Frist verlängert.'))) reload();
+    };
+    const admin = isAdmin() ? h('div', { class: 'row' },
+      btn(T('Bearbeiten'), () => go('#/umfragen/' + id + '/bearbeiten'), 'ghost'),
+      p.open ? btn(T('Jetzt beenden'), async () => { if (confirm(T('Die Umfrage jetzt beenden? Danach kann niemand mehr abstimmen.')) && await run(() => api('PATCH', 'polls/' + id, { close: true }), T('Umfrage beendet.'))) reload(); }, 'ghost')
+        : btn(T('Wieder öffnen'), async () => { if (await run(() => api('PATCH', 'polls/' + id, { reopen: true }), T('Umfrage läuft wieder.'))) reload(); }, 'ghost'),
+      btn(T('Löschen'), async () => { if (confirm(T('Die Umfrage «') + p.title + T('» mit allen Antworten löschen?')) && await run(() => api('DELETE', 'polls/' + id), T('Umfrage gelöscht.'))) go('#/umfragen'); }, 'ghost')) : null;
+    const done = p.people.filter((x) => x.answered), wait = p.people.filter((x) => !x.answered);
+    clear(main).append(
+      header(p.title, null, btn(T('Alle Umfragen'), () => go('#/umfragen'), 'ghost'), admin),
+      h('div', { class: 'um-detail' },
+        h('div', {},
+          p.body ? h('div', { class: 'card' }, docOf(p.body.split(/\n\s*\n/))) : null,
+          h('div', { class: 'card' }, voteBox)),
+        h('aside', { class: 'card um-side' },
+          h('div', { class: 'um-tags' }, umState(p), p.multi ? badge(T('Mehrfachauswahl'), '') : null, p.anonymous ? badge(T('Anonym'), '') : null),
+          sideRow('flag', T('Endet'), left),
+          isAdmin() && p.open ? h('div', { class: 'row um-shift' }, h('small', { class: 'muted' }, T('Verlängern:')), btn(T('+1 Std.'), shift(3600e3), 'ghost'), btn(T('+1 Tag'), shift(86400e3), 'ghost'), btn(T('+1 Woche'), shift(7 * 86400e3), 'ghost')) : null,
+          sideRow('user', T('Erstellt'), p.author + ', ' + fmtDate(p.created_at)),
+          sideRow('check', T('Auswahl'), p.multi ? (p.max_choices ? T('mehrfach, bis ') + p.max_choices : T('mehrfach')) : T('eine Antwort')),
+          sideRow('lock', T('Namen'), p.anonymous ? T('anonym (niemand sieht, wer was gewählt hat)') : T('sichtbar')),
+          sideRow('bars', T('Ergebnisse'), (UM_RESULTS.find((r) => r[0] === p.results) || ['', p.results])[1]),
+          h('div', { class: 'um-part' }, h('div', { class: 'um-opt-h' }, h('span', {}, T('Beteiligung')), h('b', {}, d.answered + T(' von ') + d.eligible)), umBar(d.answered, d.eligible)),
+          p.people.length ? h('div', { class: 'um-people' },
+            h('h3', {}, T('Beantwortet (') + done.length + ')'), done.length ? h('div', {}, done.map((x) => h('span', { class: 'um-who ok' }, ava(x.name, 22), x.name))) : h('p', { class: 'muted small' }, T('Noch niemand.')),
+            h('h3', {}, T('Ausstehend (') + wait.length + ')'), wait.length ? h('div', {}, wait.map((x) => h('span', { class: 'um-who' }, ava(x.name, 22), x.name))) : h('p', { class: 'muted small' }, T('Alle haben geantwortet.'))) : null)));
+    umTick('#/umfragen/' + id, drawLeft);
+  }
+
+  async function pollForm(main, id) {
+    if (!isAdmin()) { clear(main).append(h('div', { class: 'empty' }, T('Umfragen erstellen dürfen nur Admins.'))); return; }
+    const list = await api('GET', 'polls');
+    const d = id ? await api('GET', 'polls/' + id) : null;
+    const p = d ? d.poll : { title: '', body: '', multi: 0, max_choices: 0, anonymous: 0, results: 'nach_abstimmung', closes_at: '', audience_ids: [] };
+    const title = h('input', { type: 'text', value: p.title, maxlength: 160, placeholder: T('z. B. Welche Funktion sollen wir als Nächstes bauen?') });
+    const body = h('textarea', { rows: 4, maxlength: 8000, placeholder: T('Worum geht es? Was hängt von der Antwort ab? (freiwillig)') }, p.body);
+    const opts = d ? d.options.map((o) => ({ id: o.id, label: o.label, count: o.count })) : [{ label: '' }, { label: '' }];
+    const optBox = h('div', { class: 'um-edit-opts' });
+    const drawOpts = (focusLast) => {
+      add(clear(optBox), [opts.map((o, i) => h('div', { class: 'um-edit-opt' },
+        h('span', { class: 'um-num' }, String(i + 1)),
+        h('input', { type: 'text', value: o.label, maxlength: 200, placeholder: T('Antwort ') + (i + 1), oninput: (e) => { o.label = e.target.value; },
+          onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); if (i === opts.length - 1) { opts.push({ label: '' }); drawOpts(true); } else optBox.querySelectorAll('input')[i + 1].focus(); } } }),
+        o.count ? h('small', { class: 'muted' }, o.count + T(' Stimmen')) : null,
+        h('button', { type: 'button', class: 'ghost um-x', title: T('Antwort entfernen'), disabled: opts.length <= 2, onclick: () => {
+          if (o.count && !confirm(T('Für diese Antwort gibt es schon ') + o.count + T(' Stimmen. Trotzdem entfernen?'))) return;
+          opts.splice(i, 1); drawOpts();
+        } }, '×'))),
+      btn(T('+ Antwort hinzufügen'), () => { opts.push({ label: '' }); drawOpts(true); }, 'ghost')]);
+      if (focusLast) { const ins = optBox.querySelectorAll('input'); ins[ins.length - 1].focus(); }
+    };
+    drawOpts();
+    const multi = h('input', { type: 'checkbox', checked: !!p.multi });
+    const maxc = h('input', { type: 'number', min: 0, max: 50, value: p.max_choices || '', placeholder: 'unbegrenzt', style: 'width:110px' });
+    const maxRow = h('label', { class: 'um-inline' }, T('höchstens'), maxc, T('Antworten (leer = beliebig viele)'));
+    const syncMulti = () => { maxRow.style.display = multi.checked ? '' : 'none'; };
+    multi.onchange = syncMulti; syncMulti();
+    const anon = h('input', { type: 'checkbox', checked: !!p.anonymous });
+    const results = select(UM_RESULTS, p.results);
+    // Frist
+    let timed = !!p.closes_at;
+    const when = h('input', { type: 'datetime-local', value: umLocal(p.closes_at) });
+    const timeSeg = h('div', { class: 'seg' }), timeRow = h('div', { class: 'row um-when' });
+    const quick = (label, ms) => btn(label, () => { when.value = umLocal(new Date(ms())); }, 'ghost');
+    const drawTime = () => {
+      add(clear(timeSeg), [[false, T('Unbefristet')], [true, T('Endet am …')]].map(([k, l]) => btn(l, () => { timed = k; if (k && !when.value) when.value = umLocal(new Date(Date.now() + 86400e3)); drawTime(); }, timed === k ? 'on' : '')));
+      timeRow.style.display = timed ? '' : 'none';
+    };
+    add(timeRow, [when, quick(T('in 1 Std.'), () => Date.now() + 3600e3), quick('heute 23:59', () => { const x = new Date(); x.setHours(23, 59, 0, 0); return x; }),
+      quick(T('in 1 Tag'), () => Date.now() + 86400e3), quick(T('in 3 Tagen'), () => Date.now() + 3 * 86400e3), quick(T('in 1 Woche'), () => Date.now() + 7 * 86400e3)]);
+    drawTime();
+    // Teilnehmende
+    const chosen = new Set(p.audience_ids || []);
+    let limited = chosen.size > 0;
+    const audSeg = h('div', { class: 'seg' }), audBox = h('div', { class: 'um-aud' });
+    let audQ = '';
+    const drawAud = () => {
+      add(clear(audSeg), [[false, T('Alle mit Zugang zur Seite')], [true, T('Ausgewählte Personen')]].map(([k, l]) => btn(l, () => { limited = k; drawAud(); }, limited === k ? 'on' : '')));
+      if (!limited) { clear(audBox).append(h('p', { class: 'muted small' }, T('Alle Konten, für die die Seite «Umfragen» freigegeben ist, können abstimmen und bekommen einen Hinweis in der Glocke.'))); return; }
+      const ppl = list.people.filter((x) => !audQ || x.display_name.toLowerCase().includes(audQ));
+      clear(audBox).append(
+        h('div', { class: 'row' }, h('input', { type: 'search', placeholder: T('Person suchen …'), value: audQ, oninput: (e) => { audQ = e.target.value.toLowerCase(); drawAud(); const s = audBox.querySelector('input[type=search]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }),
+          btn(T('Alle wählen'), () => { ppl.forEach((x) => chosen.add(x.id)); drawAud(); }, 'ghost'), btn(T('Keine'), () => { chosen.clear(); drawAud(); }, 'ghost'),
+          h('small', { class: 'muted' }, chosen.size + T(' gewählt'))),
+        h('div', { class: 'um-aud-grid' }, ppl.map((x) => h('label', { class: 'um-who' + (chosen.has(x.id) ? ' ok' : '') },
+          h('input', { type: 'checkbox', checked: chosen.has(x.id), onchange: (e) => { if (e.target.checked) chosen.add(x.id); else chosen.delete(x.id); drawAud(); } }), ava(x.display_name, 22), x.display_name))));
+    };
+    drawAud();
+    const save = async () => {
+      const labels = opts.map((o) => ({ ...o, label: o.label.trim() })).filter((o) => o.label);
+      if (title.value.trim().length < 3) { toast(T('Bitte einen Titel angeben.'), true); title.focus(); return; }
+      if (labels.length < 2) { toast(T('Bitte mindestens zwei Antworten angeben.'), true); return; }
+      if (timed && !umIso(when.value)) { toast(T('Bitte ein Enddatum wählen oder «Unbefristet».'), true); return; }
+      if (timed && !id && Date.parse(umIso(when.value)) <= Date.now()) { toast(T('Das Enddatum liegt in der Vergangenheit.'), true); return; }
+      if (limited && !chosen.size) { toast(T('Bitte mindestens eine Person wählen.'), true); return; }
+      const bodyJ = { title: title.value, body: body.value, multi: multi.checked, max_choices: multi.checked ? Number(maxc.value) || 0 : 0, anonymous: anon.checked,
+        results: results.value, closes_at: timed ? umIso(when.value) : '', audience: limited ? [...chosen] : [], options: id ? labels.map((o) => ({ id: o.id, label: o.label })) : labels.map((o) => o.label) };
+      let nid = id;
+      if (await run(async () => { const r = await api(id ? 'PATCH' : 'POST', id ? 'polls/' + id : 'polls', bodyJ); nid = id || r.id; }, id ? T('Umfrage gespeichert.') : T('Umfrage erstellt.'))) go('#/umfragen/' + nid);
+    };
+    clear(main).append(
+      header(id ? T('Umfrage bearbeiten') : T('Neue Umfrage'), id ? null : T('Frage, Antworten, wer abstimmt und bis wann. Alles lässt sich später noch ändern.'),
+        btn(T('Abbrechen'), () => go(id ? '#/umfragen/' + id : '#/umfragen'), 'ghost'), btn(id ? T('Speichern') : T('Umfrage starten'), save, 'primary')),
+      h('div', { class: 'card um-form' },
+        field(T('Frage / Titel'), title), field(T('Beschreibung'), body, T('Absätze mit Leerzeile; **fett** und Links gehen.')),
+        h('div', { class: 'f' }, h('span', {}, T('Antworten')), optBox, h('small', {}, T('Enter springt zur nächsten Antwort und legt am Ende eine neue an.')))),
+      h('div', { class: 'card um-form' }, h('h2', {}, T('Einstellungen')),
+        h('label', { class: 'um-check' }, multi, h('span', {}, h('b', {}, T('Mehrfachauswahl')), h('small', { class: 'muted' }, T('Jede Person darf mehrere Antworten wählen.')))), maxRow,
+        h('label', { class: 'um-check' }, anon, h('span', {}, h('b', {}, T('Anonym')), h('small', { class: 'muted' }, T('Niemand sieht, wer was gewählt hat, auch Admins nicht. Du siehst nur, wer schon geantwortet hat.')))),
+        field(T('Ergebnisse sichtbar'), results)),
+      h('div', { class: 'card um-form' }, h('h2', {}, T('Zeitlimit')), timeSeg, timeRow,
+        h('p', { class: 'muted small' }, T('Zur Frist schliesst die Umfrage von selbst. Beenden, verlängern und wieder öffnen geht jederzeit auf der Seite der Umfrage.'))),
+      h('div', { class: 'card um-form' }, h('h2', {}, T('Wer stimmt ab?')), audSeg, audBox));
+    title.focus();
+  }
+
   // ------------------------------------------------------------ Assets: alles, was das Spiel zeigt und hören lässt
   const assetFilter = { group: '', state: '' };
+  // Assets: eine Kachel je Asset zeigt die neuste Fassung; mit ‹ › durch höchstens vier Fassungen blättern.
+  // Die Fassungen kommen aus dem Katalog (POST api/assets): je Eintrag versions[] mit img, label, date; neuste zuerst.
+  function assetPic(i, zoom) {
+    const vs = (i.versions || []).slice(0, 4);
+    if (!vs.length) {
+      return h('div', { class: 'apic' + (i.img ? '' : ' none') },
+        i.img ? h('img', { src: i.img, alt: i.name, loading: 'lazy', onclick: () => zoom(i) }) : i.icon ? h('img', { class: 'aicon-big', src: i.icon, alt: '' }) : h('span', { class: 'muted small' }, T('Noch kein Bild')),
+        i.img && i.icon ? h('img', { class: 'aicon', src: i.icon, alt: '', title: T('Symbol im Spiel') }) : null);
+    }
+    let k = 0;
+    const img = h('img', { alt: i.name, loading: 'lazy', onclick: () => zoom({ name: i.name + ' – ' + vs[k].label + ' (' + avDate(vs[k].date) + ')', img: vs[k].img, wide: true }) });
+    const cap = h('span', { class: 'av-cap' });
+    const dots = h('span', { class: 'av-dots' }, vs.map(() => h('i')));
+    const prev = h('button', { type: 'button', class: 'av-nav l', title: T('Neuere Fassung'), 'aria-label': T('Neuere Fassung'), onclick: (e) => { e.stopPropagation(); go(k - 1); } }, '‹');
+    const next = h('button', { type: 'button', class: 'av-nav r', title: T('Ältere Fassung'), 'aria-label': T('Ältere Fassung'), onclick: (e) => { e.stopPropagation(); go(k + 1); } }, '›');
+    const box = h('div', { class: 'apic av' + (vs.length > 1 ? ' multi' : '') }, img,
+      i.icon ? h('img', { class: 'aicon', src: i.icon, alt: '', title: T('Symbol im Spiel') }) : null,
+      vs.length > 1 ? [prev, next, dots] : null, cap);
+    function go(n) {
+      k = Math.max(0, Math.min(vs.length - 1, n));
+      img.src = vs[k].img;
+      clear(cap).append(k === 0 ? h('b', {}, T('Aktuell')) : h('b', {}, T('Fassung ') + (vs.length - k)), ' · ' + vs[k].label + ' · ' + avDate(vs[k].date));
+      prev.disabled = k === 0;
+      next.disabled = k === vs.length - 1;
+      [...dots.children].forEach((d, j) => d.classList.toggle('on', j === k));
+    }
+    // Wischen auf dem Handy
+    let x0 = null;
+    box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) go(k + (dx < 0 ? 1 : -1)); });
+    go(0);
+    return box;
+  }
+  const avDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? +m[3] + '.' + +m[2] + '.' + m[1] : ''; };
   async function assetsView(main) {
     const d = await api('GET', 'assets');
     const cat = d.catalog;
@@ -2077,9 +2352,7 @@
       const groups = c.groups.filter((g) => !assetFilter.group || g.title === assetFilter.group);
       const show = (i) => !assetFilter.state || i.state === assetFilter.state;
       const card = (i) => h('div', { class: 'card flat asset' },
-        h('div', { class: 'apic' + (i.img ? '' : ' none') },
-          i.img ? h('img', { src: i.img, alt: i.name, loading: 'lazy', onclick: () => zoom(i) }) : i.icon ? h('img', { class: 'aicon-big', src: i.icon, alt: '' }) : h('span', { class: 'muted small' }, T('Noch kein Bild')),
-          i.img && i.icon ? h('img', { class: 'aicon', src: i.icon, alt: '', title: T('Symbol im Spiel') }) : null),
+        assetPic(i, zoom),
         h('div', { class: 'abody' },
           h('div', { class: 'row' }, h('h3', { class: 'grow' }, i.name), badge(i.state_label, i.state_cls)),
           h('div', { class: 'akind' }, i.kind),
@@ -2971,7 +3244,7 @@
     if (head) head.after(hint);
   }
 
-  const VIEWS = { aufgaben: tasksView, test: playtestView, verbinden: linkGameView, '': homeView, cockpit: async (m, p) => { await cockpitView(m, p); await matchesCard(m); }, assets: assetsView, bugs: bugsView, ideen: ideasView, story: (m, p) => storyWithTasks(m, p, 'story'), welt: (m, p) => storyWithTasks(m, p, 'welt'), builds: buildsView, changelog: (m, p) => notesView(m, p, 'changelog'), uebergaben: (m, p) => notesView(m, p, 'uebergaben'), leistungsheft: (m, p) => notesView(m, p, 'leistungsheft'), team: teamView, konto: accountView, chat: chatView };
+  const VIEWS = { aufgaben: tasksView, test: playtestView, verbinden: linkGameView, '': homeView, cockpit: async (m, p) => { await cockpitView(m, p); await matchesCard(m); }, assets: assetsView, bugs: bugsView, ideen: ideasView, story: (m, p) => storyWithTasks(m, p, 'story'), welt: (m, p) => storyWithTasks(m, p, 'welt'), builds: buildsView, changelog: (m, p) => notesView(m, p, 'changelog'), uebergaben: (m, p) => notesView(m, p, 'uebergaben'), testberichte: (m, p) => notesView(m, p, 'testberichte'), leistungsheft: (m, p) => notesView(m, p, 'leistungsheft'), team: teamView, konto: accountView, chat: chatView, umfragen: pollsView };
 
   // ------------------------------------------------------------ Start
 
