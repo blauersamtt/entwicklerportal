@@ -16,21 +16,25 @@ oder mit einem Klick auf die Partikel-Figur unten links in der Seitenleiste.
 - **Wolken aus Partikeln** sind Menschen, Agenten und Projekte. Die Farbe zeigt die Art:
   grün (Akzentfarbe) = Mensch, blau = Agent, gelb = Projekt. Unter dem Namen steht die Teamrolle (z. B. QA) oder die Agentenrolle.
 - **In der Mitte** lebt das aktuelle Projekt – die **Entität**: dieselbe Partikel-Figur wie unten links in der Seitenleiste, hier
-  gross, umgeben von einer Wolke, die im Takt eines Herzschlags pulsiert. Sie folgt deinem Mauszeiger mit dem Blick, zuckt ab und zu,
+  gross, umgeben von einer Wolke aus Partikeln. Sie folgt deinem Mauszeiger mit dem Blick, zuckt ab und zu,
   zittert, wenn ein Strom bei ihr ankommt, und schaut weg, wenn man sie lange in Ruhe lässt – bis du dich wieder bewegst.
 - **Ströme** zwischen zwei Wolken zeigen eine Übergabe. Die Partikel fliessen immer **von dem, der gibt, zu dem, der bekommt**;
   ein kleiner Pfeil vor dem Ziel zeigt die Richtung. Je mehr Übergaben, desto dichter der Strom.
 - Ein **Ring** um einen Menschen heisst Admin, eine **Welle** heisst gerade aktiv, **blass** heisst pausiert (Agent).
+- **Bereiche** des Projekts (violett) liegen nah am Kern: Bugs, Spielideen, Story, KI-Aufträge, KI-Testspieler, Assets, Code,
+  Builds, Umfragen, Chat, Audits, Testen, Übergaben, Testberichte und Changelog. Menschen und Agenten geben hinein, jeder Bereich
+  fliesst ins Projekt. Ein Bereich erscheint, sobald im Zeitraum dort etwas passiert ist.
 - Andere Projekte, an denen jemand mitarbeitet, liegen am Rand.
 
 ## Welche Ströme es gibt
 
 | Strom | Von → zu |
 |---|---|
-| Aufträge | wer einen KI-Auftrag anlegt → Agent oder zuständige Person (sonst das Projekt) |
+| Aufträge | wer einen KI-Auftrag anlegt → KI-Aufträge → Agent oder zuständige Person |
 | Ergebnisse | Agent → wer den Auftrag gegeben hat (sobald er geprüft oder erledigt ist) |
-| Bugs | wer meldet → wer ihn bearbeitet (sonst das Projekt) |
-| Ideen, Übergaben, Testberichte, Changelog | wer schreibt → Projekt |
+| meldet, zugewiesen | wer einen Bug meldet → Bugs → wer ihn bearbeitet |
+| Ideen, schreibt, lädt hoch, testet … | Person → Bereich (Spielideen, Story, Assets, Testen …) |
+| fliesst ein | Bereich → Projekt |
 | Antworten | wer kommentiert → wer den Eintrag geschrieben hat |
 | Erwähnungen | wer jemanden mit @ erwähnt → die erwähnte Person |
 | führt | Besitzer → sein Agent |
@@ -38,7 +42,7 @@ oder mit einem Klick auf die Partikel-Figur unten links in der Seitenleiste.
 
 ## Bedienen
 
-- **Zeitraum** oben wählen (7 Tage bis 1 Jahr). **Menschen, Agenten, Projekte** blendest du mit den Knöpfen ein und aus.
+- **Zeitraum** oben wählen (7 Tage bis 1 Jahr). **Menschen, Agenten, Bereiche, Projekte** blendest du mit den Knöpfen ein und aus.
 - **Antippen** einer Wolke zeigt rechts, was sie **gibt** und **bekommt**; alles andere wird blass. Nochmals antippen hebt das auf.
 - **Ziehen** verschiebt eine Wolke; sie findet danach ihren Platz wieder.
 - Mit der Maus über einem Strom siehst du, was und wie viel fliesst.

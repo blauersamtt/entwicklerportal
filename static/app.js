@@ -10586,7 +10586,7 @@ void main() {
     if (bgStop) bgStop();
     const route = location.hash;
     let days = +(localStorage.getItem('gw-bg-tage') || 30) || 30;
-    const show = { mensch: true, agent: true, projekt: true };
+    const show = { mensch: true, agent: true, bereich: true, projekt: true };
     const canvas = h('canvas', { class: 'bg-canvas', 'aria-label': T('Braingraph: wer mit wem arbeitet') });
     const tip = h('div', { class: 'bg-tip' });
     const panel = h('div', { class: 'bg-panel' });
@@ -10598,8 +10598,8 @@ void main() {
     const S = { nodes: [], edges: [], byId: new Map(), w: 0, h: 0, dpr: 1, t: 0, hover: null, hoverEdge: null, sel: null, mouse: { x: -1e4, y: -1e4 }, drag: null, talk: 0, speaking: false, dust: [], data: null, raf: 0, timer: 0 };
     const voiceBtn = h('button', { type: 'button', class: 'btn bg-voice', disabled: canTalk ? null : true, title: canTalk ? T('Die Entität erzählt, was gerade fliesst') : T('Dieser Browser hat keine Sprachausgabe'),
       onclick: () => (S.speaking ? hush() : speak()) }, icon('chat'), h('span', {}, T('Stimme')));
-    clear(main).append(header(T('Braingraph'), T('Wer mit wem arbeitet und wer wem was gibt – Menschen, Agenten und Projekte. Die Partikel fliessen in Richtung: gibt → bekommt.'), voiceBtn),
-      h('div', { class: 'bg-bar' }, sel, chip('mensch', T('Menschen')), chip('agent', T('Agenten')), chip('projekt', T('Projekte')),
+    clear(main).append(header(T('Braingraph'), T('Wer mit wem arbeitet und wer wem was gibt – Menschen, Agenten, Bereiche wie Bugs oder Story und Projekte. Die Partikel fliessen in Richtung: gibt → bekommt.'), voiceBtn),
+      h('div', { class: 'bg-bar' }, sel, chip('mensch', T('Menschen')), chip('agent', T('Agenten')), chip('bereich', T('Bereiche')), chip('projekt', T('Projekte')),
         h('span', { class: 'muted small bg-hint' }, T('Antippen für Einzelheiten · ziehen zum Verschieben · Kern antippen zum Sprechen'))),
       h('div', { class: 'bg-wrap' }, stage, panel));
 
@@ -10613,7 +10613,7 @@ void main() {
       if (/^color\(srgb/.test(c) && n.length >= 3) return n.slice(0, 3).map((x) => Math.round(x * 255));
       return /^rgb/.test(c) && n.length >= 3 ? n.slice(0, 3) : d;
     };
-    const COL = { mensch: tone('--accent', [125, 255, 154]), agent: light ? [31, 111, 209] : [115, 199, 255], projekt: light ? [183, 121, 31] : [242, 184, 75] };
+    const COL = { mensch: tone('--accent', [125, 255, 154]), agent: light ? [31, 111, 209] : [115, 199, 255], projekt: light ? [183, 121, 31] : [242, 184, 75], bereich: light ? [124, 77, 201] : [196, 150, 255] };
     const TXT = tone('--text', light ? [29, 35, 43] : [238, 240, 236]), MID = tone('--mid', [142, 151, 163]);
     probe.remove();
     const font = getComputedStyle(document.body).fontFamily || 'sans-serif';
@@ -10623,8 +10623,8 @@ void main() {
     const rgba = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
     const mix = (a, b, u) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * u));
     const vis = (n) => n.here || show[n.kind];
-    const what = (w) => BG_WHAT[w] || w;
-    const radius = (n) => n.here ? 80 : n.kind === 'projekt' ? 24 + Math.min(14, Math.sqrt(n.weight || 0) * 1.6) : 11 + Math.min(17, Math.sqrt(n.weight || 0) * 2.4);
+    const what = (w) => BG_WHAT[w] || T(w);
+    const radius = (n) => n.here ? 80 : n.kind === 'bereich' ? 13 + Math.min(13, Math.sqrt(n.weight || 0) * 1.8) : n.kind === 'projekt' ? 24 + Math.min(14, Math.sqrt(n.weight || 0) * 1.6) : 11 + Math.min(17, Math.sqrt(n.weight || 0) * 2.4);
     const partCount = (n) => n.here ? (calm ? 260 : 520) : n.kind === 'projekt' ? 110 : Math.round(28 + Math.min(80, (n.weight || 0) * 3));
     const parts = (n) => Array.from({ length: partCount(n) }, () => ({ a: rnd(0, 6.283), z: rnd(-1, 1), sp: rnd(0.15, 0.6) * (Math.random() < 0.5 ? -1 : 1), rr: n.here ? 0.62 + Math.pow(Math.random(), 0.7) * 0.6 : Math.pow(Math.random(), 0.45) * 1.05, s: rnd(0.6, 1.9), ph: rnd(0, 6.283) }));
     function build(d) {
@@ -10636,6 +10636,7 @@ void main() {
         const ang = (i / Math.max(1, d.nodes.length)) * 6.283, far = n.kind === 'projekt' ? 0.42 : 0.28;
         const nd = Object.assign({}, n, o ? { x: o.x, y: o.y, vx: o.vx, vy: o.vy, parts: o.parts, seed: o.seed }
           : { x: cx + Math.cos(ang) * S.w * far * rnd(0.7, 1.1), y: cy + Math.sin(ang) * S.h * far * rnd(0.7, 1.1), vx: 0, vy: 0, seed: rnd(0, 100) });
+        if (nd.kind === 'bereich') nd.label = T(n.label);
         nd.r = radius(nd);
         if (!nd.parts || Math.abs(nd.parts.length - partCount(nd)) > 12) nd.parts = parts(nd);
         if (nd.here && !o) { nd.x = cx; nd.y = cy; }
@@ -10645,8 +10646,8 @@ void main() {
       S.edges = d.edges.map((e) => {
         const a = S.byId.get(e.from), b = S.byId.get(e.to);
         if (!a || !b) return null;
-        const k = Math.min(16, 2 + Math.round(Math.log2(e.n + 1) * 3)) * (calm ? 0.5 : 1);
-        return Object.assign({}, e, { what: what(e.what), a, b, flow: Array.from({ length: Math.max(1, Math.round(k)) }, () => ({ u: Math.random(), s: rnd(0.8, 1.25) })), sp: 0.0008 * (1 + Math.log(e.n + 1) * 0.3) });
+        const k = Math.min(6, 1 + Math.round(Math.log2(e.n + 1) * 1.2)) * (calm ? 0.5 : 1);
+        return Object.assign({}, e, { what: what(e.what), a, b, flow: Array.from({ length: Math.max(1, Math.round(k)) }, () => ({ u: Math.random(), s: rnd(0.8, 1.25) })), sp: 0.00045 * (1 + Math.log(e.n + 1) * 0.2) });
       }).filter(Boolean);
       // Mehrere Ströme zwischen denselben zwei Punkten: leicht aufgefächert, eine gestapelte Beschriftung
       const grp = new Map();
@@ -10695,7 +10696,7 @@ void main() {
           const hx = n.x - core.x, hy = n.y - (core.y - core.r * 0.95), hd = Math.hypot(hx, hy) || 1, need = core.r * 0.95 + n.r + 14;
           if (hd < need) { n.vx += hx / hd * (need - hd) * 0.06; n.vy += hy / hd * (need - hd) * 0.06; }
         }
-        else { const g = n.kind === 'projekt' ? 0.0007 : n.still ? 0.0009 : 0.0022; n.vx += (cx - n.x) * g; n.vy += (cy - n.y) * g; }
+        else { const g = n.kind === 'projekt' ? 0.0007 : n.kind === 'bereich' ? 0.003 : n.still ? 0.0009 : 0.0022; n.vx += (cx - n.x) * g; n.vy += (cy - n.y) * g; }
         n.vx *= 0.84; n.vy *= 0.84;
         const v = Math.hypot(n.vx, n.vy); if (v > 6) { n.vx *= 6 / v; n.vy *= 6 / v; }
         const mx = Math.max(n.r, 48) + 8; n.x = Math.max(mx, Math.min(S.w - mx, n.x + n.vx)); n.y = Math.max(n.r + 18, Math.min(S.h - n.r - 40, n.y + n.vy));
@@ -10713,9 +10714,6 @@ void main() {
       S.t += calm ? 0.006 : 0.016;
       S.talk *= 0.9;
       if (S.speaking) S.talk = Math.max(S.talk, 0.35 + 0.25 * Math.sin(S.t * 22) * Math.sin(S.t * 7.3));
-      // Herzschlag: zwei Schläge kurz nacheinander, dann Pause (etwa 44 Schläge pro Minute – ruhig, aber spürbar)
-      const ph = (performance.now() / 1000 / 1.35) % 1, pk = (c) => Math.exp(-((ph - c) ** 2) / 0.0016);
-      S.beat = calm ? 0 : pk(0.05) + pk(0.2) * 0.6;
       physics();
       entity();
       ctx.clearRect(0, 0, S.w, S.h);
@@ -10743,8 +10741,8 @@ void main() {
           if (f.u > 1 && e.b.here) feed();
           if (f.u > 1) f.u -= 1;
           const p = bez(e, c, f.u), fade = Math.sin(f.u * Math.PI);
-          ctx.fillStyle = rgba(mix(ca, cb, f.u), (0.35 + 0.6 * fade) * dim * (on ? 1 : 0.75));
-          ctx.beginPath(); ctx.arc(p[0], p[1], (on ? 2.4 : 1.7) * (0.6 + fade * 0.6), 0, 6.283); ctx.fill();
+          ctx.fillStyle = rgba(mix(ca, cb, f.u), (0.2 + 0.45 * fade) * dim * (on ? 1 : 0.6));
+          ctx.beginPath(); ctx.arc(p[0], p[1], (on ? 1.9 : 1.3) * (0.6 + fade * 0.5), 0, 6.283); ctx.fill();
         });
         // Pfeil kurz vor dem Ziel zeigt die Richtung
         const len = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y) || 1, u2 = Math.max(0.5, 1 - (e.b.r + 10) / len), p2 = bez(e, c, u2), p1 = bez(e, c, u2 - 0.03);
@@ -10758,10 +10756,10 @@ void main() {
       S.nodes.forEach((n) => {
         if (!vis(n)) return;
         const col = COL[n.kind], dim = linked(n) ? 1 : 0.22, hov = S.hover === n || S.sel === n;
-        const breath = n.here ? 1 + S.beat * 0.07 + S.talk * 0.12 : 1 + Math.sin(S.t * 1.2 + n.seed) * 0.03;
+        const breath = n.here ? 1 + Math.sin(S.t * 0.6) * 0.02 + S.talk * 0.12 : 1 + Math.sin(S.t * 1.2 + n.seed) * 0.03;
         const R = n.r * breath * (hov ? 1.08 : 1), halo = R * (n.here ? 2.4 : 1.9), fade = n.paused ? 0.4 : 1;
         const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, halo);
-        g.addColorStop(0, rgba(col, (n.here ? 0.16 + S.beat * 0.16 + S.talk * 0.2 : n.online ? 0.2 : 0.11) * dim * fade));
+        g.addColorStop(0, rgba(col, (n.here ? 0.18 + S.talk * 0.2 : n.online ? 0.2 : 0.11) * dim * fade));
         g.addColorStop(1, rgba(col, 0));
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(n.x, n.y, halo, 0, 6.283); ctx.fill();
         const spin = S.t * (n.here ? 0.22 : 0.45);
@@ -10783,7 +10781,7 @@ void main() {
           ctx.textAlign = 'center';
           ctx.font = (n.here ? '600 14px ' : '600 12px ') + font; ctx.fillStyle = rgba(TXT, 0.92 * dim);
           ctx.fillText(n.label, n.x, n.y + R + (n.here ? 22 : 16));
-          const sub = n.here ? T('dieses Projekt') : (n.roles && n.roles.length ? n.roles.slice(0, 2).join(' · ') : n.kind === 'agent' ? T('Agent') : n.kind === 'projekt' ? T('Projekt') : n.role === 'admin' ? T('Admin') : T('Mitglied'));
+          const sub = n.kind === 'bereich' ? '' : n.here ? T('dieses Projekt') : (n.roles && n.roles.length ? n.roles.slice(0, 2).join(' · ') : n.kind === 'agent' ? T('Agent') : n.kind === 'projekt' ? T('Projekt') : n.kind === 'bereich' ? T('Bereich') : n.role === 'admin' ? T('Admin') : T('Mitglied'));
           ctx.font = '11px ' + font; ctx.fillStyle = rgba(MID, 0.85 * dim);
           ctx.fillText(sub, n.x, n.y + R + (n.here ? 37 : 30));
           ctx.globalCompositeOperation = glow;
@@ -10827,7 +10825,7 @@ void main() {
       const size = Math.round(Math.min(300, Math.max(170, core.r * 3.3)));
       if (size !== ent.size) { ent.size = size; ent.c.style.width = ent.c.style.height = size + 'px'; ent.f.setFrame(size, size); ent.f.wake(); }
       ent.c.style.transform = 'translate(' + Math.round(core.x - size / 2) + 'px,' + Math.round(core.y - size * 0.56) + 'px)';
-      ent.c.style.opacity = ((linked(core) ? 0.86 : 0.3) + S.beat * 0.1).toFixed(3);
+      ent.c.style.opacity = linked(core) ? '0.9' : '0.3';
       const t = performance.now();
       if (!calm && t > E.nextTwitch) { E.twitchUntil = t + rnd(180, 420); E.nextTwitch = t + rnd(14000, 38000); ent.f.ripple(0.7); }
       if (t - E.idleSince > 40000) E.away = true;
@@ -10883,21 +10881,21 @@ void main() {
       const d = S.data; if (!d) return;
       const people = d.nodes.filter((n) => n.kind === 'mensch'), bots = d.nodes.filter((n) => n.kind === 'agent');
       if (!S.sel) {
-        const top = S.edges.slice(0, 6);
+        const top = S.edges.filter((e) => !(e.a.kind === 'bereich' && e.b.here)).slice(0, 6);
         panel.append(h('h3', {}, d.project), h('p', { class: 'muted small' }, T('Letzte ') + d.days + T(' Tage')),
           h('div', { class: 'bg-nums' }, h('div', {}, h('b', {}, String(people.length)), h('span', {}, T('Menschen'))), h('div', {}, h('b', {}, String(bots.length)), h('span', {}, T('Agenten'))),
             h('div', {}, h('b', {}, String(S.edges.reduce((s, e) => s + e.n, 0))), h('span', {}, T('Übergaben')))),
           h('h4', {}, T('Stärkste Ströme')),
           top.length ? h('ul', { class: 'bg-list' }, top.map((e) => h('li', {}, nameBtn(e.a), ' → ', nameBtn(e.b), h('small', { class: 'muted' }, ' ' + e.what + ' · ' + e.n))))
             : h('p', { class: 'muted small' }, T('In diesem Zeitraum fliesst noch nichts. Sobald jemand Aufträge vergibt, Bugs meldet oder antwortet, entstehen hier Ströme.')),
-          h('div', { class: 'bg-legend' }, h('span', { class: 'bg-k mensch' }, T('Mensch')), h('span', { class: 'bg-k agent' }, T('Agent')), h('span', { class: 'bg-k projekt' }, T('Projekt')),
+          h('div', { class: 'bg-legend' }, h('span', { class: 'bg-k mensch' }, T('Mensch')), h('span', { class: 'bg-k agent' }, T('Agent')), h('span', { class: 'bg-k bereich' }, T('Bereich')), h('span', { class: 'bg-k projekt' }, T('Projekt')),
             h('small', { class: 'muted' }, T('Ring = Admin · Welle = gerade aktiv · blass = pausiert'))));
         return;
       }
       const n = S.sel, out = flows(n, 'out'), inn = flows(n, 'in');
       const li = (it) => h('li', {}, nameBtn(it.o), h('small', { class: 'muted' }, ' ' + it.list.join(' · ')));
       panel.append(h('h3', {}, n.label),
-        h('p', { class: 'muted small' }, [n.kind === 'mensch' ? (n.role === 'admin' ? T('Admin') : T('Mitglied')) : n.kind === 'agent' ? T('Agent') : T('Projekt'), ...(n.roles || [])].join(' · ') + (n.online ? ' · ' + T('gerade aktiv') : '') + (n.paused ? ' · ' + T('pausiert') : '')),
+        h('p', { class: 'muted small' }, [n.kind === 'mensch' ? (n.role === 'admin' ? T('Admin') : T('Mitglied')) : n.kind === 'agent' ? T('Agent') : n.kind === 'bereich' ? T('Bereich') : T('Projekt'), ...(n.roles || [])].join(' · ') + (n.online ? ' · ' + T('gerade aktiv') : '') + (n.paused ? ' · ' + T('pausiert') : '')),
         h('h4', {}, T('Gibt an')), out.length ? h('ul', { class: 'bg-list' }, out.map(li)) : h('p', { class: 'muted small' }, T('nichts in diesem Zeitraum')),
         h('h4', {}, T('Bekommt von')), inn.length ? h('ul', { class: 'bg-list' }, inn.map(li)) : h('p', { class: 'muted small' }, T('nichts in diesem Zeitraum')),
         h('div', { class: 'row', style: 'margin-top:10px' }, canTalk ? btn(T('Erzählen'), () => speak(), 'small') : null, btn(T('Zurück zur Übersicht'), () => { S.sel = null; paintPanel(); }, 'small ghost')));
@@ -10915,7 +10913,7 @@ void main() {
           ? n.label + '. ' + (out ? 'Gives most to ' + out.o.label + ': ' + out.list[0] + '. ' : 'Is not passing anything on right now. ') + (inn ? 'Receives most from ' + inn.o.label + ': ' + inn.list[0] + '.' : '')
           : n.label + '. ' + (out ? 'Gibt am meisten an ' + out.o.label + ': ' + out.list[0] + '. ' : 'Gibt gerade nichts weiter. ') + (inn ? 'Bekommt am meisten von ' + inn.o.label + ': ' + inn.list[0] + '.' : '');
       }
-      const e = S.edges[0];
+      const e = S.edges.find((x) => !(x.a.kind === 'bereich' && x.b.here));
       return en
         ? 'I am ' + d.project + '. In the last ' + d.days + ' days, ' + people + (people === 1 ? ' person' : ' people') + ' and ' + bots + (bots === 1 ? ' agent' : ' agents') + ' worked with me. '
           + (e ? 'The strongest stream runs from ' + e.a.label + ' to ' + e.b.label + ': ' + e.n + ' ' + e.what + '. ' : 'Nothing is flowing yet. ')

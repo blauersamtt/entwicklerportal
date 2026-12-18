@@ -10647,30 +10647,83 @@ def braingraph(con, days):
     here = "p:" + P.slug
     nodes[here] = {"id": here, "kind": "projekt", "label": pname, "role": "", "roles": [], "online": True, "here": True}
 
-    # Auftraege: wer gibt sie wem, wer liefert das Ergebnis zurueck
-    for j in rows(con, "SELECT created_by, agent_id, claimed_agent, assignee_user, status FROM jobs WHERE updated_at>=?", (since,)):
+    # Bereiche des Projekts als eigene Knoten (Bugs, Ideen, Story, KI ...): Menschen und Agenten geben hinein, der Bereich fliesst ins Projekt
+    AREAS = (("bugs", "Bugs"), ("ideen", "Spielideen"), ("story", "Story"), ("auftraege", "KI-Aufträge"), ("kitest", "KI-Testspieler"),
+             ("assets", "Assets"), ("code", "Code"), ("builds", "Builds"), ("umfragen", "Umfragen"), ("chat", "Chat"), ("audits", "Audits"),
+             ("tests", "Testen"), ("uebergaben", "Übergaben"), ("testberichte", "Testberichte"), ("changelog", "Changelog"))
+    area_n = {}
+
+    def area(key, label):
+        aid = "b:" + key
+        if aid not in nodes:
+            nodes[aid] = {"id": aid, "kind": "bereich", "label": label, "role": "", "roles": [], "online": False}
+        return aid
+    area_label = dict(AREAS)
+
+    def into(key, src, what, n=1):
+        if not n:
+            return
+        aid = area(key, area_label[key])
+        before = edges.get((src, aid, what), 0)
+        edge(src, aid, what, n)
+        area_n[aid] = area_n.get(aid, 0) + edges.get((src, aid, what), 0) - before
+
+    def q(sql, args=()):
+        try:
+            return rows(con, sql, args)
+        except sqlite3.Error:
+            return []
+
+    # Auftraege: Person -> KI-Auftraege -> Agent/Person; Agent liefert das Ergebnis direkt zurueck
+    for j in q("SELECT created_by, agent_id, claimed_agent, assignee_user, status FROM jobs WHERE updated_at>=?", (since,)):
         to = ("a%s" % (j["claimed_agent"] or j["agent_id"])) if (j["claimed_agent"] or j["agent_id"]) else ("u%s" % j["assignee_user"] if j["assignee_user"] else None)
         src = "u%s" % j["created_by"] if j["created_by"] else here
+        into("auftraege", src, "Aufträge")
         if to:
-            edge(src, to, "Aufträge")
+            edge("b:auftraege", to, "Aufträge")
             if j["status"] in ("pruefen", "erledigt", "fertig"):
                 edge(to, src, "Ergebnisse")
+    # Bugs: Meldende -> Bugs -> Zustaendige
+    for b in q("SELECT user_id, assignee_id FROM bugs WHERE created_at>=?", (since,)):
+        into("bugs", "u%s" % b["user_id"], "meldet")
+        if b["assignee_id"]:
+            edge("b:bugs", "u%s" % b["assignee_id"], "zugewiesen")
+    # Alles, was Personen in einen Bereich hineingeben (Tabelle, Spalte der Person, Zeitspalte, Wort)
+    for key, tbl, col, tcol, what in (("bugs", "bug_metoo", "user_id", "created_at", "bestätigt"),
+                                      ("ideen", "ideas", "user_id", "created_at", "Ideen"),
+                                      ("story", "revisions", "user_id", "created_at", "schreibt"),
+                                      ("story", "suggestions", "user_id", "created_at", "Vorschläge"),
+                                      ("story", "sb_messages", "user_id", "created_at", "Storybauer"),
+                                      ("kitest", "kitest_jobs", "created_by", "created_at", "Testläufe"),
+                                      ("assets", "asset_versions", "user_id", "created_at", "lädt hoch"),
+                                      ("code", "code_snapshots", "user_id", "created_at", "Stände"),
+                                      ("umfragen", "polls", "user_id", "created_at", "fragt"),
+                                      ("umfragen", "poll_votes", "user_id", "created_at", "stimmt ab"),
+                                      ("chat", "messages", "user_id", "created_at", "schreibt"),
+                                      ("audits", "audits", "user_id", "created_at", "prüft"),
+                                      ("tests", "test_results", "user_id", "updated_at", "testet")):
+        for r in q("SELECT %s AS u, COUNT(*) AS n FROM %s WHERE %s>=? AND %s IS NOT NULL GROUP BY %s" % (col, tbl, tcol, col, col), (since,)):
+            into(key, "u%s" % r["u"], what, r["n"])
+    for r in q("SELECT user_id, kind, COUNT(*) AS n FROM notes WHERE created_at>=? AND kind IN ('handover','testbericht','changelog') GROUP BY user_id, kind", (since,)):
+        key = {"handover": "uebergaben", "testbericht": "testberichte", "changelog": "changelog"}[r["kind"]]
+        into(key, "u%s" % r["user_id"], area_label[key], r["n"])
+    nb = (q("SELECT COUNT(*) AS n FROM builds WHERE created_at>=?", (since,)) or [{"n": 0}])[0]["n"]
+    if nb:
+        area("builds", "Builds")
+        area_n["b:builds"] = area_n.get("b:builds", 0) + nb
+    # Antworten: wer kommentiert bei wem (ohne bekannte Person: in den Bereich)
+    for r in q("SELECT c.user_id AS von, c.kind AS kind, COALESCE(b.user_id, i.user_id) AS an, COUNT(*) AS n FROM comments c "
+               "LEFT JOIN bugs b ON c.kind='bug' AND b.id=c.ref_id LEFT JOIN ideas i ON c.kind='idea' AND i.id=c.ref_id "
+               "WHERE c.created_at>=? GROUP BY von, kind, an", (since,)):
+        if r["an"]:
+            edge("u%s" % r["von"], "u%s" % r["an"], "Antworten", r["n"])
         else:
-            edge(src, here, "Aufträge")
-    # Bugs und Ideen: Meldende -> Projekt bzw. -> Zustaendige
-    for b in rows(con, "SELECT user_id, assignee_id FROM bugs WHERE created_at>=?", (since,)):
-        edge("u%s" % b["user_id"], "u%s" % b["assignee_id"] if b["assignee_id"] else here, "Bugs")
-    for r in rows(con, "SELECT user_id, COUNT(*) AS n FROM ideas WHERE created_at>=? GROUP BY user_id", (since,)):
-        edge("u%s" % r["user_id"], here, "Ideen", r["n"])
-    # Antworten: wer kommentiert bei wem
-    for r in rows(con, "SELECT c.user_id AS von, COALESCE(b.user_id, i.user_id) AS an, COUNT(*) AS n FROM comments c "
-                       "LEFT JOIN bugs b ON c.kind='bug' AND b.id=c.ref_id LEFT JOIN ideas i ON c.kind='idea' AND i.id=c.ref_id "
-                       "WHERE c.created_at>=? GROUP BY von, an", (since,)):
-        edge("u%s" % r["von"], "u%s" % r["an"] if r["an"] else here, "Antworten", r["n"])
-    for r in rows(con, "SELECT by_id, user_id, COUNT(*) AS n FROM mentions WHERE created_at>=? GROUP BY by_id, user_id", (since,)):
+            into("bugs" if r["kind"] == "bug" else "ideen", "u%s" % r["von"], "Antworten", r["n"])
+    for r in q("SELECT by_id, user_id, COUNT(*) AS n FROM mentions WHERE created_at>=? GROUP BY by_id, user_id", (since,)):
         edge("u%s" % r["by_id"], "u%s" % r["user_id"], "Erwähnungen", r["n"])
-    for r in rows(con, "SELECT user_id, kind, COUNT(*) AS n FROM notes WHERE created_at>=? AND kind IN ('handover','testbericht','changelog') GROUP BY user_id, kind", (since,)):
-        edge("u%s" % r["user_id"], here, {"handover": "Übergaben", "testbericht": "Testberichte", "changelog": "Changelog"}[r["kind"]], r["n"])
+    # Jeder Bereich fliesst ins Projekt
+    for aid, n in area_n.items():
+        edge(aid, here, "fliesst ein", max(1, n))
     # Andere Projekte: wer dort in der Zeit etwas beigetragen hat
     for slug in sorted(PROJECTS | {"main"}):
         if slug == P.slug:
@@ -10694,7 +10747,7 @@ def braingraph(con, days):
     # Menschen ohne eigene Spur in der Zeit trotzdem mit dem Projekt verbinden (Mitglied)
     linked = {a for a, b, w in edges} | {b for a, b, w in edges}
     for nid, nd in nodes.items():
-        if nd["kind"] != "projekt" and nid not in linked:
+        if nd["kind"] not in ("projekt", "bereich") and nid not in linked:
             nd["still"] = True
     weight = {}
     for (a, b, w), n in edges.items():

@@ -3451,6 +3451,8 @@ html[data-theme] .k9-agent.k9-agent-link canvas { pointer-events: none; }
 .bg-mensch, .bg-k.mensch { --k: var(--accent); }
 .bg-agent, .bg-k.agent { --k: #73c7ff; }
 .bg-projekt, .bg-k.projekt { --k: #f2b84b; }
+.bg-bereich, .bg-k.bereich { --k: #c496ff; }
+html[data-theme="light"] .bg-bereich, html[data-theme="light"] .bg-k.bereich { --k: #7c4dc9; }
 html[data-theme="light"] .bg-agent, html[data-theme="light"] .bg-k.agent { --k: #1f6fd1; }
 html[data-theme="light"] .bg-projekt, html[data-theme="light"] .bg-k.projekt { --k: #b7791f; }
 .bg-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: stretch; }
