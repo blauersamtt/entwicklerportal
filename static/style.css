@@ -1856,12 +1856,15 @@ button.mb-x { width: 36px; height: 36px; padding: 0; border-radius: 50%; justify
    Alle Regeln mit «html[data-theme]» davor, damit sie die älteren Regeln beider Themes sicher ablösen. */
 :root, html[data-theme="dark"] {
   color-scheme: dark;
-  --page: #111214; --ink: #111214; --deep: #16171a; --panel: #1c1d21; --panel2: #232529; --line: #2d3035; --line2: #3c4047;
-  --steel: #474c54; --steel-hi: #858c96; --text: #e4e7eb; --mid: #a8aeb7; --low: #777e88;
+  /* Dunkle Flächen wie im Dominion-Live-Portal: neutraler Grund, leicht mit der Akzentfarbe getönt (mit Mint genau die Live-Werte). */
+  --page: color-mix(in srgb, var(--brand, #7dff9a) 4%, #0c0c0b); --ink: var(--page); --deep: color-mix(in srgb, var(--brand, #7dff9a) 5%, #11100f); --panel: color-mix(in srgb, var(--brand, #7dff9a) 5%, #161614); --panel2: color-mix(in srgb, var(--brand, #7dff9a) 6%, #1c1c1a);
+  --line: color-mix(in srgb, var(--brand, #7dff9a) 8%, #252622); --line2: color-mix(in srgb, var(--brand, #7dff9a) 10%, #343430);
+  --steel: color-mix(in srgb, var(--brand, #7dff9a) 12%, #393835); --steel-hi: color-mix(in srgb, var(--brand, #7dff9a) 15%, #7d7e77);
+  --text: color-mix(in srgb, var(--brand, #7dff9a) 8%, #e8e8e3); --mid: color-mix(in srgb, var(--brand, #7dff9a) 13%, #a9a9a2); --low: color-mix(in srgb, var(--brand, #7dff9a) 15%, #717167);
   --accent: var(--brand, #7dff9a); --accent-hi: color-mix(in srgb, var(--accent) 62%, #fff); --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
   --accent-ring: color-mix(in srgb, var(--accent) 25%, transparent); --on-accent: var(--brand-on, #1a0f02);
   --btn: var(--accent); --btn-hover: color-mix(in srgb, var(--accent) 82%, #fff); --btn-line: var(--accent); --glow: 0 0 18px color-mix(in srgb, var(--accent) 25%, transparent);
-  --cyan: var(--accent-hi); --good: #6fdc95; --warn: #ffc65c; --bad: #ff6b5e; --dot: #ffffff0a;
+  --cyan: var(--accent); --good: #7dff9a; --warn: #ffc65c; --bad: #ff6b5e; --dot: #ffffff0a;
   --body: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --head: var(--body);
   --mono: "Geist Mono", "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
@@ -2574,6 +2577,9 @@ html[data-theme] .gwh-wiz-bar button:hover { background: none; }
 .gwh-wiz-bar li.cur .gwh-stepn { background: var(--accent); color: var(--on-accent); }
 .gwh-wiz-bar li.lock button { opacity: .45; cursor: not-allowed; }
 .gwh-wl { text-align: center; overflow-wrap: anywhere; }
+/* Schrittleiste ohne Knöpfe (z. B. «Meinen Agenten verbinden»): Kreis und Text mittig wie im Assistenten, damit die Linien Kreis an Kreis verbinden. */
+.gwh-wiz-bar li:not(:has(> button)) { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--mid); font-size: 12.5px; }
+.gwh-wiz-bar li.cur:not(:has(> button)) { color: var(--text); font-weight: 600; }
 .gwh-explain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .gwh-explain > div { background: var(--panel2); border-radius: 10px; padding: 10px 12px; border-top: 2px solid var(--accent); }
 .gwh-explain b { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mid); }

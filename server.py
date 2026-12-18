@@ -1255,6 +1255,8 @@ def init_content(con, core):
         con.executescript(X(ST2_SCHEMA)); st2_cols(con)  # <gw-statistik2:schema>
         con.executescript(X(ASSET_SCHEMA))  # <gw-assets>
         con.executescript(X(KITEST_SCHEMA))  # gw-kitest
+        if "job_id" not in [r[1] for r in con.execute("PRAGMA table_info(kitest_jobs)")]:  # Umstieg vom Dominion-Portal: dort fehlte die Verknuepfung zum KI-Auftrag
+            con.execute("ALTER TABLE kitest_jobs ADD COLUMN job_id INTEGER")
         con.executescript(X(RUECK_SCHEMA))  # <gw-rueckmeldungen>
         con.executescript(X(DEV_SCHEMA))  # <gw-entwicklung:schema>
         r4_schema(con)  # <gw-runde4:schema>
@@ -1310,6 +1312,9 @@ def bootstrap():
         # Bereich eines Schluessels: "" = Rechte des Kontos, "game" = nur Meldungen aus dem Spiel (Schluessel steckt im Spiel).
         if "scope" not in cols("api_keys"):
             con.execute("ALTER TABLE api_keys ADD COLUMN scope TEXT NOT NULL DEFAULT ''")
+            # Umstieg vom Dominion-Portal: dort galten Schluessel mit dem Namen «Spiel» oder «Starter» nur fuer das Spiel
+            # (Fix up35-up37). Sie behalten diese Grenze und bekommen nicht auf einmal die vollen Rechte ihres Kontos.
+            con.execute("UPDATE api_keys SET scope='game' WHERE name IN ('Spiel', 'Starter')")
         if "agent_id" not in cols("api_keys"):  # <gw-teamagenten:keycol> Agenten-Schluessel: an Konto UND Agent gebunden
             con.execute("ALTER TABLE api_keys ADD COLUMN agent_id INTEGER")
         # Einladung mit Name und (optional) Mailadresse: Onboarding per Mail oder Link.
@@ -1808,7 +1813,8 @@ def dispatch(h, con, m, parts, q, body):
     if user.get("key_scope") == "game":
         # Spielschluessel: melden, Anhaenge, Builds und das eigene Konto; sonst nichts, und nie mit Admin-Rechten.
         game_ok = parts[:1] in (["game"], ["matches"]) or (m == "GET" and parts == ["me"]) or (m == "GET" and parts[:1] in (["builds"], ["branding"])) \
-            or (m == "PUT" and len(parts) == 3 and parts[0] == "bugs" and parts[2] == "files")
+            or (m == "PUT" and len(parts) == 3 and parts[0] == "bugs" and parts[2] == "files") \
+            or (m == "GET" and parts == ["playtest"]) or (m == "POST" and parts in (["playtest", "result"], ["playtest", "answer"]))  # Testplan im Spiel (wie Dominion)
         if not game_ok:
             raise ApiError(403, "Dieser Schlüssel gilt nur für Meldungen aus dem Spiel.")
         admin = False
@@ -4019,8 +4025,10 @@ def dispatch(h, con, m, parts, q, body):
             tb = one(con, "SELECT user_id, created_at, updated_at FROM bugs WHERE id=?", (bid,))
             if not tb:
                 raise ApiError(404, "Bug nicht gefunden.")
-            if user.get("key_scope") == "game" and (tb["user_id"] != uid or max(tb["created_at"], tb["updated_at"] or "") <
-                                                     (datetime.now(timezone.utc) - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")):
+            recent = (datetime.now(timezone.utc) - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            # Aus dem Spiel: eigene Meldung oder «Ich auch» zu einer bestehenden (Doppelmeldung), jeweils nur kurz danach.
+            if user.get("key_scope") == "game" and not ((tb["user_id"] == uid and max(tb["created_at"], tb["updated_at"] or "") >= recent)
+                                                        or one(con, "SELECT 1 AS x FROM bug_metoo WHERE bug_id=? AND user_id=? AND created_at>=?", (bid, uid, recent))):
                 raise ApiError(403, "Aus dem Spiel lassen sich Dateien nur kurz nach dem Melden anhängen.")
             fsum = one(con, "SELECT COUNT(*) AS n, COALESCE(SUM(size),0) AS b FROM files WHERE bug_id=?", (bid,))
             if fsum["n"] >= 30 or fsum["b"] > 60 << 20:
@@ -8474,6 +8482,8 @@ def kt_window_next(con):
 def kt_view(r, full=True):
     d = {k: r[k] for k in ("id", "title", "goal", "status", "job_id", "created_at", "updated_at", "started_at", "finished_at")}
     d["setup"] = json.loads(r["setup"] or "{}")
+    if "durchlaeufe" not in d["setup"] and "partien" in d["setup"]:  # Auftraege aus dem Dominion-Portal nannten es «partien»
+        d["setup"]["durchlaeufe"] = d["setup"]["partien"]
     d["record"] = json.loads(r["record"] or "[]")
     res = json.loads(r["result"] or "{}")
     if not full:
