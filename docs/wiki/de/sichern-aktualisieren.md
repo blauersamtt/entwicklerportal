@@ -22,6 +22,31 @@ Wer diesen Ordner sichert, hat alles.
 
 ## Aktualisieren
 
+### Direkt im Portal
+
+Das Portal fragt höchstens alle sechs Stunden bei GitHub nach, ob es eine neue Gildwerk-Version gibt. Gibt es eine, sehen
+**Admins** oben einen Hinweis **Neue Version: Gildwerk …** mit **Was ist neu?**, **Jetzt installieren** und **Später**.
+Von Hand nachsehen: unten in der Seitenleiste auf **Updates** klicken.
+
+**Jetzt installieren** lädt die neue Fassung, prüft sie, sichert den alten Stand und startet das Portal neu. Nach etwa einer
+Minute lädt die Seite von selbst. Es wird nur das Programm ersetzt (`server.py`, `static`, `tools`, `docs` …), **nie der
+Datenordner**. Die drei letzten alten Stände liegen als Zip unter `<Datenordner>/updates/`.
+
+Den Knopf gibt es nur, wenn das Portal sich selbst ändern darf – also wenn es mit `start.bat` oder `start.sh` aus einem
+entpackten ZIP läuft. In anderen Fällen nennt der Hinweis, was zu tun ist:
+
+| So läuft das Portal | Update |
+|---|---|
+| `start.bat` / `start.sh` (ZIP entpackt) | **Jetzt installieren** im Portal |
+| Git-Arbeitsordner | `git pull`, Portal neu starten |
+| Docker, Unraid | neues Image bauen, Container neu erstellen (Daten im Volume bleiben) |
+| Webhosting (CGI) | der Betreiber spielt die Dateien von Hand ein |
+
+Abschalten: `K9_UPDATE_CHECK=0` (nicht mehr nachfragen) oder `K9_UPDATE_INSTALL=0` (nur Hinweis, kein Installieren).
+Eigener Spiegel statt GitHub: `K9_UPDATE_BASE=https://…` (dort liegen `VERSION` und `gildwerk.zip`).
+
+### Von Hand
+
 1. Datenordner sichern.
 2. Neue Fassung holen (`git pull` oder neue ZIP entpacken – den Datenordner dabei nicht überschreiben).
 3. Portal neu starten (Docker: `docker compose up -d --build`).

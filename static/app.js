@@ -985,7 +985,47 @@
   function credit() {
     return h('div', { class: 'credit' }, h('a', { href: 'https://zerokool.ch', target: '_blank', rel: 'noopener' }, 'made with ', h('span', { class: 'heart', 'aria-label': 'love' }, '\u2665'), ' by zerokool.ch'),
       ' · ', h('a', { href: 'https://www.gnu.org/licenses/agpl-3.0.html', target: '_blank', rel: 'noopener' }, T('AGPL 3.0')),
-      ' · ', h('a', { href: 'api/source' }, T('Quellcode')));
+      ' · ', h('a', { href: 'api/source' }, T('Quellcode')),
+      isAdmin() ? [' · ', h('a', { href: '#', title: T('Nach einer neuen Gildwerk-Version suchen'), onclick: (e) => { e.preventDefault(); updCheck(true); } }, T('Updates'))] : null);
+  }
+  // <gw-update> Neue Gildwerk-Version: Hinweis oben für Admins, Installieren direkt im Portal (wo möglich)
+  let updInfo = null, updAsked = false;
+  async function updCheck(force) {
+    try { updInfo = await api('GET', 'portal/update' + (force ? '?jetzt=1' : '')); }
+    catch (e) { if (force) toast(e.message, true); return; }
+    if (force) {
+      try { localStorage.removeItem('gw-upd-skip'); } catch (e) { /* privat */ }
+      if (!updInfo.available) toast(updInfo.error ? T('GitHub ist gerade nicht erreichbar: ') + updInfo.error : T('Gildwerk ') + updInfo.current + T(' ist aktuell.'), !!updInfo.error);
+    }
+    const m = document.querySelector('.main');
+    if (m) updBar(m);
+  }
+  function updBar(main) {
+    if (!isAdmin()) return;
+    if (!updInfo) { if (!updAsked) { updAsked = true; updCheck(false); } return; }
+    const old = document.querySelector('.gw-upd'); if (old) old.remove();
+    if (!updInfo.available) return;
+    try { if (localStorage.getItem('gw-upd-skip') === updInfo.latest) return; } catch (e) { /* privat */ }
+    const bar = h('div', { class: 'gw-upd', role: 'status' });
+    const install = async () => {
+      if (!confirm(T('Gildwerk ') + updInfo.latest + T(' jetzt installieren? Das Portal startet dabei neu und ist etwa eine Minute nicht erreichbar. Deine Daten bleiben, der alte Stand wird gesichert.'))) return;
+      clear(bar).append(h('span', { class: 'gw-upd-txt' }, h('b', {}, T('Update wird installiert …')), ' ', T('Das Portal startet gleich neu, die Seite lädt danach von selbst.')));
+      try { await api('POST', 'portal/update'); }
+      catch (e) { toast(e.message, true); updInfo = null; updAsked = false; updBar(main); return; }
+      const want = updInfo.latest, until = Date.now() + 120000;
+      const poll = async () => {
+        try { const r = await api('GET', 'portal/update'); if (r.current === want) { location.reload(); return; } } catch (e) { /* startet noch */ }
+        if (Date.now() < until) setTimeout(poll, 2500);
+        else clear(bar).append(h('span', { class: 'gw-upd-txt' }, T('Das Portal antwortet noch nicht. Bitte in einer Minute neu laden oder das Portal von Hand neu starten.')));
+      };
+      setTimeout(poll, 4000);
+    };
+    bar.append(icon('box'), h('span', { class: 'gw-upd-txt' }, h('b', {}, T('Neue Version: Gildwerk ') + updInfo.latest), ' ', h('span', { class: 'muted' }, T('(installiert: ') + updInfo.current + ')'),
+      !updInfo.can_install && updInfo.hint ? h('span', { class: 'muted small gw-upd-hint' }, T(updInfo.hint)) : null),
+      h('a', { href: updInfo.changes_url, target: '_blank', rel: 'noopener' }, T('Was ist neu?')),
+      updInfo.can_install ? btn(T('Jetzt installieren'), install, 'primary') : null,
+      btn(T('Später'), () => { try { localStorage.setItem('gw-upd-skip', updInfo.latest); } catch (e) { /* privat */ } bar.remove(); }, 'ghost'));
+    main.before(bar);
   }
   function applyBrand(b) {
     if (b) Object.assign(brand, b);
@@ -1548,6 +1588,7 @@
     const main = h('main', { class: 'main' }, h('p', { class: 'loading' }, T('Lädt …')));
     clear($app).append(h('div', { class: 'layout' }, shell(parts.join('/')), h('div', { class: 'col' }, topbar(parts.join('/')), gwSubTabs(parts.join('/')), main)));
     $app.querySelector('.layout').append(mobNav(parts.join('/')));  // <gw-oberflaeche> Handy
+    updBar(main);
     loadBell();
     const pageKey = parts[0] === 'story' && parts[1] === 'ideen' ? 'story/ideen' : (parts[0] || '');
     if (!canWrite(pageKey) && can(pageKey) && (parts.includes('neu') || parts.includes('bearbeiten'))) { clear(main).append(h('div', { class: 'empty' }, T('Diese Seite darfst du nur lesen. Frag einen Admin, wenn du hier schreiben möchtest.'))); return; }

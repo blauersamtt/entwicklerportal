@@ -16,5 +16,9 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+rem Nach einem Update im Portal endet es mit Code 75 und startet hier gleich wieder.
+set K9_RESTART_LOOP=1
+:start
 python server.py
+if errorlevel 75 if not errorlevel 76 goto start
 pause

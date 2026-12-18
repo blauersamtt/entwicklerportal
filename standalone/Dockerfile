@@ -13,7 +13,7 @@ WORKDIR /app
 COPY server.py /app/server.py
 COPY static /app/static
 # Lizenz und Installationsdateien gehoeren zum Quelltext, den das Portal ueber den Link "Quellcode" anbietet (AGPL 3.0).
-COPY LICENSE NOTICE.md README.md README.de.md /app/
+COPY LICENSE NOTICE.md README.md README.de.md VERSION /app/
 COPY standalone /app/standalone
 COPY docs /app/docs
 COPY tools /app/tools

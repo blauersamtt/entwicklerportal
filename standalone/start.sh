@@ -12,4 +12,11 @@ if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 
   echo "Gildwerk braucht Python 3.10 oder neuer. / Gildwerk needs Python 3.10 or newer." >&2
   exit 1
 fi
-cd "$HERE/.." && exec python3 server.py
+cd "$HERE/.." || exit 1
+# Nach einem Update im Portal endet es mit Code 75 und startet hier gleich wieder.
+export K9_RESTART_LOOP=1
+while :; do
+  python3 server.py
+  code=$?
+  [ "$code" -eq 75 ] || exit "$code"
+done

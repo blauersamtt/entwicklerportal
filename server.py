@@ -2671,6 +2671,12 @@ def dispatch(h, con, m, parts, q, body):
                     it["ok"] = bool(data["ok"])
             r3_own_save(con, items)
             return 200, {"items": r3_own_out(items, user, admin)}
+        case ("GET", "portal", "update"):  # <gw-update> Gibt es eine neue Gildwerk-Version? (nur Admins)
+            need_admin()
+            return 200, upd_info(force=q.get("jetzt") == "1")
+        case ("POST", "portal", "update"):
+            need_admin()
+            return 200, upd_install(user)
         case ("GET", "portal", "einrichtung"):  # <gw-runde3:portalwiz> Portal-Assistent «Gildwerk einrichten» (nur Admins, portalweit)
             need_admin()
             return 200, r3_portal_info()
@@ -10254,6 +10260,197 @@ def r5_host_message(host, grund):
     return msg + " " + tip
 
 
+# ---------- <gw-update> Updates: neue Version auf GitHub erkennen und im Portal installieren ----------
+# Die Versionsnummer steht in der Datei VERSION neben server.py. Das Portal fragt hoechstens alle 6 Stunden bei GitHub
+# nach (K9_UPDATE_CHECK=0 schaltet das ab, K9_UPDATE_REPO waehlt ein anderes Repository). Installiert wird nur das
+# Programm (server.py, static, tools, docs ...), nie der Datenordner. Vorher wird der alte Stand als Zip gesichert.
+UPD_REPO = os.environ.get("K9_UPDATE_REPO") or "zerokool-ch/gildwerk"
+UPD_BRANCH = os.environ.get("K9_UPDATE_BRANCH") or "main"
+UPD_EVERY = 6 * 3600
+UPD_BASE = (os.environ.get("K9_UPDATE_BASE") or "").rstrip("/")  # eigener Spiegel: <BASE>/VERSION und <BASE>/gildwerk.zip
+UPD_FILES = ("server.py", "VERSION", "LICENSE", "NOTICE.md", "README.md", "README.de.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md")
+UPD_DIRS = ("static", "tools", "docs", "installer", "integrations", "extras", "standalone")
+UPD_SKIP = ("standalone/data/", "data/")
+UPD_LOCK = threading.Lock()
+UPD_STATE = {"busy": False, "error": "", "done": ""}
+
+
+def upd_version():
+    try:
+        with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as f:
+            return f.read().strip() or "0"
+    except OSError:
+        return "0"
+
+
+def upd_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", str(v))[:4]) or (0,)
+
+
+def upd_mode():
+    """Wie dieses Portal laeuft und ob es sich selbst aktualisieren kann: (art, kann_installieren, hinweis)."""
+    if os.environ.get("GATEWAY_INTERFACE"):
+        return "webhosting", False, "Läuft auf einem Webhosting: Updates spielt der Betreiber von Hand ein."
+    if os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv"):
+        return "container", False, "Läuft im Container (Docker, Unraid): neues Image bauen und den Container neu erstellen, die Daten im Volume bleiben."
+    if os.path.isdir(os.path.join(ROOT, ".git")):
+        return "git", False, "Dieser Ordner ist ein Git-Arbeitsordner: mit «git pull» aktualisieren und das Portal neu starten."
+    if os.environ.get("K9_UPDATE_INSTALL") == "0":
+        return "aus", False, "Installieren im Portal ist abgeschaltet (K9_UPDATE_INSTALL=0)."
+    if not os.access(ROOT, os.W_OK) or not os.access(os.path.join(ROOT, "server.py"), os.W_OK):
+        return "schreibschutz", False, "Das Portal darf seinen Programmordner nicht ändern. Update von Hand einspielen."
+    return "eigenstaendig", True, ""
+
+
+def upd_fetch(url, timeout=15, limit=200 * 1024 * 1024):
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "Gildwerk-Update/" + upd_version()})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        data = r.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("Download zu gross")
+    return data
+
+
+def upd_state_file():
+    return os.path.join(DATA, "update.json")
+
+
+def upd_info(force=False):
+    cur = upd_version()
+    mode, can, hint = upd_mode()
+    st = {}
+    try:
+        with open(upd_state_file(), encoding="utf-8") as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        st = {}
+    off = os.environ.get("K9_UPDATE_CHECK") == "0"
+    if not off and (force or time.time() - float(st.get("checked_at") or 0) > UPD_EVERY):
+        try:
+            latest = upd_fetch((UPD_BASE + "/VERSION" if UPD_BASE else "https://raw.githubusercontent.com/%s/%s/VERSION" % (UPD_REPO, UPD_BRANCH)), timeout=8, limit=100).decode("utf-8").strip()
+            if not re.fullmatch(r"\d+(\.\d+){0,3}", latest):
+                raise ValueError("unbekannte Versionsangabe")
+            st = {"checked_at": time.time(), "latest": latest, "error": ""}
+        except Exception as e:  # kein Netz, GitHub nicht erreichbar: alten Stand behalten
+            st = {"checked_at": time.time(), "latest": st.get("latest") or "", "error": str(e)[:200]}
+        try:
+            os.makedirs(DATA, exist_ok=True)
+            with open(upd_state_file(), "w", encoding="utf-8") as f:
+                json.dump(st, f)
+        except OSError:
+            pass
+    latest = st.get("latest") or ""
+    return {"current": cur, "latest": latest, "available": bool(latest) and upd_tuple(latest) > upd_tuple(cur),
+            "checked_at": st.get("checked_at") or 0, "error": "" if off else st.get("error") or "", "off": off,
+            "mode": mode, "can_install": can, "hint": hint, "busy": UPD_STATE["busy"], "install_error": UPD_STATE["error"],
+            "done": UPD_STATE["done"], "repo": UPD_REPO, "changes_url": "https://github.com/%s/commits/%s" % (UPD_REPO, UPD_BRANCH)}
+
+
+def upd_rel(name):
+    """Pfad im Zip («gildwerk-main/static/app.js») → relativer Pfad, nur erlaubte Programmdateien, sonst None."""
+    parts = name.replace("\\", "/").split("/", 1)
+    if len(parts) < 2 or not parts[1] or parts[1].endswith("/"):
+        return None
+    rel = parts[1]
+    if rel.startswith("/") or ".." in rel.split("/") or ":" in rel:
+        return None
+    if any(rel.startswith(s) for s in UPD_SKIP) or "/__pycache__/" in "/" + rel:
+        return None
+    if rel in UPD_FILES or rel.split("/", 1)[0] in UPD_DIRS:
+        return rel
+    return None
+
+
+def upd_install(user):
+    import ast
+    import zipfile
+    mode, can, hint = upd_mode()
+    if not can:
+        raise ApiError(400, hint)
+    info = upd_info(force=True)
+    if not info["available"]:
+        raise ApiError(400, "Es gibt keine neuere Version." + (" (" + info["error"] + ")" if info["error"] else ""))
+    if not UPD_LOCK.acquire(blocking=False):
+        raise ApiError(409, "Ein Update läuft schon.")
+    UPD_STATE.update(busy=True, error="", done="")
+    try:
+        blob = upd_fetch((UPD_BASE + "/gildwerk.zip" if UPD_BASE else "https://codeload.github.com/%s/zip/refs/heads/%s" % (UPD_REPO, UPD_BRANCH)), timeout=120)
+        z = zipfile.ZipFile(io.BytesIO(blob))
+        files = {}
+        for n in z.namelist():
+            rel = upd_rel(n)
+            if rel:
+                files[rel] = n
+        if "server.py" not in files or "VERSION" not in files or "static/app.js" not in files:
+            raise ValueError("Das Paket ist unvollständig.")
+        new_ver = z.read(files["VERSION"]).decode("utf-8").strip()
+        if upd_tuple(new_ver) <= upd_tuple(upd_version()):
+            raise ValueError("Das Paket ist nicht neuer als die installierte Version.")
+        ast.parse(z.read(files["server.py"]).decode("utf-8"))  # kaputtes Programm nie einspielen
+        # alten Stand sichern (nur Programmdateien), die drei neusten Sicherungen bleiben
+        bdir = os.path.join(DATA, "updates")
+        os.makedirs(bdir, exist_ok=True)
+        bname = os.path.join(bdir, "vorher-%s-%s.zip" % (upd_version(), time.strftime("%Y%m%d-%H%M%S")))
+        with zipfile.ZipFile(bname, "w", zipfile.ZIP_DEFLATED) as bz:
+            for top in UPD_FILES + UPD_DIRS:
+                p = os.path.join(ROOT, top)
+                if os.path.isfile(p):
+                    bz.write(p, top)
+                elif os.path.isdir(p):
+                    for dp, dn, fn in os.walk(p):
+                        rel_dir = os.path.relpath(dp, ROOT).replace("\\", "/") + "/"
+                        if any(rel_dir.startswith(s) for s in UPD_SKIP) or "__pycache__" in rel_dir:
+                            dn[:] = []
+                            continue
+                        for f in fn:
+                            bz.write(os.path.join(dp, f), rel_dir + f)
+        old = sorted(x for x in os.listdir(bdir) if x.startswith("vorher-") and x.endswith(".zip"))
+        for x in old[:-3]:
+            try:
+                os.remove(os.path.join(bdir, x))
+            except OSError:
+                pass
+        # neue Dateien schreiben (erst in .neu, dann umbenennen), server.py zuletzt
+        root = os.path.realpath(ROOT)
+        for rel in sorted(files, key=lambda r: r == "server.py"):
+            dest = os.path.realpath(os.path.join(ROOT, rel))
+            if not dest.startswith(root + os.sep):
+                continue
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            tmp = dest + ".neu"
+            with open(tmp, "wb") as f:
+                f.write(z.read(files[rel]))
+            os.replace(tmp, dest)
+        UPD_STATE.update(done=new_ver)
+        log_line = "Update von %s auf %s durch %s" % (info["current"], new_ver, user.get("username") or user.get("id"))
+        print(log_line, flush=True)
+    except ApiError:
+        raise
+    except Exception as e:
+        UPD_STATE.update(error=str(e)[:300])
+        raise ApiError(502, "Update fehlgeschlagen: %s. Das Portal läuft unverändert weiter." % str(e)[:200])
+    finally:
+        UPD_STATE.update(busy=False)
+        UPD_LOCK.release()
+    threading.Timer(1.5, upd_restart).start()  # Antwort zuerst abschicken, dann neu starten
+    return {"ok": True, "version": new_ver, "restart": True}
+
+
+def upd_restart():
+    """Startet das Portal mit dem neuen Programm neu (gleiche Befehlszeile, gleiche Umgebung)."""
+    try:
+        sys.stdout.flush()
+        if os.environ.get("K9_RESTART_LOOP") == "1":  # start.bat/start.sh starten bei Code 75 von selbst neu
+            os._exit(75)
+        if os.name == "nt":  # Windows: neuen Prozess starten und diesen beenden
+            subprocess.Popen([sys.executable] + sys.argv, cwd=os.getcwd())
+            os._exit(0)
+        os.execv(sys.executable, [sys.executable] + sys.argv)
+    except Exception as e:
+        print("Neustart nach dem Update fehlgeschlagen: %s. Bitte das Portal von Hand neu starten." % e, flush=True)
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):  # Windows-Konsole ohne UTF-8: Sonderzeichen ersetzen statt abstuerzen
         try:
@@ -10272,9 +10469,16 @@ def main():
         return
     global HOST, HOST_GRUND
     HOST, HOST_GRUND = r5_host()
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    for versuch in range(20):
+        try:
+            server = ThreadingHTTPServer((HOST, PORT), Handler)
+            break
+        except OSError:
+            if versuch == 19:
+                raise
+            time.sleep(0.5)
     server.daemon_threads = True
-    print("%s Portal laeuft auf Port %d, Daten in %s (%s, %s)" % (brand_name(), PORT, DATA, MADE_BY, LICENSE_ID), flush=True)
+    print("%s Portal (Gildwerk %s) laeuft auf Port %d, Daten in %s (%s, %s)" % (brand_name(), upd_version(), PORT, DATA, MADE_BY, LICENSE_ID), flush=True)
     print(r5_host_message(HOST, HOST_GRUND), flush=True)
     try:
         server.serve_forever()

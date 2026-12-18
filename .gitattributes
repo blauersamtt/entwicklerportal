@@ -1,0 +1,4 @@
+# Windows-Startskripte brauchen CRLF (sonst springt "goto" im cmd falsch), Shell-Skripte LF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf

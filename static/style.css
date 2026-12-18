@@ -3378,3 +3378,9 @@ html .tr-seg button:hover { color: var(--text); background: color-mix(in srgb, v
 html .tr-seg button.on[data-v="w"] { background: var(--accent); color: var(--on-accent, #1a0f02); }
 html .tr-seg button.on[data-v="r"] { background: color-mix(in srgb, var(--cyan) 30%, transparent); color: var(--text); }
 html .tr-seg button.on[data-v=""] { background: var(--steel); color: var(--text); font-weight: 600; }
+/* <gw-update> Hinweis auf eine neue Gildwerk-Version (nur Admins) */
+.gw-upd { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 24px 0; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 9%, var(--panel)); font-size: 14px; }
+.gw-upd > svg { color: var(--accent); flex: none; }
+.gw-upd-txt { flex: 1; min-width: 220px; }
+.gw-upd-hint { display: block; margin-top: 2px; }
+.gw-upd button { margin: 0; }
