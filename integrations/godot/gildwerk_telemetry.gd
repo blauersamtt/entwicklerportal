@@ -11,6 +11,8 @@
 # test builds you may set the restricted GAME key of the project in game_key. Never put any other key into a game.
 # Without a key nothing is sent and nothing is queued on disk; reports of the running session wait in memory until a key
 # exists (e.g. the player links the game with F8 or game_key is set later).
+# Every session report carries "started" (UTC start time) and every event an "id": a session delivered later from the
+# queue keeps its real date, and an event sent twice (e.g. after a timeout) is counted once.
 # Privacy: GildwerkTelemetry.set_enabled(false) (e.g. from your options menu) sends nothing more and deletes the queue;
 # set_enabled(true) starts a new session.
 extends Node
@@ -32,6 +34,7 @@ const RETRY_MSEC := 15000       # after a network error, try again after 15 s
 const QUIT_BUDGET_MSEC := 2000  # at most this long the end report may delay quitting
 
 var session := ""
+var started_utc := ""           # wall clock of the session start (UTC): reports sent later keep their real date
 var played := 0.0
 var opened := 0.0
 var errors := 0
@@ -69,6 +72,7 @@ func _ready() -> void:
 
 func _start_session() -> void:
 	session = "%08x%08x%08x%08x" % [randi(), randi(), randi(), Time.get_ticks_usec() & 0x7fffffff]
+	started_utc = Time.get_datetime_string_from_system(true) + "Z"  # e.g. 2026-12-17T09:30:00Z
 	played = 0.0
 	opened = 0.0
 	errors = 0
@@ -176,7 +180,9 @@ func match_done() -> void:
 func report_event(event_name: String, value: float = 1.0) -> void:
 	if session == "" or not is_enabled():
 		return
-	_send("game/events", {"session": session, "events": [{"name": event_name.left(40), "value": value}]})
+	# The id makes the event unique: sent twice (e.g. after a timeout although it arrived), it is counted once.
+	var ev_id := "%08x%08x%08x" % [randi(), randi(), Time.get_ticks_usec() & 0x7fffffff]
+	_send("game/events", {"session": session, "events": [{"id": ev_id, "name": event_name.left(40), "value": value}]})
 
 
 # ---------- internals
@@ -200,6 +206,8 @@ func _body(state: String) -> Dictionary:
 	var b := {"session": session, "state": state, "seconds": int(played), "open_seconds": int(opened), "build": build_label,
 		"version": str(ProjectSettings.get_setting("application/config/version", "")), "platform": OS.get_name().to_lower(),
 		"engine": "godot", "errors": errors, "matches": matches, "test": test_run}
+	if started_utc != "":
+		b["started"] = started_utc
 	var cfg := ConfigFile.new()
 	if cfg.load(CFG) == OK and str(cfg.get_value("portal", "name", "")) != "":
 		b["player"] = str(cfg.get_value("portal", "name", ""))

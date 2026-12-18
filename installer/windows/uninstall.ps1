@@ -11,6 +11,9 @@ param(
     [switch]$Hilfe
 )
 $ErrorActionPreference = 'Stop'
+# <gw-runde5:utf8> Ausgabe immer als UTF-8 (sonst erscheinen «» in umgeleiteter Ausgabe von Windows PowerShell 5.1 als Fragezeichen)
+try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding } catch { }
+$env:PYTHONIOENCODING = 'utf-8'
 if (-not $Sprache) {
     try { $Sprache = if ((Get-UICulture).TwoLetterISOLanguageName -eq 'de') { 'de' } else { 'en' } } catch { $Sprache = 'de' }
 }

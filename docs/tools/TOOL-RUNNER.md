@@ -36,6 +36,9 @@ You decide what your agent may do with the options of your AI tool. Give it only
 
 - By hand: `start-runner` in the folder `<home folder>/.gildwerk` (keep the window open).
 - Do one job and stop: `start-runner -- --once`.
+- Working time and model: the runner reports the time of each job under Statistics › AI usage. It reads the model from the
+  command (`--model …` or `-m …`), otherwise from `GILDWERK_MODEL` or the agent's settings; to set it explicitly use
+  `start-runner -- --model <name>`. If it is missing everywhere, it shows as «Model not reported».
 - Automatically: answer «start automatically» with `y` in the installer (Windows Task Scheduler, Linux systemd, Mac launchd).
 
 ## How you can see that it runs

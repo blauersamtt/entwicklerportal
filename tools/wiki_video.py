@@ -105,6 +105,9 @@ OVERLAY = r"""
     background:rgba(8,13,19,.92);border:1px solid #233445;border-left:4px solid #7dff9a;border-radius:12px;padding:16px 30px 18px;
     box-shadow:0 18px 60px rgba(0,0,0,.55),0 0 0 1px rgba(125,255,154,.06);max-width:1300px;white-space:nowrap}
   #gwv-cap.on{opacity:1;transform:translate(-50%,0)}
+  #gwv-cap.top{bottom:auto;top:28px;transform:translate(-50%,-16px)}
+  #gwv-cap.top.on{transform:translate(-50%,0)}
+  #gwv-still{position:absolute;inset:0;width:100%;height:100%;opacity:1}
   #gwv-cap small{display:block;font:600 15px "Bahnschrift","Segoe UI",sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#7dff9a;margin-bottom:4px}
   #gwv-cap span{font:500 30px "Segoe UI",sans-serif;color:#eaf0f6}
   #gwv-cur{position:absolute;left:0;top:0;width:34px;height:34px;transform:translate(1500px,700px);filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));opacity:0;transition:opacity .4s}
@@ -151,9 +154,10 @@ OVERLAY = r"""
   G.moveTo = async (q, ms = 900, fx = .5, fy = .5) => { const e = G.el(q); if (!e) return false; const r = e.getBoundingClientRect(); await G.move(r.left + r.width * fx, r.top + r.height * fy, ms); return true; };
   G.ring = () => { const d = document.createElement('div'); d.className = 'gwv-ring'; d.style.left = G.x + 'px'; d.style.top = G.y + 'px'; G.root.appendChild(d); setTimeout(() => d.remove(), 800); };
   G.click = async (q, ms = 900) => { const e = G.el(q); if (!e) return false; await G.moveTo(e, ms, .3, .5); await wait(120); G.ring(); await wait(160); e.click(); return true; };
-  G.cap = async (eyebrow, text) => {
+  G.cap = async (eyebrow, text, top) => {
     const c = $('gwv-cap');
     if (c.classList.contains('on')) { c.classList.remove('on'); await wait(380); }
+    c.classList.toggle('top', !!top);  // <gw-runde5:video> oben, wenn unten ein Diagramm steht
     c.querySelector('small').textContent = eyebrow; c.querySelector('span').textContent = text;
     requestAnimationFrame(() => c.classList.add('on'));
   };
@@ -203,14 +207,29 @@ OVERLAY = r"""
   };
   G.wait = wait;
   // Seitenwechsel: kurz abdunkeln, neue Seite laden, warten bis sie gezeichnet ist, wieder aufhellen.
-  G.go = async (hash, extra = 350) => {
-    await G.fade(1, 260);
+  G.go = async (hash, extra = 350, still) => {
+    // <gw-runde5:video> Mit «still» (letztes Bild der Aufnahme) wird ueberblendet statt abgedunkelt: kein schwarzes Bild mehr.
+    let img = null;
+    if (still) {
+      img = document.createElement('img'); img.id = 'gwv-still'; img.src = still;
+      await new Promise((r) => { img.onload = r; img.onerror = r; setTimeout(r, 400); });
+      G.root.insertBefore(img, G.root.firstChild);
+      $('gwv-cap').classList.remove('on'); G.root.querySelectorAll('.gwv-box').forEach((b) => b.remove());
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    } else {
+      await G.fade(1, 260);
+    }
     const old = document.querySelector('h1');
     location.hash = hash;
     for (let i = 0; i < 100; i++) { await wait(50); const n = document.querySelector('h1'); if (n && n !== old && (!old || !document.contains(old))) break; }
     await wait(extra);
     window.scrollTo(0, 0);
-    G.fade(0, 320);
+    if (img) {
+      img.style.transition = 'opacity 420ms ease'; img.style.opacity = 0;
+      setTimeout(() => img.remove(), 500);
+    } else {
+      G.fade(0, 320);
+    }
     await wait(120);
   };
   G.row = (re) => [...document.querySelectorAll('tr')].find((x) => new RegExp(re).test(x.textContent));
@@ -439,7 +458,7 @@ def record(args):
     data, frames = os.path.join(work, "data"), os.path.join(work, "frames")
     os.makedirs(data)
     os.makedirs(frames)
-    port = free_port(8280, 8289)
+    port = free_port(*args.ports)
     base = "http://127.0.0.1:%d" % port
     env = dict(os.environ, K9_DATA=data, K9_PORT=str(port), K9_URL=base)
     server = browser = None
@@ -456,7 +475,7 @@ def record(args):
                     pass
             time.sleep(0.2)
         print("Demo-Portal auf %s (Daten im Temp-Ordner)." % base)
-        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "wiki_demo.py"), "--url", base, "--data", data], check=True, cwd=ROOT,
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "wiki_demo.py"), "--url", base, "--data", data, "--lang", args.lang], check=True, cwd=ROOT,
                        stdout=subprocess.DEVNULL)
         pw = re.search(r"Passwort:\s*(\S+)", open(os.path.join(data, "ANMELDUNG.txt"), encoding="utf-8").read()).group(1)
         adm = Client(base)
@@ -472,7 +491,7 @@ def record(args):
         threading.Thread(target=beats, daemon=True).start()
 
         # ---- Browser
-        dport = free_port(9480, 9489)
+        dport = free_port(*args.browser_ports)
         prof = os.path.join(work, "profil")
         browser = subprocess.Popen([find_browser(), "--headless=new", "--remote-debugging-port=%d" % dport, "--user-data-dir=" + prof,
                                     "--no-first-run", "--hide-scrollbars", "--force-device-scale-factor=1", "--window-size=%d,%d" % (W, H),
@@ -522,7 +541,13 @@ def record(args):
         # ---- Aufnahme starten
         cdp.send("Page.startScreencast", format="jpeg", quality=92, maxWidth=W, maxHeight=H, everyNthFrame=1)
         t0 = time.time()
-        C = lambda k: cdp.js("__gw.cap(%s,%s);1" % (J(t[k][0]), J(t[k][1])))  # noqa: E731
+        C = lambda k, top=False: cdp.js("__gw.cap(%s,%s,%s);1" % (J(t[k][0]), J(t[k][1]), "true" if top else "false"))  # noqa: E731
+
+        def go(hash_, extra=350):  # <gw-runde5:video> Seitenwechsel mit Ueberblendung vom letzten aufgenommenen Bild
+            with lock:
+                last = shots[-1][0] if shots else None
+            still = ("data:image/jpeg;base64," + base64.b64encode(open(last, "rb").read()).decode()) if last else ""
+            cdp.js("__gw.go(%s,%d,%s)" % (J(hash_), extra, J(still) if still else "null"))
         # 1) Titelkarte
         cdp.js("__gw.card(null,true);1")
         time.sleep(2.3)
@@ -551,7 +576,7 @@ def record(args):
         # 4) Auftragsbrett: Auftrag aus dem Bug, Agent holt ihn, legt ihn zur Pruefung vor
         job = adm.call("POST", "jobs/from", {"kind": "bug", "id": bug_id, "role": "entwickler"}) or {}
         jid = job.get("id")
-        cdp.js("__gw.go('#/auftraege')")
+        go("#/auftraege")
         card = J("a[href=\"#/auftraege/%s\"]" % jid)
         C("c_job")
         cdp.js("__gw.box(%s,6);__gw.moveTo(%s,800,.5,.5)" % (card, card))
@@ -575,24 +600,24 @@ def record(args):
         time.sleep(1.5)
         cdp.js("__gw.boxOff();__gw.capOff();1")
         # 5) Agenten-Team (alle online)
-        cdp.js("__gw.go('#/agenten',450)")
+        go("#/agenten", 450)
         cdp.js("__gw.scrollTo(%s,220,600)" % J("text:^(Alle im Projekt|Everyone in the project)"))
         C("c_agents")
         cdp.js("(()=>{const r=__gw.row('Jonas-Coder');if(r){__gw.box(r,4);return __gw.moveTo(r,800,.62,.5)}})()")
         time.sleep(1.2)
         cdp.js("__gw.boxOff();__gw.capOff();1")
         # 6) Teamrollen
-        cdp.js("__gw.go('#/team/rollen')")
+        go("#/team/rollen")
         C("c_roles")
         cdp.js("Promise.all([__gw.scroll(240,1300),__gw.moveTo(%s,1100,.5,.5)])" % J("text:^Story & Narrative$"))
         time.sleep(0.9)
         cdp.js("__gw.capOff();1")
         # 7) Statistik: Spielzeit
-        cdp.js("__gw.go('#/statistik/spiel',600)")
-        C("c_stats")
+        go("#/statistik/spiel", 600)
+        C("c_stats", True)
         chart = J("text:^(Spielzeit je Tag|Play ?time per day)")
         cdp.js("__gw.moveTo('.tile',700,.5,.5)")
-        cdp.js("__gw.scrollTo(%s,180,1100)" % chart)
+        cdp.js("__gw.scrollTo(%s,200,1100)" % chart)
         cdp.js("(()=>{const e=__gw.el(%s);const c=e&&(e.closest('.card')||e);if(c){__gw.box(c,6);return __gw.moveTo(c,800,.7,.6)}})()" % chart)
         time.sleep(1.0)
         # 8) Schlusskarte
@@ -643,6 +668,9 @@ def main():
     ap.add_argument("out", help="Ausgabeordner fuer gildwerk-demo-<sprache>.mp4")
     ap.add_argument("--lang", default="de", choices=("de", "en"))
     ap.add_argument("--keep", action="store_true", help="Arbeitsordner (Demo-Daten, Einzelbilder) nicht loeschen")
+    rng = lambda s: tuple(int(x) for x in s.split("-", 1))  # noqa: E731
+    ap.add_argument("--ports", type=rng, default=(8280, 8289), help="Portbereich des Demo-Portals (Vorgabe 8280-8289)")
+    ap.add_argument("--browser-ports", type=rng, default=(9480, 9489), help="Portbereich des Browsers (Vorgabe 9480-9489)")
     record(ap.parse_args())
 
 

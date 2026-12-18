@@ -11,6 +11,7 @@ services:
       - "8090:8090"
     environment:
       K9_URL: "http://localhost:8090"       # Adresse, unter der die Leute das Portal erreichen (fuer Einladungslinks)
+      K9_HOST: "0.0.0.0"                    # im Container so lassen; nur dieser Rechner: oben "127.0.0.1:8090:8090"
     volumes:
       - portal-data:/data                   # Datenbank, Bilder, Builds
       # Lieber ein eigener Ordner? Dann statt der Zeile oben:

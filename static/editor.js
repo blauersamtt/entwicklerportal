@@ -10,18 +10,18 @@
     outdent: 'M11 6h9M11 12h9M11 18h9M7 9l-3 3 3 3',
     indent: 'M11 6h9M11 12h9M11 18h9M4 9l3 3-3 3',
     link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
-    table: T('M3 5h18v14H3zM3 10h18M3 14.5h18M9 5v14M15 5v14'),
+    table: 'M3 5h18v14H3zM3 10h18M3 14.5h18M9 5v14M15 5v14',
     rule: 'M4 12h16',
     clear: 'M6 5h12M12 5v9M9 19h6M4 21L20 3',
     undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
     redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
     full: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',
     source: 'M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14',
-    quote: T('M5 17c2.5-1 3.5-3 3.5-5.5H5V6h5v5.5C10 15 8.5 17.5 5 18zM14 17c2.5-1 3.5-3 3.5-5.5H14V6h5v5.5c0 3.5-1.5 6-5 6.5z'),
-    rowAdd: T('M3 5h18v8H3zM12 16v5M9.5 18.5h5'),
-    colAdd: T('M5 3h8v18H5zM16 12h5M18.5 9.5v5'),
-    rowDel: T('M3 5h18v8H3zM9.5 18.5h5'),
-    colDel: T('M5 3h8v18H5zM16 12h5'),
+    quote: 'M5 17c2.5-1 3.5-3 3.5-5.5H5V6h5v5.5C10 15 8.5 17.5 5 18zM14 17c2.5-1 3.5-3 3.5-5.5H14V6h5v5.5c0 3.5-1.5 6-5 6.5z',
+    rowAdd: 'M3 5h18v8H3zM12 16v5M9.5 18.5h5',
+    colAdd: 'M5 3h8v18H5zM16 12h5M18.5 9.5v5',
+    rowDel: 'M3 5h18v8H3zM9.5 18.5h5',
+    colDel: 'M5 3h8v18H5zM16 12h5',
     trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   };
 
@@ -199,7 +199,7 @@
     format.addEventListener('change', () => {
       const want = format.value;
       if (closest('blockquote')) exec('outdent');
-      exec(T('formatBlock'), '<' + want + '>');
+      exec('formatBlock', '<' + want + '>');
     });
 
     function link() {
@@ -210,12 +210,12 @@
       if (!/^https?:\/\//i.test(url.trim())) { alert(T('Der Link muss mit http:// oder https:// beginnen.')); return; }
       if (a) { a.setAttribute('href', url.trim()); return; }
       restore();
-      if (document.getSelection().isCollapsed) exec(T('insertHTML'), T('<a href="') + url.trim().replace(/"/g, '%22') + '">' + url.trim().replace(/[<>&]/g, '') + '</a>');
-      else exec(T('createLink'), url.trim());
+      if (document.getSelection().isCollapsed) exec('insertHTML', '<a href="' + url.trim().replace(/"/g, '%22') + '">' + url.trim().replace(/[<>&]/g, '') + '</a>');
+      else exec('createLink', url.trim());
     }
     function insertTable() {
-      const row = (tag) => T('<tr>') + [1, 2, 3].map((n) => '<' + tag + '>' + (tag === 'th' ? T('Spalte ') + n : T('<br>')) + '</' + tag + '>').join('') + T('</tr>');
-      exec(T('insertHTML'), T('<table>') + row('th') + row('td') + row('td') + T('</table><p><br></p>'));
+      const row = (tag) => '<tr>' + [1, 2, 3].map((n) => '<' + tag + '>' + (tag === 'th' ? T('Spalte ') + n : '<br>') + '</' + tag + '>').join('') + '</tr>';
+      exec('insertHTML', '<table>' + row('th') + row('td') + row('td') + '</table><p><br></p>');
     }
     function tableOp(op) {
       const cell = closest('td,th');
@@ -244,8 +244,8 @@
     fullBtn.dataset.always = srcBtn.dataset.always = '1';
 
     tableBar.append(sep(),
-      button(T('rowAdd'), T('Zeile darunter einfügen'), () => tableOp('row+')), button(T('colAdd'), T('Spalte rechts einfügen'), () => tableOp('col+')),
-      button(T('rowDel'), T('Zeile löschen'), () => tableOp('row-')), button(T('colDel'), T('Spalte löschen'), () => tableOp('col-')),
+      button('rowAdd', T('Zeile darunter einfügen'), () => tableOp('row+')), button('colAdd', T('Spalte rechts einfügen'), () => tableOp('col+')),
+      button('rowDel', T('Zeile löschen'), () => tableOp('row-')), button('colDel', T('Spalte löschen'), () => tableOp('col-')),
       button('trash', T('Tabelle löschen'), () => tableOp('del')));
 
     bar.append(
@@ -253,15 +253,15 @@
       format, sep(),
       button(el('b', {}, 'F'), T('Fett (Ctrl+B)'), () => exec('bold'), cmdState('bold')),
       button(el('i', {}, 'K'), T('Kursiv (Ctrl+I)'), () => exec('italic'), cmdState('italic')),
-      button('clear', T('Formatierung entfernen'), () => exec(T('removeFormat'))), sep(),
-      button('ul', T('Aufzählung'), () => exec(T('insertUnorderedList')), cmdState(T('insertUnorderedList'))),
-      button('ol', T('Nummerierte Liste'), () => exec(T('insertOrderedList')), cmdState(T('insertOrderedList'))),
+      button('clear', T('Formatierung entfernen'), () => exec('removeFormat')), sep(),
+      button('ul', T('Aufzählung'), () => exec('insertUnorderedList'), cmdState('insertUnorderedList')),
+      button('ol', T('Nummerierte Liste'), () => exec('insertOrderedList'), cmdState('insertOrderedList')),
       button('outdent', T('Ausrücken (Shift+Tab)'), () => { if (closest('li')) exec('outdent'); }),
       button('indent', T('Einrücken (Tab)'), () => { if (closest('li')) exec('indent'); }),
-      button('quote', T('Zitat'), () => (closest('blockquote') ? exec('outdent') : exec(T('formatBlock'), T('<blockquote>'))), () => !!closest('blockquote')), sep(),
+      button('quote', T('Zitat'), () => (closest('blockquote') ? exec('outdent') : exec('formatBlock', '<blockquote>')), () => !!closest('blockquote')), sep(),
       button('link', T('Link'), link, () => !!closest('a')),
       button('table', T('Tabelle einfügen'), () => { if (!closest('table')) insertTable(); }, () => !!closest('table')),
-      button('rule', T('Trennlinie'), () => exec(T('insertHorizontalRule'))),
+      button('rule', T('Trennlinie'), () => exec('insertHorizontalRule')),
       tableBar,
       el('span', { class: 'end' }, fullBtn, srcBtn));
 

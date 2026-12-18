@@ -187,12 +187,24 @@ def run_loop(a):
         mins = round((time.time() - t0) / 60, 2)  # <gw-statistik2:usage> Zeit und einen Aufruf je Auftrag melden (Statistik › KI-Nutzung)
         if mins >= 0.1:
             body = {"minutes": min(mins, 1440), "requests": 1, "ext_key": "job-%s-%d" % (j["id"], int(t0)), "note": "Auftrag #%s" % j["id"]}
+            model = run_model(a)  # <gw-runde5:model> sonst steht in der Statistik «Modell nicht gemeldet»
+            if model:
+                body["model"] = model
             if quiet_call("POST", "agents/usage", body) is None:
                 quiet_call("POST", "stats/ki", dict(body, tool="runner"))
         call("POST", "jobs/%s/done" % j["id"], {"status": status, "result": "[%s] %s" % (worker, result)})
         print("Gemeldet: #%s -> %s" % (j["id"], status), flush=True)
         if a.once:
             return
+
+
+def run_model(a):
+    """Modell fuer die Statistik: --model, sonst aus dem Befehl (claude/codex ... --model X bzw. -m X), sonst GILDWERK_MODEL.
+    Leer = das Portal nimmt das Modell aus den Einstellungen des Agenten."""
+    if getattr(a, "model", ""):
+        return a.model.strip()[:80]
+    m = re.search(r"(?:--model[ =]|(?<![\w-])-m )\s*[\"']?([A-Za-z0-9._:/@-]{2,80})", a.cmd or "")
+    return m.group(1) if m else os.environ.get("GILDWERK_MODEL", "").strip()[:80]
 
 
 # <gw-teamagenten> Stand des Teams und Herzschlag
@@ -550,6 +562,7 @@ def main():
     pl = asub.add_parser("list"); pl.add_argument("--kategorie", default=""); pl.add_argument("--status", default="")
     p = sub.add_parser("run"); p.add_argument("--role", default=""); p.add_argument("--cmd", required=True); p.add_argument("--worker", default="")
     p.add_argument("--once", action="store_true"); p.add_argument("--interval", type=int, default=60); p.add_argument("--timeout", type=int, default=3600)
+    p.add_argument("--model", default="", help="Modell fuer die Statistik (sonst aus --cmd, GILDWERK_MODEL oder den Agenten-Einstellungen)")
     a = ap.parse_args()
 
     if a.action == "pruefen":

@@ -55,8 +55,8 @@ The language applies to everything the portal writes for agents:
 
 When you switch, the portal also translates the texts the generator has already saved. **Your own points** and the
 **project knowledge** stay as they were written. If a line differs from the chosen language, the **preview** shows a note
-listing those lines; you adjust them yourself. Still German only are the jobs for
-[code audits](audits) and the [AI test player](ki-testspieler).
+listing those lines; you adjust them yourself. The jobs for [code audits](audits) and the
+[AI test player](ki-testspieler) follow this setting too; your own check instructions stay as they were written.
 
 > [!NOTE]
 > The language of the interface (profile picture › language) is separate: everyone sees the portal in their own language,

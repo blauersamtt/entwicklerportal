@@ -5,8 +5,9 @@ set K9_NAME=Mein Projekt
 set K9_PORT=8090
 set K9_URL=http://localhost:%K9_PORT%
 set K9_DATA=%~dp0data
-rem Nur dieser Rechner (kein Zugriff aus dem Netz): die naechste Zeile ohne "rem" benutzen.
-rem set K9_HOST=127.0.0.1
+rem Erreichbar ist das Portal nur auf diesem Rechner. Fuer andere im Netz: K9_URL auf die Adresse dieses Rechners setzen
+rem (z. B. http://192.168.1.20:8090) oder die naechste Zeile ohne "rem" benutzen (bzw. im Portal-Assistenten waehlen).
+rem set K9_HOST=0.0.0.0
 cd /d "%~dp0.."
 python -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" 2>nul
 if errorlevel 1 (

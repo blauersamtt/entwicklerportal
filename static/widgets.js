@@ -188,7 +188,7 @@
     let current = opt.period && opt.series[opt.period] ? opt.period : periods[0];
     const width = opt.width || 340, u = width / CW, px = (n) => (n * u).toFixed(3) + 'px';
     const suffix = opt.suffix || '', decimals = opt.decimals || 0, trend = opt.trend || 'up';
-    const font = T('system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif');
+    const font = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
     const fmtNum = (v) => v.toLocaleString(k9Lang.locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     const fmtRead = opt.formatValue || ((v) => Math.round(v).toLocaleString(k9Lang.locale) + suffix);
     const cur = () => opt.series[current];
@@ -212,7 +212,7 @@
         alignItems: 'flex-start', gap: px(6.72), background: 'rgba(255,255,255,0.13)', cursor: 'pointer', color: '#b9cdf2', fontFamily: font, textTransform: 'none', letterSpacing: 0 } }, pillLabel, chev);
     const menu = el('div', { role: 'listbox', 'aria-label': T('Zeitraum'), style: { position: 'absolute', right: px(46), top: px(80), minWidth: px(170), padding: px(6), borderRadius: px(16), zIndex: 3,
       background: 'rgba(20,34,64,0.72)', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 18px 40px -12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08)',
-      backdropFilter: T('blur(18px) saturate(150%)'), transformOrigin: 'top right', transition: 'opacity .18s ease, transform .22s cubic-bezier(.2,.9,.3,1.2), visibility .22s' } });
+      backdropFilter: 'blur(18px) saturate(150%)', transformOrigin: 'top right', transition: 'opacity .18s ease, transform .22s cubic-bezier(.2,.9,.3,1.2), visibility .22s' } });
     const readVal = el('span', { style: { fontSize: px(16), fontWeight: 600, color: '#fff' } }), readLab = el('span', { style: { fontSize: px(12.5), color: '#9fb0cc' } });
     const read = el('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: 0, top: 0, opacity: 0, pointerEvents: 'none', zIndex: 2, display: 'flex', alignItems: 'baseline', gap: px(7),
       padding: px(7) + ' ' + px(11), borderRadius: px(11), background: 'rgba(18,36,72,0.72)', border: '1px solid rgba(160,195,255,0.18)', backdropFilter: 'blur(10px)', whiteSpace: 'nowrap', fontFamily: font } }, readVal, readLab);
@@ -231,7 +231,7 @@
 
     let open = false;
     const drawMenu = () => {
-      menu.style.opacity = open ? 1 : 0; menu.style.visibility = open ? 'visible' : 'hidden'; menu.style.transform = open ? 'none' : T('translateY(') + px(-6) + ') scale(0.96)';
+      menu.style.opacity = open ? 1 : 0; menu.style.visibility = open ? 'visible' : 'hidden'; menu.style.transform = open ? 'none' : 'translateY(' + px(-6) + ') scale(0.96)';
       chev.style.transform = open ? 'rotate(180deg)' : 'none'; pill.setAttribute('aria-expanded', String(open));
       menu.replaceChildren(...periods.map((p) => el('button', { type: 'button', role: 'option', 'aria-selected': String(p === current), onclick: () => choose(p),
         style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', height: px(40), minHeight: 0, padding: '0 ' + px(12), border: 0, borderRadius: px(10), textTransform: 'none', letterSpacing: 0,
@@ -294,7 +294,7 @@
       L.shown = (L.valueFrom + (L.value - L.valueFrom) * easeOut(L.valueT)) * F.num;
       const txt = fmtNum(L.shown);
       if (digits.textContent !== txt) digits.textContent = txt;
-      num.style.opacity = String(F.numA); num.style.transform = T('translateY(') + (F.numY * 5 * u).toFixed(2) + 'px)';
+      num.style.opacity = String(F.numA); num.style.transform = 'translateY(' + (F.numY * 5 * u).toFixed(2) + 'px)';
       const blur = Math.abs(F.numY) * 6 * u; num.style.filter = blur > 0.05 ? 'blur(' + blur.toFixed(2) + 'px)' : '';
       if (arrow) { arrow.style.opacity = String(F.arrowA); arrow.style.transform = 'scale(' + Math.max(0, F.arrow).toFixed(3) + ')'; }
 
@@ -333,7 +333,7 @@
         ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, DOT_R, 0, Math.PI * 2); ctx.fill();
         ctx.setTransform(s, 0, 0, s, bx, by); ctx.globalAlpha = 1;
         read.style.opacity = L.hoverMix.toFixed(3);
-        read.style.transform = 'translate(' + (dx * u).toFixed(1) + 'px, ' + ((dy - 26) * u).toFixed(1) + T('px) translate(-50%, -100%) scale(') + (0.92 + 0.08 * L.hoverMix).toFixed(3) + ')';
+        read.style.transform = 'translate(' + (dx * u).toFixed(1) + 'px, ' + ((dy - 26) * u).toFixed(1) + 'px) translate(-50%, -100%) scale(' + (0.92 + 0.08 * L.hoverMix).toFixed(3) + ')';
         if (L.hoverMix > 0.01) {
           const idx = Math.round(((Math.max(PLOT_X0, Math.min(PLOT_X1, dx)) - PLOT_X0) / (PLOT_X1 - PLOT_X0)) * (C.n - 1));
           const exact = cur().data[idx], v = exact != null && !mid ? exact : lo + ((PLOT_BOTTOM - curveY(ys, dx)) / (PLOT_BOTTOM - PLOT_TOP)) * (hi - lo);
@@ -484,7 +484,7 @@
     let kickSafe = () => {};
     const paintToggle = () => {
       const is3 = view === '3d';
-      slider.style.transform = is3 ? T('translateX(100%)') : 'none';
+      slider.style.transform = is3 ? 'translateX(100%)' : 'none';
       b2.className = is3 ? '' : 'on'; b3.className = is3 ? 'on' : '';
       b2.setAttribute('aria-pressed', String(!is3)); b3.setAttribute('aria-pressed', String(is3));
       hint.textContent = is3 ? T('Ziehen dreht die Ansicht · Doppelklick setzt zurück') : T('Über einen Tag fahren für Details · Pfeiltasten wandern durchs Raster');
@@ -603,7 +603,7 @@
         const i = activeIdx, z = zs[i] + hover[i] * lift, tx = px(wk[i] + 0.5, dy[i] + 0.5);
         const ty = Math.min(py(wk[i] + off, dy[i] + off, z), py(wk[i] + off + w, dy[i] + off, z), py(wk[i] + off, dy[i] + off + w, z));
         const half = tipW / 2, cx = Math.min(W - half - 2, Math.max(half + 2, tx));
-        tip.style.transform = 'translate(' + (cx - half).toFixed(1) + 'px,' + (ty - 8).toFixed(1) + T('px) translateY(-100%)');
+        tip.style.transform = 'translate(' + (cx - half).toFixed(1) + 'px,' + (ty - 8).toFixed(1) + 'px) translateY(-100%)';
         tip.style.setProperty('--arrow', (tx - cx + half).toFixed(1) + 'px');
       }
     }
@@ -689,7 +689,7 @@
     canvas.addEventListener('pointerleave', () => { if (!drag) { hovered = -1; refreshActive(); } });
     canvas.addEventListener('dblclick', () => { yawGoal = 0; elevGoal = 0; kick(); });
     canvas.addEventListener('keydown', (ev) => {
-      if (![T('ArrowLeft'), T('ArrowRight'), T('ArrowUp'), T('ArrowDown'), T('Home'), T('End'), T('Escape')].includes(ev.key) || !n) return;
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(ev.key) || !n) return;
       ev.preventDefault();
       if (ev.key === 'Escape') { pinned = -1; hovered = -1; refreshActive(); return; }
       let i = pinned >= 0 ? pinned : activeIdx >= 0 ? activeIdx : n - 1;

@@ -135,6 +135,7 @@ void UGildwerkTelemetrySubsystem::Initialize(FSubsystemCollectionBase& Collectio
 void UGildwerkTelemetrySubsystem::StartSession()
 {
 	Session = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+	StartedUtc = FDateTime::UtcNow().ToIso8601();   // e.g. 2026-12-17T09:30:00.000Z
 	Played = Opened = 0;
 	Errors = Matches = 0;
 	NextBeat = BeatSeconds;
@@ -228,8 +229,10 @@ void UGildwerkTelemetrySubsystem::ReportEvent(const FString& Name, float Value)
 	{
 		return;
 	}
-	Send(TEXT("game/events"), FString::Printf(TEXT("{\"session\":%s,\"events\":[{\"name\":%s,\"value\":%s}]}"),
-		*GildwerkTelQuote(Session), *GildwerkTelQuote(Name.Left(40)), *FString::SanitizeFloat(Value)));
+	// The id makes the event unique: sent twice (e.g. after a timeout although it arrived), it is counted once.
+	Send(TEXT("game/events"), FString::Printf(TEXT("{\"session\":%s,\"events\":[{\"id\":%s,\"name\":%s,\"value\":%s}]}"),
+		*GildwerkTelQuote(Session), *GildwerkTelQuote(FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower()),
+		*GildwerkTelQuote(Name.Left(40)), *FString::SanitizeFloat(Value)));
 }
 
 void UGildwerkTelemetrySubsystem::SetTelemetryEnabled(bool bOn)
@@ -286,6 +289,10 @@ FString UGildwerkTelemetrySubsystem::Body(const FString& State) const
 	if (!Player.IsEmpty())
 	{
 		Out += TEXT(",\"player\":") + GildwerkTelQuote(Player);
+	}
+	if (!StartedUtc.IsEmpty())
+	{
+		Out += TEXT(",\"started\":") + GildwerkTelQuote(StartedUtc);   // real start, also for reports sent later
 	}
 	return Out + TEXT("}");
 }

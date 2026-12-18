@@ -6,7 +6,9 @@ ENV PYTHONUNBUFFERED=1 \
     K9_DATA=/data \
     K9_PORT=8090 \
     K9_NAME="Mein Projekt" \
-    K9_URL=http://localhost:8090
+    K9_URL=http://localhost:8090 \
+    K9_HOST=0.0.0.0
+# K9_HOST=0.0.0.0: im Container immer an alle Adressen binden; wer zugreifen darf, bestimmt die Port-Freigabe (z. B. 127.0.0.1:8090:8090).
 WORKDIR /app
 COPY server.py /app/server.py
 COPY static /app/static

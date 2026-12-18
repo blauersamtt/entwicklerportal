@@ -10,6 +10,8 @@
 // builds you may enter the restricted GAME key of the project below. Never put any other key into a game.
 // Without a key nothing is sent and nothing is queued on disk; reports of the running session wait in memory until a key
 // exists (e.g. the player links the game with F8).
+// Every session report carries "started" (UTC start time) and every event an "id": a session delivered later from the
+// queue keeps its real date, and an event sent twice (e.g. after a timeout) is counted once.
 // Privacy: GildwerkTelemetry.Instance.SetEnabled(false) (e.g. from your options menu) sends nothing more and deletes the
 // queue; SetEnabled(true) starts a new session.
 // Written in plain C# 5 so it also compiles with old toolchains.
@@ -51,6 +53,7 @@ public class GildwerkTelemetry : MonoBehaviour
     static GildwerkTelemetry instance;
     static readonly Stopwatch clock = Stopwatch.StartNew();
     string session = "";
+    string startedUtc = "";  // wall clock of the session start (UTC): reports sent later keep their real date
     double played, opened, nextBeat, lastClock, retryAt;
     int errors, matches, nextId = 1, inFlight;
     bool paused, quitting, started;
@@ -114,6 +117,7 @@ public class GildwerkTelemetry : MonoBehaviour
     void StartSession()
     {
         session = Guid.NewGuid().ToString("N");
+        startedUtc = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
         played = opened = 0;
         errors = matches = 0;
         nextBeat = Math.Max(beatSeconds, 10f);
@@ -203,7 +207,8 @@ public class GildwerkTelemetry : MonoBehaviour
     public void ReportEvent(string name, float value)
     {
         if (!Enabled || string.IsNullOrEmpty(session)) return;
-        Send("game/events", "{\"session\":" + Q(session) + ",\"events\":[{\"name\":" + Q(name.Length > 40 ? name.Substring(0, 40) : name) + ",\"value\":" + Num(value) + "}]}");
+        // The id makes the event unique: sent twice (e.g. after a timeout although it arrived), it is counted once.
+        Send("game/events", "{\"session\":" + Q(session) + ",\"events\":[{\"id\":" + Q(Guid.NewGuid().ToString("N")) + ",\"name\":" + Q(name.Length > 40 ? name.Substring(0, 40) : name) + ",\"value\":" + Num(value) + "}]}");
     }
 
     public void SetEnabled(bool on)
@@ -241,6 +246,7 @@ public class GildwerkTelemetry : MonoBehaviour
         string name = PlayerPrefs.GetString(PrefName, "");
         if (name.Length > 0) sb.Append(",\"player\":").Append(Q(name));
         sb.Append(",\"test\":").Append(testRun ? "true" : "false");
+        if (startedUtc.Length > 0) sb.Append(",\"started\":").Append(Q(startedUtc));
         return sb.Append("}").ToString();
     }
 

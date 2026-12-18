@@ -43,4 +43,5 @@ ohne Daten zu verlieren:
    `/mnt/user/appdata/entwicklerportal`. Gleicher Port wie bisher geht erst, wenn der alte Container gestoppt ist.
 3. Alten Container stoppen, neuen starten, anmelden und prüfen. Erst dann den alten Container löschen.
 
-Umgebungsvariablen wie `K9_URL` gelten weiter; `GILDWERK_URL` geht ebenso.
+Umgebungsvariablen wie `K9_URL` gelten weiter; `GILDWERK_URL` geht ebenso. Die Vorlage setzt unter den erweiterten
+Einstellungen **Bindung** (`K9_HOST=0.0.0.0`); so lassen, sonst ist das Portal von aussen nicht erreichbar.

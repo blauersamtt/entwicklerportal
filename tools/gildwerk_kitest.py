@@ -33,7 +33,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gildwerk import call  # noqa: E402
+from gildwerk import call, agent_en  # noqa: E402  <gw-runde5:lang> Texte fuer das Portal in der Sprache des Projekts
 
 DONE_OK = ("gewonnen", "erfolg")
 DECIDED = ("gewonnen", "erfolg", "verloren", "unentschieden")
@@ -52,7 +52,7 @@ def play(job, cmd, nr):
                            text=True, encoding="utf-8", env=env, timeout=int(s.get("dauer") or 900) + 120)
         out, err, code = p.stdout.strip(), p.stderr.strip(), p.returncode
     except subprocess.TimeoutExpired:
-        out, err, code = "", "Zeit abgelaufen", -1
+        out, err, code = "", "Time limit reached" if agent_en() else "Zeit abgelaufen", -1
     finally:
         try:
             os.remove(path)
@@ -67,7 +67,7 @@ def play(job, cmd, nr):
     partie.setdefault("nr", nr)
     partie.setdefault("sekunden", round(time.time() - t0))
     if code and not partie.get("grund"):
-        partie["grund"] = "Befehl endete mit Code %s" % code
+        partie["grund"] = ("Command ended with code %s" if agent_en() else "Befehl endete mit Code %s") % code
     return partie
 
 
@@ -90,7 +90,8 @@ def once(cmd):
         call("POST", "kitest/%d/ergebnis" % job["id"], {"gespielt": gespielt, "erfolge": erfolge, "entschieden": entschieden,
                                                          "partie": partie, "auffaelligkeiten": flags})
         print("  Durchlauf %d: %s, %d Auffaelligkeiten" % (nr, partie.get("ergebnis"), len(flags)))
-    call("POST", "kitest/%d/ergebnis" % job["id"], {"status": "fertig", "meldung": "%d von %d Durchlaeufen gespielt." % (gespielt, job["setup"].get("durchlaeufe") or 1)})
+    call("POST", "kitest/%d/ergebnis" % job["id"], {"status": "fertig", "meldung": ("%d of %d runs played." if agent_en() else "%d von %d Durchläufen gespielt.")
+                                                     % (gespielt, job["setup"].get("durchlaeufe") or 1)})
     return True
 
 

@@ -38,7 +38,8 @@ Absturz zählt die Zeit bis zum letzten Herzschlag. Probe-Sitzungen (`test`) zä
 
 Die Meldungen gehen der Reihe nach hinaus. Ohne Netz warten sie und gehen später hinaus, auch über einen Neustart hinweg.
 Beim Beenden legt der Baustein die End-Meldung zuerst in eine Datei und sendet dann höchstens 2 Sekunden lang; was nicht
-ankommt, folgt beim nächsten Start. Die Sitzung erscheint dann als **beendet**, aber am Tag, an dem die Meldung ankam.
+ankommt, folgt beim nächsten Start. Die Sitzung erscheint dann als **beendet** und behält ihr echtes Datum: Jede Meldung
+trägt die Startzeit der Sitzung. Jedes Ereignis hat eine eigene Kennung; kommt es zweimal an, zählt es nur einmal.
 
 ## Schlüssel und Datenschutz
 

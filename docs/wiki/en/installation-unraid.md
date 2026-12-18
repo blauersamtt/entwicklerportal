@@ -43,4 +43,5 @@ losing data:
    `/mnt/user/appdata/entwicklerportal`. The same port only works once the old container is stopped.
 3. Stop the old container, start the new one, sign in and check. Only then delete the old container.
 
-Environment variables such as `K9_URL` keep working; `GILDWERK_URL` works too.
+Environment variables such as `K9_URL` keep working; `GILDWERK_URL` works too. The template sets **Bindung** (binding,
+`K9_HOST=0.0.0.0`) under the advanced settings; leave it like that, otherwise the portal cannot be reached from outside.

@@ -29,15 +29,17 @@ never see it. Open it again: on the [Team](team) page at the top with **Setup wi
 
 1. **Language and look**: German or English, light or dark (applies to you), accent colour (applies to everyone).
 2. **Portal**: name, subtitle and logo. Plus the **public address** (`K9_URL`, used in invitations and tool commands),
-   whether the portal is reachable **only on this machine** or **on the network** (`K9_HOST`) and whether **e-mail** is ready.
+   whether the portal is reachable **only on this machine** or **on the network** (switchable, applies after a restart) and
+   whether **e-mail** is ready.
 3. **Your account**: first name, last name, display name and contact.
 4. **First project**: name, engine and genre; the standard project is renamed.
 5. **Team and roles**: take or view the standard roles ([Roles & rights](teamrollen)) and invite someone right away.
 6. **Finish**: overview, then **Next: set up the project** – this opens the [project setup wizard](einrichtungs-assistent).
 
 > [!NOTE]
-> You do not set address and reachability in the browser but at start with `K9_URL` and `K9_HOST`
-> (see [Installation](installation-lokal#einstellungen-beim-start)). The wizard shows what currently applies.
+> You do not set the address in the browser but at start with `K9_URL` (see
+> [Installation](installation-lokal#einstellungen-beim-start)). You choose the reachability in the wizard; if `K9_HOST` is
+> set, it takes precedence. A new portal is at first reachable only on this machine.
 
 ## What next?
 

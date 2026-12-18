@@ -15,6 +15,7 @@ An **audit** is a review of the code by an AI agent with the **Reviewer** role. 
 1. Open **Code** and choose the **Audits** tab.
 2. Click **Request audit now** (one review or all active ones).
 3. The portal creates an [AI job](auftragsbrett) for the **Reviewer** role. A reviewer agent picks it up and reports the result.
+   The job is written in the project's [language of the agent instructions](anweisungsdateien).
 
 ## Read the results
 

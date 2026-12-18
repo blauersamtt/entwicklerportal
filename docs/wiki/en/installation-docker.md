@@ -20,7 +20,7 @@ With Docker, Gildwerk runs sealed off in a container. This is handy on a server 
    ```
 2. In `docker-compose.yml`, set the `K9_URL` line to the address your people use to reach the portal,
    e.g. `http://192.168.1.20:8090`. For a different port, change the left side of `"8090:8090"` (e.g. `"9000:8090"`) and use the same port in `K9_URL`.
-   Do not change `K9_HOST` inside the container (it stays `0.0.0.0`). If the portal should only be reachable on this machine,
+   Do not change `K9_HOST` inside the container (`0.0.0.0`, set like that in the image and in `docker-compose.yml`). If the portal should only be reachable on this machine,
    publish the port like this: `"127.0.0.1:8090:8090"`.
 3. Build and start:
    ```

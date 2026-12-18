@@ -14,4 +14,5 @@
   <Config Name="Web-Port" Target="8090" Default="8090" Mode="tcp" Description="Port der Weboberflaeche" Type="Port" Display="always" Required="true" Mask="false">8090</Config>
   <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/gildwerk" Mode="rw" Description="Datenbank, Bilder und Spielpakete. Diesen Ordner sichern." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/gildwerk</Config>
   <Config Name="Adresse" Target="K9_URL" Default="http://tower:8090" Mode="" Description="Adresse, unter der die Leute das Portal erreichen (fuer Einladungslinks), ohne Schraegstrich am Ende" Type="Variable" Display="always" Required="true" Mask="false">http://tower:8090</Config>
+  <Config Name="Bindung" Target="K9_HOST" Default="0.0.0.0" Mode="" Description="Im Container 0.0.0.0 lassen (sonst ist das Portal von aussen nicht erreichbar)" Type="Variable" Display="advanced" Required="true" Mask="false">0.0.0.0</Config>
 </Container>

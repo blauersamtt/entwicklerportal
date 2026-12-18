@@ -29,15 +29,17 @@ sehen ihn nie. Wieder öffnen: auf der Seite [Team](team) oben mit **Einrichtung
 
 1. **Sprache und Aussehen**: Deutsch oder Englisch, hell oder dunkel (gilt für dich), Akzentfarbe (gilt für alle).
 2. **Portal**: Name, Untertitel und Logo. Dazu die **öffentliche Adresse** (`K9_URL`, steht in Einladungen und Werkzeug-Befehlen),
-   ob das Portal **nur auf diesem Rechner** oder **im Netz** erreichbar ist (`K9_HOST`) und ob der **Mailversand** bereit ist.
+   ob das Portal **nur auf diesem Rechner** oder **im Netz** erreichbar ist (umschaltbar, gilt nach dem Neustart) und ob der
+   **Mailversand** bereit ist.
 3. **Dein Konto**: Vorname, Nachname, Anzeigename und Kontakt.
 4. **Erstes Projekt**: Name, Engine und Genre; das Standardprojekt wird dabei umbenannt.
 5. **Team und Rollen**: Standard-Rollen übernehmen oder ansehen ([Rollen & Rechte](teamrollen)) und gleich jemanden einladen.
 6. **Abschluss**: Übersicht, dann **Weiter: Projekt einrichten** – das öffnet den [Einrichtungs-Assistenten des Projekts](einrichtungs-assistent).
 
 > [!HINWEIS]
-> Adresse und Erreichbarkeit stellst du nicht im Browser ein, sondern beim Start mit `K9_URL` und `K9_HOST`
-> (siehe [Installation](installation-lokal#einstellungen-beim-start)). Der Assistent zeigt, was gerade gilt.
+> Die Adresse stellst du nicht im Browser ein, sondern beim Start mit `K9_URL` (siehe
+> [Installation](installation-lokal#einstellungen-beim-start)). Die Erreichbarkeit wählst du im Assistenten; ist `K9_HOST`
+> gesetzt, hat es Vorrang. Ein neues Portal ist zuerst nur auf diesem Rechner erreichbar.
 
 ## Und danach?
 

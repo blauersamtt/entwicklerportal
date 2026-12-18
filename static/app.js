@@ -199,9 +199,10 @@
     if (isNaN(t)) return { online: false, text: T('noch nie'), at: null };
     const ms = Date.now() + people.skew - t;
     const min = Math.floor(ms / 60000), hrs = Math.floor(min / 60), days = Math.floor(hrs / 24);
-    const text = ms < ONLINE_MS ? 'online' : min < 60 ? k9Lang.ago(min, 'Min.') : hrs < 24 ? k9Lang.ago(hrs, 'Std.')
+    const off = p.session === false;  // <gw-runde5:online> abgemeldet: nicht mehr «online», auch wenn er eben noch da war
+    const text = ms < ONLINE_MS && !off ? 'online' : min < 1 ? T('gerade eben') : min < 60 ? k9Lang.ago(min, 'Min.') : hrs < 24 ? k9Lang.ago(hrs, 'Std.')
       : days === 1 ? T('gestern') : days < 30 ? k9Lang.ago(days, 'Tagen') : fmtDate(p.last_seen, true);
-    return { online: ms < ONLINE_MS, text, at: p.last_seen };
+    return { online: ms < ONLINE_MS && !off, text, at: p.last_seen };
   }
   const seenTag = (who) => {
     const s = seen(who);
@@ -225,7 +226,7 @@
     const p = typeof who === 'string' ? (people.byName.get(who) || { display_name: who }) : (who || {});
     const name = p.display_name || '?';
     const px = size || 22;
-    const style = 'width:' + px + T('px;height:') + px + T('px;font-size:') + Math.max(8, Math.round(px * 0.42)) + 'px';
+    const style = 'width:' + px + 'px;height:' + px + 'px;font-size:' + Math.max(8, Math.round(px * 0.42)) + 'px';
     if (p.avatar && p.id) return h('img', { class: 'ava', src: 'api/avatars/' + p.id + '?v=' + encodeURIComponent(p.avatar), alt: '', style, title: name, loading: 'lazy' });
     let hash = 0;
     for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) | 0;
@@ -779,7 +780,7 @@
           c.addEventListener('dragend', () => c.classList.remove('drag'));
         }
         return c;
-      }), list.length ? null : h('div', { class: 'kempty' }, 'leer'),
+      }), list.length ? null : h('div', { class: 'kempty' }, T('leer')),
       list.length > n ? btn('+ ' + (list.length - n) + T(' weitere'), () => { n += KCARDS; fill(); }, 'ghost kmore') : null]);
       fill();
       const col = h('div', { class: 'kcol' }, h('div', { class: 'khead' }, h('span', {}, label), h('em', {}, list.length)), body);
@@ -810,7 +811,7 @@
       move: async (i, k) => { if (await run(() => api('PATCH', 'ideas/' + i.id, { status: k }), T('Status geändert.'))) reload(); },
       card: (i) => h('div', { class: 'kcard', onclick: () => go(ctx.base + i.id) }, h('b', {}, i.title),
         h('div', { class: 'kmeta' }, ava(i.author, 18), h('span', {}, '▲ ' + i.votes), i.comments ? h('span', {}, i.comments + ' 💬') : null,
-          !ctx.story && i.category ? badge(i.category) : null)),
+          !ctx.story && i.category ? badge(T(i.category)) : null)),
     });
   }
 
@@ -838,7 +839,7 @@
         timer = setTimeout(async () => {
           const qv = input.value.trim();
           if (!qv) { clear(res); return; }
-          const { targets } = await api('GET', T('link-targets?q=') + encodeURIComponent(qv));
+          const { targets } = await api('GET', 'link-targets?q=' + encodeURIComponent(qv));
           const list = targets.filter((t) => !(t.kind === kind && t.id === Number(id)));
           add(clear(res), [list.length ? list.map((t) => h('button', { type: 'button', class: 'lnk-opt', onclick: async () => {
             if (await run(() => api('POST', 'links', { a_kind: kind, a_id: Number(id), b_kind: t.kind, b_id: t.id, note: note.value }), T('Querverweis gesetzt.'))) load();
@@ -848,7 +849,7 @@
       return h('div', { class: 'lnk-add' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, input), h('div', { class: 'grow' }, note)), res);
     };
     async function load() {
-      const { links } = await api('GET', T('links?kind=') + kind + T('&id=') + id);
+      const { links } = await api('GET', 'links?kind=' + kind + '&id=' + id);
       clear(box).append(h('h2', {}, T('Querverweise')),
         links.length ? h('div', { class: 'lnks' }, links.map(row)) : h('p', { class: 'muted small' }, T('Noch keine Querverweise. Verknüpfe zusammengehörige Bugs, Ideen und Kapitel.')),
         picker());
@@ -878,8 +879,8 @@
   }
   // </gw-marke>
   function logo() {
-    return h('div', { class: 'brand' }, (brand.logo ? h('img', { src: T('api/logo?v=') + encodeURIComponent(brand.logo), alt: '' }) : gwMark()),
-      h('div', {}, h('b', brand.name.length > 9 ? { style: 'font-size:' + (brand.name.length > 16 ? 12 : brand.name.length > 12 ? 14 : 17) + T('px;letter-spacing:.08em') } : {}, brand.name.toUpperCase()), h('span', {}, T(brand.subtitle))));
+    return h('div', { class: 'brand' }, (brand.logo ? h('img', { src: 'api/logo?v=' + encodeURIComponent(brand.logo), alt: '' }) : gwMark()),
+      h('div', {}, h('b', brand.name.length > 9 ? { style: 'font-size:' + (brand.name.length > 16 ? 12 : brand.name.length > 12 ? 14 : 17) + 'px;letter-spacing:.08em' } : {}, brand.name.toUpperCase()), h('span', {}, T(brand.subtitle))));
   }
   // Fester Herkunfts- und Lizenzhinweis (AGPL 3.0). Nicht einstellbar.
   function credit() {
@@ -893,8 +894,8 @@
     gwBrandColors();  // <gw-oberflaeche> Akzentfarbe, Name und Bild für die Handy-App
     const icon = document.querySelector('link[rel="icon"]');
     if (icon) {
-      icon.href = brand.logo ? T('api/logo?v=') + encodeURIComponent(brand.logo) : 'favicon.svg';
-      if (brand.logo) icon.removeAttribute('type'); else icon.type = T('image/svg+xml');
+      icon.href = brand.logo ? 'api/logo?v=' + encodeURIComponent(brand.logo) : 'favicon.svg';
+      if (brand.logo) icon.removeAttribute('type'); else icon.type = 'image/svg+xml';
     }
   }
   // Einstellungen zum Erscheinungsbild: im Einrichtungsassistenten und für Admins auf der Seite «Team».
@@ -926,7 +927,7 @@
       field(T('Logo'), fileIn, T('PNG, JPG oder WEBP, höchstens 1 MB, am besten quadratisch. Leer = bisheriges Logo behalten.')),
       field(T('Akzentfarbe'), accent, T('Farbe für Hervorhebungen.')),
       h('label', { class: 'check' }, fig, ' ', T('Figur unten in der Seitenleiste zeigen (zeigt, was im Portal gerade läuft)')),
-      field(T('Adresse des Hilfe-Wikis'), wikiIn, T('Der Knopf «?» oben rechts öffnet hier die passende Hilfe. Nur https. Vorgabe: ') + GW_WIKI_DEFAULT),  // <gw-wiki>
+      field(T('Adresse des Hilfe-Wikis'), wikiIn, T('Der Knopf «?» oben rechts öffnet hier die passende Hilfe. https; http nur für eine Kopie auf diesem Rechner. Vorgabe: ') + GW_WIKI_DEFAULT),  // <gw-wiki>
       field(T('Text auf der Anmeldeseite'), text, T('Freiwillig.')),
       h('div', { class: 'row' }, btn(saveLabel || T('Speichern'), save, 'primary'),
         brand.logo ? btn(T('Logo entfernen'), async () => { if (await run(async () => applyBrand(await api('DELETE', 'settings/logo')), T('Logo entfernt.'))) redraw(); }) : null,
@@ -1074,24 +1075,24 @@
   const ICONS = {
     home: 'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10',
     gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6M7.5 13.5l-1-1M12 10V9M16.5 13.5l1-1',
-    bug: T('M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0zM12 10v10M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2'),
+    bug: 'M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0zM12 10v10M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2',
     layers: 'M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5',
     bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z',
-    book: T('M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 1h13v-3'),
-    spark: T('M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z'),
-    globe: T('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.5 5.6 3.5 9s-1 6.4-3.5 9c-2.5-2.6-3.5-5.6-3.5-9s1-6.4 3.5-9z'),
-    box: T('M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10'),
-    cube: T('M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z'),
+    book: 'M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 1h13v-3',
+    spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
+    globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.5 5.6 3.5 9s-1 6.4-3.5 9c-2.5-2.6-3.5-5.6-3.5-9s1-6.4 3.5-9z',
+    box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+    cube: 'M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z',
     log: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
     chat: 'M4 5h16v11H9l-5 4z',
     clip: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.8 17.1a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6',
-    cols: T('M4 5h16v14H4zM9.5 5v14M14.5 5v14'),
+    cols: 'M4 5h16v14H4zM9.5 5v14M14.5 5v14',
     check: 'M5 12.5l4.5 4.5L19 7.5',
     hand: 'M4 7h12l-3-3M20 17H8l3 3',
-    team: T('M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.2 2.5 3.5 5.2'),
-    user: T('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.7-4 3.8-6.5 8-6.5s7.3 2.5 8 6.5'),
-    search: T('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4'),
-    bell: T('M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4'),
+    team: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.2 2.5 3.5 5.2',
+    user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.7-4 3.8-6.5 8-6.5s7.3 2.5 8 6.5',
+    search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+    bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4',
     flask: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9',
     poll: 'M4 20h16M6 16V9M11 16V5M16 16v-4M20 16v-7',
     bars: 'M4 20h16M7 20v-6M12 20V6M17 20v-10',
@@ -1193,7 +1194,7 @@
       timer = setTimeout(async () => {
         const q = input.value.trim(), mine = ++seq;
         if (q.length < 2) { first = null; add(clear(list), [h('p', { class: 'muted' }, T('Mindestens zwei Zeichen eingeben.'))]); return; }
-        let r; try { r = await api('GET', T('search?q=') + encodeURIComponent(q)); } catch (e) { return; }
+        let r; try { r = await api('GET', 'search?q=' + encodeURIComponent(q)); } catch (e) { return; }
         if (mine !== seq) return;
         first = r.results[0] || null;
         add(clear(list), r.results.length ? r.results.map((x) => h('a', { class: 'sr', href: x.href, onclick: () => dlg.close() },
@@ -1339,7 +1340,7 @@
     };
     const poll = async () => {
       try {
-        const got = (await api('GET', 'chat/channels/' + current.id + T('/messages?after=') + lastId)).messages;
+        const got = (await api('GET', 'chat/channels/' + current.id + '/messages?after=' + lastId)).messages;
         if (got.length) { const em = log.querySelector('.chat-empty'); if (em) em.remove(); }  // <gw-runde4:chat> Hinweis «Noch keine Nachrichten» weg, sobald eine da ist
         append(got);
         const fresh = await chatCount();
@@ -1348,7 +1349,7 @@
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
     clear(main).append(
-      header(T('Chat'), current.topic || (current.private ? T('Privater Kanal') : T('Offener Kanal für alle')),
+      header(T('Chat'), (current.topic && T(current.topic)) || (current.private ? T('Privater Kanal') : T('Offener Kanal für alle')),
         mine ? h('a', { class: 'btn', href: '#/chat/' + current.id + '/bearbeiten' }, T('Kanal bearbeiten')) : null),
       h('div', { class: 'chat' }, list,
         h('div', { class: 'chat-main card flat' }, log, h('div', { class: 'chat-send' }, input, btn(T('Senden'), send, 'primary')))));
@@ -1357,7 +1358,7 @@
     if (first.messages.length) firstId = first.messages[0].id;
     if (first.messages.length >= first.page) {
       log.append(h('div', { class: 'chat-more' }, btn(T('Ältere Nachrichten laden'), async (e) => {
-        const older = (await api('GET', 'chat/channels/' + current.id + T('/messages?before=') + firstId)).messages;
+        const older = (await api('GET', 'chat/channels/' + current.id + '/messages?before=' + firstId)).messages;
         if (!older.length) { e.target.remove(); return; }
         firstId = older[0].id;
         const keep = [lastDay, lastAuthor, lastTime, log.scrollHeight];
@@ -1506,15 +1507,93 @@
     return isNaN(ms) ? '' : min < 1 ? T('gerade eben') : min < 60 ? k9Lang.ago(min, 'Min.') : hrs < 24 ? k9Lang.ago(hrs, 'Std.') : days === 1 ? T('gestern') : days < 30 ? k9Lang.ago(days, 'Tagen') : fmtDate(iso, true);
   };
   const dashHead = (title, sub, action) => h('div', { class: 'dash-h' }, h('div', {}, h('h2', {}, title), sub ? h('p', {}, sub) : null), action || null);
+  // <gw-runde5:actT> Aktivitätstexte speichert der Server auf Deutsch; in der englischen Oberfläche übersetzt actT() die bekannten
+  // Vorlagen. Titel, Namen und Pfade bleiben, wie sie sind. Unbekannte Texte erscheinen unverändert.
+  const ACT_W = { neu: 'new', bestaetigt: 'confirmed', 'in arbeit': 'in progress', in_arbeit: 'in progress', behoben: 'fixed', geschlossen: 'closed',
+    'nicht reproduzierbar': 'not reproducible', duplikat: 'duplicate', diskussion: 'discussion', geplant: 'planned', umgesetzt: 'done', abgelehnt: 'rejected',
+    offen: 'open', pruefen: 'review', erledigt: 'done', abgebrochen: 'cancelled', freigegeben: 'approved', 'nicht mehr freigegeben': 'no longer approved',
+    'wieder zu prüfen': 'to review again', 'freigegeben (jetzt spielen)': 'released (play now)', 'in den Zeitplan gelegt': 'scheduled',
+    'zurückgehalten': 'held back', fertig: 'finished', 'mit Fehler beendet': 'ended with an error', 'Konzept freigegeben': 'concept approved',
+    'Änderung gewünscht': 'change requested', 'Import ins Spiel beauftragt': 'import into the game requested', 'im Spiel': 'in the game',
+    Absturz: 'Crash', Bug: 'Bug', Idee: 'Idea', Changelog: 'Changelog', Übergabe: 'Handover', Leistungsheft: 'Specification', Testbericht: 'Test report',
+    'nur auf Knopfdruck': 'only on demand', ausgeschaltet: 'switched off', 'keine Tage': 'no days' };
+  const actW = (w) => ACT_W[w] || ACT_W[String(w).toLowerCase()] || w;
+  const ACT_DAYS = { Mo: 'Mon', Di: 'Tue', Mi: 'Wed', Do: 'Thu', Fr: 'Fri', Sa: 'Sat', So: 'Sun' };
+  const ACT_RULES = [
+    [/^Auftrag #(\d+) wieder offen \(kein Herzschlag\): ([\s\S]*)$/, (m) => `Job #${m[1]} open again (no heartbeat): ${m[2]}`],
+    [/^Auftrag #(\d+): ([\s\S]*) \((offen|in_arbeit|pruefen|erledigt|abgebrochen)\)$/, (m) => `Job #${m[1]}: ${m[2]} (${actW(m[3])})`],
+    [/^Auftrag #(\d+): ([\s\S]*)$/, (m) => `Job #${m[1]}: ${m[2]}`],
+    [/^Kommentar zu Auftrag #(\d+)$/, (m) => `Comment on job #${m[1]}`],
+    [/^([\s\S]+) übernimmt Auftrag #(\d+)$/, (m) => `${m[1]} takes job #${m[2]}`],
+    [/^Bug #(\d+) gemeldet: ([\s\S]*)$/, (m) => `Bug #${m[1]} reported: ${m[2]}`],
+    [/^(Bug|Idee) #(\d+): Status «([^»]*)»$/, (m) => `${actW(m[1])} #${m[2]}: status “${actW(m[3])}”`],
+    [/^(Absturz|Bug|Idee) #(\d+) aus dem Spiel gemeldet: ([\s\S]*)$/, (m) => `${actW(m[1])} #${m[2]} reported from the game: ${m[3]}`],
+    [/^Absturz #(\d+) erneut gemeldet( – wieder geöffnet)?$/, (m) => `Crash #${m[1]} reported again${m[2] ? ' – reopened' : ''}`],
+    [/^Neue Idee: ([\s\S]*)$/, (m) => `New idea: ${m[1]}`],
+    [/^Kommentar zu (Bug|Idee) #(\d+)$/, (m) => `Comment on ${actW(m[1]).toLowerCase()} #${m[2]}`],
+    [/^(Bug|Idee) #(\d+) in #(\d+) zusammengeführt(?: – #(\d+) wieder geöffnet)?$/, (m) => `${actW(m[1])} #${m[2]} merged into #${m[3]}${m[4] ? ` – #${m[4]} reopened` : ''}`],
+    [/^Idee #(\d+) in Bug #(\d+) umgewandelt: ([\s\S]*)$/, (m) => `Idea #${m[1]} turned into bug #${m[2]}: ${m[3]}`],
+    [/^Bug #(\d+) in Idee #(\d+) umgewandelt: ([\s\S]*)$/, (m) => `Bug #${m[1]} turned into idea #${m[2]}: ${m[3]}`],
+    [/^Neuer Build: ([\s\S]*)$/, (m) => `New build: ${m[1]}`],
+    [/^Build «unbekannt» automatisch angelegt \(noch kein Build eingetragen\)$/, () => 'Build “unknown” created automatically (no build entered yet)'],
+    [/^Neuer Code-Stand ([\s\S]*) \((\d+) Dateien\)$/, (m) => `New code snapshot ${m[1]} (${m[2]} files)`],
+    [/^Audit: ([\s\S]*) \((\d+) Funde\)$/, (m) => `Audit: ${m[1]} (${m[2]} findings)`],
+    [/^Gesamtbild neu erstellt: (\d+) zu klären, (\d+) doppelt$/, (m) => `Big picture rebuilt: ${m[1]} to clarify, ${m[2]} duplicate`],
+    [/^Neues Gesamtbild angefordert \(Auftrag #(\d+)(, Zeitplan)?\)$/, (m) => `New big picture requested (job #${m[1]}${m[2] ? ', schedule' : ''})`],
+    [/^Zeitplan des Gesamtbilds: alle (\d+) Stunden$/, (m) => `Big picture schedule: every ${m[1]} hours`],
+    [/^Zeitplan des Gesamtbilds: (täglich|werktags) um ([\d:]+) \(([^)]*)\)$/, (m) => `Big picture schedule: ${m[1] === 'täglich' ? 'daily' : 'on weekdays'} at ${m[2]} (${m[3]})`],
+    [/^Zeitplan des Gesamtbilds: ([\s\S]*)$/, (m) => `Big picture schedule: ${actW(m[1])}`],
+    [/^Übergabe hochgeladen(?: \(Agent ([^)]*)\))?: ([\s\S]*)$/, (m) => `Handover uploaded${m[1] ? ` (agent ${m[1]})` : ''}: ${m[2]}`],
+    [/^Neues Asset gewünscht: ([\s\S]*)$/, (m) => `New asset requested: ${m[1]}`],
+    [/^Werkstatt ([\s\S]*): (Konzept freigegeben|Änderung gewünscht|Import ins Spiel beauftragt|im Spiel)$/, (m) => `Workshop ${m[1]}: ${actW(m[2])}`],
+    [/^Asset gelöscht: ([\s\S]*)$/, (m) => `Asset deleted: ${m[1]}`],
+    [/^Asset zu prüfen: ([\s\S]*) \(Fassung (\d+)\)$/, (m) => `Asset to review: ${m[1]} (version ${m[2]})`],
+    [/^Asset ([\s\S]*), Fassung (\d+): (freigegeben|abgelehnt|wieder zu prüfen)([\s\S]*)$/, (m) => `Asset ${m[1]}, version ${m[2]}: ${actW(m[3])}${m[4]}`],
+    [/^hat ([\s\S]*) ins Team aufgenommen\.$/, (m) => `added ${m[1]} to the team.`],
+    [/^Neue Teamrolle: ([\s\S]*)\.$/, (m) => `New team role: ${m[1]}.`],
+    [/^Teamrolle ([\s\S]*) geändert\.$/, (m) => `Team role ${m[1]} changed.`],
+    [/^Teamrolle ([\s\S]*) gelöscht\.$/, (m) => `Team role ${m[1]} deleted.`],
+    [/^hat einen eigenen Agenten angelegt: ([\s\S]*) \(([^)]*)\)\.$/, (m) => `created their own agent: ${m[1]} (${m[2]}).`],
+    [/^Agent ([\s\S]*) (freigegeben|nicht mehr freigegeben)\.$/, (m) => `Agent ${m[1]} ${actW(m[2])}.`],
+    [/^Das Konto von ([\s\S]*) wurde gelöscht\.$/, (m) => `The account of ${m[1]} was deleted.`],
+    [/^ist dem Team beigetreten\.$/, () => 'joined the team.'],
+    [/^Zeitplan der A\.I-Testspiele: ausgeschaltet$/, () => 'AI test play schedule: switched off'],
+    [/^Zeitplan der A\.I-Testspiele: ([\s\S]*), ([\d:]+)–([\d:]+) Uhr \(([^)]*)\)$/, (m) => `AI test play schedule: ${m[1] === 'keine Tage' ? 'no days' : m[1].split(', ').map((d) => ACT_DAYS[d] || d).join(', ')}, ${m[2]}–${m[3]} (${m[4]})`],
+    [/^Einstellungen der A\.I-Testspiele geändert$/, () => 'AI test play settings changed'],
+    [/^Abholer meldet sich \(Rechner ([^)]*)\)$/, (m) => `Runner checking in (machine ${m[1]})`],
+    [/^A\.I-Test #(\d+) gestartet( im Zeitfenster)?: ([\s\S]*)$/, (m) => `AI test #${m[1]} started${m[2] ? ' in the time window' : ''}: ${m[3]}`],
+    [/^A\.I-Testauftrag #(\d+): ([\s\S]*)$/, (m) => `AI test job #${m[1]}: ${m[2]}`],
+    [/^A\.I-Test #(\d+) gelöscht: ([\s\S]*)$/, (m) => `AI test #${m[1]} deleted: ${m[2]}`],
+    [/^A\.I-Test #(\d+) (freigegeben \(jetzt spielen\)|in den Zeitplan gelegt|zurückgehalten|abgebrochen|fertig|mit Fehler beendet): ([\s\S]*)$/, (m) => `AI test #${m[1]} ${actW(m[2])}: ${m[3]}`],
+    [/^Neue Umfrage: ([\s\S]*)$/, (m) => `New survey: ${m[1]}`],
+    [/^Umfrage beendet: ([\s\S]*)$/, (m) => `Survey closed: ${m[1]}`],
+    [/^Antwort auf die Umfrage «([\s\S]*)»$/, (m) => `Answer to the survey “${m[1]}”`],
+    [/^Umfrage zum Build ausgefüllt$/, () => 'Build survey filled in'],
+    [/^Neues Kapitel: ([\s\S]*)$/, (m) => `New chapter: ${m[1]}`],
+    [/^Kapitel bearbeitet: ([\s\S]*)$/, (m) => `Chapter edited: ${m[1]}`],
+    [/^Änderungsvorschlag zu «([\s\S]*)»$/, (m) => `Change suggestion for “${m[1]}”`],
+    [/^Vorschlag angenommen in «([\s\S]*)»$/, (m) => `Suggestion accepted in “${m[1]}”`],
+    [/^A\.I Memory geändert: ([\s\S]*)$/, (m) => `A.I Memory changed: ${m[1]}`],
+    [/^A\.I Memory neu: ([\s\S]*)$/, (m) => `A.I Memory new: ${m[1]}`],
+    [/^Meilenstein erreicht: ([\s\S]*)$/, (m) => `Milestone reached: ${m[1]}`],
+    [/^Aufgabe erledigt: ([\s\S]*)$/, (m) => `Task done: ${m[1]}`],
+    [/^(Changelog|Übergabe|Leistungsheft|Testbericht): ([\s\S]*)$/, (m) => `${actW(m[1])}: ${m[2]}`],
+  ];
+  const actT = (text) => {
+    if (k9Lang.current === 'de' || typeof text !== 'string') return text;
+    for (const [re, fn] of ACT_RULES) { const m = text.match(re); if (m) return fn(m); }
+    return T(text);
+  };
+  window.gwActT = actT;  // fuer die Pruefung (test.py)
   function feedCard(d) {
     const box = h('div', { class: 'sc' });
     const draw = (data, page) => add(clear(box), [h('div', { class: 'sc-h' }, h('div', {}, h('h3', {}, T('Letzte Aktivität')), h('p', {}, T('Was im Team zuletzt passiert ist')))),
       data.activity.length
         ? h('ul', { class: 'act' }, data.activity.map((a) => h('li', {}, a.author ? ava(a.author, 32) : h('span', { class: 'ava ini', style: 'width:32px;height:32px;--h:210' }, '·'),
-          h('div', { class: 'act-t' }, h('p', {}, a.author ? h('b', {}, a.author + ' ') : null, a.link ? h('a', { href: a.link }, a.text) : a.text),
+          h('div', { class: 'act-t' }, h('p', {}, a.author ? h('b', {}, a.author + ' ') : null, a.link ? h('a', { href: a.link }, actT(a.text)) : actT(a.text)),
             h('time', { title: fmtDate(a.created_at) }, ago(a.created_at))))))
         : h('p', { class: 'muted' }, T('Noch nichts passiert.')),
-      pager(page, data.activity_total || 0, async (p) => { const nd = await api('GET', T('dashboard?page=') + p); draw(nd, p); }, data.page_size)]);
+      pager(page, data.activity_total || 0, async (p) => { const nd = await api('GET', 'dashboard?page=' + p); draw(nd, p); }, data.page_size)]);
     draw(d, 1);
     return box;
   }
@@ -1530,7 +1609,7 @@
       return path + ' C' + m + ' ' + py + ' ' + m + ' ' + Y + ' ' + X + ' ' + Y;
     }, '');
     const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'flow', role: 'img', 'aria-label': T('Gemeldet und erledigt pro Woche, letzte 8 Wochen') });
-    const grad = sv(T('linearGradient'), { id: 'flowfill', x1: 0, y1: 0, x2: 0, y2: 1 });
+    const grad = sv('linearGradient', { id: 'flowfill', x1: 0, y1: 0, x2: 0, y2: 1 });
     grad.append(sv('stop', { offset: '5%', style: 'stop-color:var(--accent);stop-opacity:.42' }), sv('stop', { offset: '95%', style: 'stop-color:var(--accent);stop-opacity:.02' }));
     const defs = sv('defs'); defs.append(grad); svg.append(defs);
     for (let k = 0; k <= 4; k++) {
@@ -1695,7 +1774,7 @@
           status: (b) => (DONE.includes(b.status) ? 'zu' : b.status), canMove: isAdmin(),
           move: async (b, k) => { const st = k === 'zu' ? 'geschlossen' : k; if (await run(() => api('PATCH', 'bugs/' + b.id, { status: st }), T('Status geändert.'))) { b.status = st; draw(); } },
           card: (b) => h('div', { class: 'kcard', onclick: () => go('#/bugs/' + b.id) },
-            h('div', { class: 'kid' }, h('span', { class: 'sev ' + b.severity, title: SEVERITY[b.severity] }), '#' + b.id, b.area ? ' · ' + b.area : ''),
+            h('div', { class: 'kid' }, h('span', { class: 'sev ' + b.severity, title: SEVERITY[b.severity] }), '#' + b.id, b.area ? ' · ' + T(b.area) : ''),
             h('b', {}, b.title),
             h('div', { class: 'kmeta' }, ava(b.assignee || b.reporter, 18), b.build_label ? h('span', {}, b.build_label) : null, b.comments ? h('span', {}, b.comments + ' 💬') : null,
               b.metoo ? h('span', { title: T('Ich auch') }, '+' + b.metoo) : null, ['dringend', 'hoch'].includes(b.priority) ? badge(PRIO[b.priority], PRIO_BADGE[b.priority]) : null)),
@@ -1711,7 +1790,7 @@
       { id: 'nr', label: T('Nr.'), fixed: true, cell: (b) => '#' + b.id },
       { id: 'title', label: T('Titel'), fixed: true, cell: (b) => h('div', { class: 'tcell' },
         b.thumb ? h('img', { class: 'dthumb', src: 'api/files/' + b.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'dthumb none' }, icon('bug')),
-        h('div', {}, h('b', {}, b.title, b.merged ? [' ', mergedTag(b)] : null), h('small', {}, h('span', { class: 'sev ' + b.severity }), SEVERITY[b.severity] + (b.area ? ' · ' + b.area : '') + (b.source ? ' · ' + (b.source === 'absturz' ? T('Absturz') : T('aus dem Spiel')) : '') + (b.metoo ? ' · +' + b.metoo + ' auch' : '')))) },
+        h('div', {}, h('b', {}, b.title, b.merged ? [' ', mergedTag(b)] : null), h('small', {}, h('span', { class: 'sev ' + b.severity }), SEVERITY[b.severity] + (b.area ? ' · ' + T(b.area) : '') + (b.source ? ' · ' + (b.source === 'absturz' ? T('Absturz') : T('aus dem Spiel')) : '') + (b.metoo ? ' · +' + b.metoo + ' auch' : '')))) },
       { id: 'prio', label: T('Priorität'), cell: (b) => (b.priority && b.priority !== 'normal' ? badge(PRIO[b.priority], PRIO_BADGE[b.priority]) : h('span', { class: 'nil' }, T('Normal'))) },
       { id: 'assignee', label: T('Zuständig'), cell: (b) => (b.assignee ? h('span', { title: b.assignee }, ava(b.assignee, 24)) : h('span', { class: 'nil' }, '–')) },
       { id: 'build', label: T('Build'), cell: (b) => (b.build_label ? h('span', { class: 'tag' }, b.build_label) : h('span', { class: 'nil' }, '–')) },
@@ -1758,7 +1837,7 @@
   async function uploadFiles(bugId, files) {
     for (const f of files) {
       const type = f.type || (/\.(txt|log)$/i.test(f.name) ? 'text/plain' : '');
-      await api('PUT', 'bugs/' + bugId + T('/files?name=') + encodeURIComponent(f.name || 'bild.png'), undefined, { body: f, type: type || 'application/octet-stream' });
+      await api('PUT', 'bugs/' + bugId + '/files?name=' + encodeURIComponent(f.name || 'bild.png'), undefined, { body: f, type: type || 'application/octet-stream' });
     }
   }
 
@@ -1876,7 +1955,7 @@
             h('div', {}, h('span', {}, T('Status')), badge(BUG_STATUS[bug.status] || bug.status, BUG_BADGE[bug.status])),
             h('div', {}, h('span', {}, T('Schweregrad')), h('span', { class: 'sev ' + bug.severity }), SEVERITY[bug.severity]),
             h('div', {}, h('span', {}, T('Build')), bug.build_label || '–'),
-            h('div', {}, h('span', {}, T('Bereich')), bug.area || '–'),
+            h('div', {}, h('span', {}, T('Bereich')), bug.area ? T(bug.area) : '–'),
             h('div', {}, h('span', {}, T('Priorität')), badge(PRIO[bug.priority] || T('Normal'), PRIO_BADGE[bug.priority])),
             h('div', {}, h('span', {}, T('Zuständig')), bug.assignee ? byline(bug.assignee, 20) : h('span', { class: 'muted' }, T('Niemand'))),
             bug.source ? h('div', {}, h('span', {}, T('Herkunft')), badge(SOURCE[bug.source] || bug.source, 'cy')) : null,
@@ -1962,7 +2041,7 @@
         dupBanner(idea),
         h('div', { class: 'card idea' }, voteButton(idea, reload),
           h('div', { class: 'grow stack' },
-            h('div', { class: 'row' }, badge(IDEA_STATUS[idea.status] || idea.status, IDEA_BADGE[idea.status]), idea.category ? badge(idea.category) : null, idea.plan ? planTag(idea) : h('span', { class: 'small muted' }, T('Noch nicht gelesen')), mergedTag(idea)),
+            h('div', { class: 'row' }, badge(IDEA_STATUS[idea.status] || idea.status, IDEA_BADGE[idea.status]), idea.category ? badge(T(idea.category)) : null, idea.plan ? planTag(idea) : h('span', { class: 'small muted' }, T('Noch nicht gelesen')), mergedTag(idea)),
             rich(idea.body || T('Keine Beschreibung.')),
             (idea.files || []).length ? h('div', { class: 'thumbs' }, idea.files.map((f) => h('a', { href: 'api/files/' + f.id, target: '_blank', rel: 'noopener', title: f.name + ' · ' + f.author }, h('img', { src: 'api/files/' + f.id, alt: f.name, loading: 'lazy' })))) : null)),
         isAdmin() ? h('div', { class: 'card' }, h('h2', {}, T('Bearbeitung (Admin)')), h('div', { class: 'row' },
@@ -1978,7 +2057,7 @@
   // ------------------------------------------------------------ Ähnlichkeit, Vergleich, Querverweise
 
   // Einfache Textähnlichkeit (TF-IDF und Kosinus) über Wortstämme, ganz im Browser.
-  const STOP = new Set((T('aber alle allem allen aller alles als also am an ander andere anderen auch auf aus bei beim bin bis bist da dabei damit dann das dass dein deine dem den denn der des dich die dies diese diesem diesen dieser dieses dir doch dort du durch ein eine einem einen einer eines einmal er es etwas euch euer für gegen gibt hab habe haben hat hatte hätte hier hin hinter ich ihm ihn ihr ihre ihrem ihren ihrer im in indem ins ist ja jede jedem jeden jeder jedes jetzt kann kein keine keinem keinen können könnte man manche mehr mein meine mich mir mit muss müssen nach nicht nichts noch nun nur ob oder ohne sehr sein seine seinem seinen seiner sich sie sind so solche soll sollte sondern sonst über um und uns unser unter vom von vor wann war waren warum was weil weiter welche welchem welchen welcher wenn wer werden wie wieder will wir wird wo wurde würde zu zum zur zwar zwischen eher ganz immer schon sowie wäre heute noch dass einer kommt geht macht steht wird')).split(' '));
+  const STOP = new Set(('aber alle allem allen aller alles als also am an ander andere anderen auch auf aus bei beim bin bis bist da dabei damit dann das dass dein deine dem den denn der des dich die dies diese diesem diesen dieser dieses dir doch dort du durch ein eine einem einen einer eines einmal er es etwas euch euer für gegen gibt hab habe haben hat hatte hätte hier hin hinter ich ihm ihn ihr ihre ihrem ihren ihrer im in indem ins ist ja jede jedem jeden jeder jedes jetzt kann kein keine keinem keinen können könnte man manche mehr mein meine mich mir mit muss müssen nach nicht nichts noch nun nur ob oder ohne sehr sein seine seinem seinen seiner sich sie sind so solche soll sollte sondern sonst über um und uns unser unter vom von vor wann war waren warum was weil weiter welche welchem welchen welcher wenn wer werden wie wieder will wir wird wo wurde würde zu zum zur zwar zwischen eher ganz immer schon sowie wäre heute noch dass einer kommt geht macht steht wird' + ' the and for with from this that these those into onto have has had was were are is be been not but or of to in on at by an as it its can will would should could when what which who why how all any some more most also just than then there here our your their they them we you he she his her').split(' '));  // <gw-runde5> deutsche und englische Fuellwoerter
   function stem(w) {
     for (const suf of ['ungen', 'ung', 'heit', 'keit', 'lich', 'isch', 'ern', 'en', 'er', 'es', 'em', 'e', 'n', 's']) if (w.length - suf.length >= 4 && w.endsWith(suf)) return w.slice(0, -suf.length);
     return w;
@@ -2146,7 +2225,7 @@
     // Leiste neben dem Text: nur die Kapitel.
     const storySide = (chapters, currentId) => h('div', { class: 'card flat chapters' },
       h('div', { class: 'chsec' }, h('span', {}, T('Kapitel')), h('em', {}, chapters.length)),
-      chapters.map((c) => h('a', { href: SB() + c.id, class: c.id === currentId ? 'on' : '' }, h('span', {}, c.title), c.open ? h('span', { class: 'cnt', title: T('offene Vorschläge') }, c.open) : null)));
+      chapters.map((c) => h('a', { href: SB() + c.id, class: c.id === currentId ? 'on' : '' }, h('span', {}, T(c.title)), c.open ? h('span', { class: 'cnt', title: T('offene Vorschläge') }, c.open) : null)));
     // Ein Kapitel-Link zeigt immer ins richtige Buch, auch wenn er noch die alte Adresse trägt.
     const wanted = all.find((c) => c.id === Number(parts[0]));
     if (wanted && wanted.book !== book) { go('#/' + wanted.book + '/' + parts.join('/')); return; }
@@ -2352,7 +2431,7 @@
     if (parts[0] === 'neu') { if (isAdmin()) edit(null); else back(); return; }
     // Leistungsheft: Kapitel links zum Durchklicken wie im Weltdossier, rechts nur das gewählte Kapitel.
     if (page === 'leistungsheft' && (!parts[0] || parts[0] === 'k')) {
-      const { notes } = await api('GET', T('notes?kind=') + cfg.kind);
+      const { notes } = await api('GET', 'notes?kind=' + cfg.kind);
       const n = notes[0];
       if (!n) { clear(main).append(header(cfg.title, cfg.sub, isAdmin() ? btn(cfg.add, () => go('#/' + page + '/neu'), 'primary') : null), h('div', { class: 'empty' }, cfg.empty)); return; }
       const headOf = (b, re) => { const m = re.exec(b.split('\n')[0]); return m ? m[1].replace(/[*`]/g, '').trim() : null; };
@@ -2391,17 +2470,17 @@
           btn('← ' + cfg.title, back),
           isAdmin() ? btn(T('Bearbeiten'), () => go('#/' + page + '/' + n.id + '/bearbeiten')) : null,
           isAdmin() ? btn(T('Löschen'), async () => { if (confirm(T('Diesen Eintrag wirklich löschen?')) && await run(() => api('DELETE', 'notes/' + n.id), T('Gelöscht.'))) back(); }, 'danger') : null),
-        h('div', { class: 'card flat' + (page === 'changelog' ? ' typed' : '') }, n.blocks.length ? docOf(n.blocks) : h('p', { class: 'muted' }, '(leer)')));
+        h('div', { class: 'card flat' + (page === 'changelog' ? ' typed' : '') }, n.blocks.length ? docOf(n.blocks) : h('p', { class: 'muted' }, T('(leer)'))));
       return;
     }
-    const { notes } = await api('GET', T('notes?kind=') + cfg.kind);
+    const { notes } = await api('GET', 'notes?kind=' + cfg.kind);
     const holder = h('div', {});
     // Changelog als Zeitleiste: Überfahren zeigt den Eintrag, Klick hält ihn offen.
     if (page === 'changelog' && notes.length) {
-      const CAT = { neu: ['+ neu', 'good'], besser: ['~ verbessert', 'hot'], fix: [T('! behoben'), 'cy'] };
+      const CAT = { neu: [T('+ neu'), 'good'], besser: [T('~ verbessert'), 'hot'], fix: [T('! behoben'), 'cy'] };  // <gw-runde5:cl> Schluessel bleiben deutsch, nur die Anzeige wird uebersetzt
       const catOf = (n) => { const t = (n.title + ' ' + n.blocks.join(' ')).toLowerCase(), c = (w) => t.split(w).length - 1;
-        const fix = c('behoben') + c('repariert') + c('behebt'), neu = c('neu');
-        return fix > neu ? 'fix' : neu ? 'neu' : T('besser'); };
+        const fix = c('behoben') + c('repariert') + c('behebt') + c('fixed') + c('fix '), neu = c('neu') + c('new');
+        return fix > neu ? 'fix' : neu ? 'neu' : 'besser'; };
       let build = null;
       if (can('builds')) { try { build = ((await api('GET', 'builds')).builds || [])[0] || null; } catch (e) { build = null; } }
       let openId = null, pinId = null, timer = 0;
@@ -2425,7 +2504,7 @@
           h('span', { class: 'cl-node' }, h('i', {})), h('time', {}, d.toLocaleDateString(k9Lang.locale, { day: '2-digit', month: '2-digit' })), chip, h('span', { class: 'cl-title' }, n.title), mark);
         const li = h('li', { class: 'cl-item', onmouseenter: () => { if (pinId) return; clearTimeout(timer); timer = setTimeout(() => setOpen(n.id), 140); } },
           trigger,
-          h('div', { class: 'cl-body' }, h('div', { class: 'cl-clip' }, h('div', { class: 'cl-copy typed' }, n.blocks.length ? docOf(n.blocks) : h('p', { class: 'muted' }, '(leer)'),
+          h('div', { class: 'cl-body' }, h('div', { class: 'cl-clip' }, h('div', { class: 'cl-copy typed' }, n.blocks.length ? docOf(n.blocks) : h('p', { class: 'muted' }, T('(leer)')),
             h('p', { class: 'small' }, h('a', { href: '#/' + page + '/' + n.id }, T('Eintrag öffnen →')), h('span', { class: 'muted' }, ' · ' + (n.author || '–') + ' · ' + fmtDate(n.created_at)))))));
         rowsById.set(n.id, { li, chip, mark, trigger, cls });
         items.push(li);
@@ -2436,7 +2515,7 @@
           h('div', { class: 'cl-head' }, h('span', { class: 'cl-ico' }, icon('log')),
             h('div', { class: 'grow' }, h('h2', {}, T('Was ist neu')), h('p', { class: 'muted small' }, notes.length + (notes.length === 1 ? T(' Eintrag') : T(' Einträge')) + T(' seit ') + fmtDate(oldest.created_at, true))),
             h('span', { class: 'muted small cl-hint' }, T('Überfahren zum Lesen · Klick hält offen'))),
-          build ? h('div', { class: 'cl-live' }, h('i', { class: 'cl-pulse' }), h('b', {}, 'aktuell'), h('span', {}, '/'), h('a', { href: '#/builds' }, build.label),
+          build ? h('div', { class: 'cl-live' }, h('i', { class: 'cl-pulse' }), h('b', {}, T('aktuell')), h('span', {}, '/'), h('a', { href: '#/builds' }, build.label),
             h('span', {}, T('· veröffentlicht ') + ago(build.created_at)), build.commit_hash ? h('span', {}, '· ' + build.commit_hash) : null) : null,
           h('ol', { class: 'cl-list', onmouseleave: () => { clearTimeout(timer); if (!pinId) timer = setTimeout(() => setOpen(null), 200); } }, items)));
       return;
@@ -3453,7 +3532,7 @@
           const pts = vals.map((v, j) => [(j / (vals.length - 1)) * 100, 36 - ((v - min) / ((max - min) || 1)) * 32]);
           const line = pts.map((q, j) => (j ? 'L' : 'M') + q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' ');
           vis = h('div', { class: 'sb-vis sb-trend' });
-          vis.innerHTML = T('<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path class="sb-area" d="') + line + T(' L100 40 L0 40 Z"/><path class="sb-line" pathLength="1" d="') + line + T('" vector-effect="non-scaling-stroke"/></svg>');
+          vis.innerHTML = '<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path class="sb-area" d="' + line + ' L100 40 L0 40 Z"/><path class="sb-line" pathLength="1" d="' + line + '" vector-effect="non-scaling-stroke"/></svg>';
         } else {
           vis = h('div', { class: 'sb-vis sb-bars' + (st.visual.good ? ' good' : '') }, vals.map((v, j) => h('i', { class: st.visual.ink && st.visual.ink(v, j) ? 'ink' : '', style: '--h:' + Math.max(0.06, v / max).toFixed(3) + ';--j:' + (j / vals.length).toFixed(3) })));
         }
@@ -3506,7 +3585,7 @@
     days.forEach((x, i) => {
       const c = Math.floor((i + lead) / 7), r = (i + lead) % 7;
       const text = dt(i).toLocaleDateString(k9Lang.locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: T('UTC') }) + ': ' + (x.n > 0 ? nf(x.n) + ' ' + (x.n === 1 ? o.unit : o.units) : T('Ruhetag'));
-      const cell = h('i', { class: 'sf-cell l' + level(x.n), style: 'grid-column:' + (c + 1) + T(';grid-row:') + (r + 1) + ';--c:' + c + ';--r:' + r, title: text,
+      const cell = h('i', { class: 'sf-cell l' + level(x.n), style: 'grid-column:' + (c + 1) + ';grid-row:' + (r + 1) + ';--c:' + c + ';--r:' + r, title: text,
         onmouseenter: () => {
           tip.textContent = text;
           const now = performance.now();
@@ -3722,7 +3801,7 @@
   }
 
   async function playtestView(main, parts) {
-    const d = await api('GET', 'playtest' + (parts[0] ? T('?build=') + encodeURIComponent(parts[0]) : ''));
+    const d = await api('GET', 'playtest' + (parts[0] ? '?build=' + encodeURIComponent(parts[0]) : ''));
     if (!d.build) { clear(main).append(header(T('Testplan'), null), h('div', { class: 'empty' }, T('Es ist noch kein Build eingetragen.'))); return; }
     const reload = () => playtestView(main, parts), bid = d.build.id, write = canWrite('test');
     const setRes = async (it, result) => {
@@ -3743,7 +3822,7 @@
           h('p', { class: 'muted small' }, total ? T('Du hast ') + done + T(' von ') + total + T(' Punkten geprüft · ') + d.testers + (d.testers === 1 ? T(' Person hat') : T(' Personen haben')) + T(' diesen Build getestet.') : T('Noch keine Prüfpunkte.') + (isAdmin() ? T(' Lege unten welche an.') : '')),
           total ? h('div', { class: 'proj-bar', style: 'margin:8px 0 14px' }, h('i', { style: 'width:' + (total ? (done / total) * 100 : 0) + '%' })) : null,
           h('ul', { class: 'tp' }, d.items.map((it) => h('li', { class: (it.active ? '' : 'off ') + (it.mine ? it.mine.result : '') },
-            h('div', { class: 'tp-t' }, h('b', {}, it.title), it.body ? h('small', {}, it.body) : null,
+            h('div', { class: 'tp-t' }, h('b', {}, T(it.title)), it.body ? h('small', {}, it.body) : null,
               it.notes.length ? h('div', { class: 'tp-n' }, it.notes.map((n) => h('span', {}, h('b', {}, n.name + ': '), n.note || T('Fehler'), ' '))) : null),
             h('span', { class: 'tp-c' }, h('span', { class: 'ok' }, '✓ ' + it.ok), h('span', { class: 'bad' }, '✗ ' + it.fail)),
             write && it.active ? h('span', { class: 'seg' }, btn(T('In Ordnung'), () => setRes(it, 'ok'), it.mine && it.mine.result === 'ok' ? 'on' : ''), btn(T('Fehler'), () => setRes(it, 'fehler'), it.mine && it.mine.result === 'fehler' ? 'on' : '')) : null,
@@ -3754,10 +3833,10 @@
         h('div', { class: 'card' }, h('h2', {}, T('Umfrage – ') + d.build.label),
           h('p', { class: 'muted small' }, T('Fünf kurze Fragen nach dem Spielen. Deine Antworten werden sofort gespeichert.')),
           h('div', { class: 'sv' }, d.questions.map((qu) => h('div', { class: 'sv-q' + (qu.active ? '' : ' off') },
-            h('div', { class: 'sv-h' }, h('b', {}, qu.text), qu.kind === 'skala' ? h('span', { class: 'muted small' }, qu.avg != null ? T('Schnitt ') + nf(qu.avg, 1) + T(' von 5 · ') + qu.n + (qu.n === 1 ? T(' Antwort') : T(' Antworten')) : T('Noch keine Antwort')) : null,
+            h('div', { class: 'sv-h' }, h('b', {}, T(qu.text)), qu.kind === 'skala' ? h('span', { class: 'muted small' }, qu.avg != null ? T('Schnitt ') + nf(qu.avg, 1) + T(' von 5 · ') + qu.n + (qu.n === 1 ? T(' Antwort') : T(' Antworten')) : T('Noch keine Antwort')) : null,
               isAdmin() ? btn(qu.active ? T('Ausblenden') : T('Einblenden'), async () => { if (await run(() => api('PATCH', 'playtest/questions/' + qu.id, { active: !qu.active }))) reload(); }, 'ghost small') : null),
             qu.kind === 'skala'
-              ? h('div', { class: 'sv-s' }, h('span', { class: 'muted small' }, 'schlecht'), [1, 2, 3, 4, 5].map((v) => h('button', { type: 'button', disabled: !write, class: qu.mine && qu.mine.value === v ? 'on' : '',
+              ? h('div', { class: 'sv-s' }, h('span', { class: 'muted small' }, T('schlecht')), [1, 2, 3, 4, 5].map((v) => h('button', { type: 'button', disabled: !write, class: qu.mine && qu.mine.value === v ? 'on' : '',
                 onclick: async () => { if (await run(() => api('POST', 'playtest/answer', { build_id: bid, question_id: qu.id, value: qu.mine && qu.mine.value === v ? null : v }))) reload(); } }, String(v))), h('span', { class: 'muted small' }, T('sehr gut')))
               : [h('textarea', { rows: 2, disabled: !write, placeholder: T('Deine Antwort …'), maxlength: 2000, onchange: (e) => run(() => api('POST', 'playtest/answer', { build_id: bid, question_id: qu.id, text: e.target.value }), T('Gespeichert.')) }, qu.mine ? qu.mine.text : ''),
                 qu.texts.length ? h('ul', { class: 'sv-a' }, qu.texts.map((t) => h('li', {}, h('b', {}, t.name + ': '), t.text))) : null]))),
@@ -4533,7 +4612,7 @@
       ];
     };
     const blink = (b) => '#/bugs/' + b.id;
-    const bugNote = (b) => b.plan || [SEVERITY[b.severity], b.area].filter(Boolean).join(' · ');
+    const bugNote = (b) => b.plan || [SEVERITY[b.severity], b.area && T(b.area)].filter(Boolean).join(' · ');
     const sevRank = { blocker: 0, hoch: 1, mittel: 2, niedrig: 3 };
     const portalPart = () => {
       const q = (x) => qOk(x.title, x.plan || '', x.body || x.description || '');
@@ -5246,7 +5325,7 @@
     log = log || [];
     return h('div', { class: 'card kt-log' }, h('h2', {}, T('Aktivität')),
       log.length ? h('ul', {}, log.map((a) => h('li', {}, h('time', {}, fmtDate(a.created_at)),
-        a.link && a.link !== '#/kitest' ? h('a', { href: a.link }, a.text) : h('span', {}, a.text),
+        a.link && a.link !== '#/kitest' ? h('a', { href: a.link }, gwActT(a.text)) : h('span', {}, gwActT(a.text)),
         a.author ? h('small', {}, a.author) : null)))
         : h('p', { class: 'muted small' }, T('Noch nichts geschehen. Hier erscheint, wann Aufträge angelegt, freigegeben, gestartet und fertig wurden und wann sich der Abholer meldet.')));
   }
@@ -8386,6 +8465,8 @@ void main() {
     return list.map((x) => ({ label: withIcon ? kiName(x.label === x.family ? KI_FAMILY[x.family === 'andere' ? 'ki' : x.family] || x.label : x.label) : x.label,
       sub: [x.requests ? nf(x.requests) + T(' Aufrufe') : '', x.minutes ? stDur(x.minutes) : '', Object.keys(x.value || {}).length ? st2Money(x.value) : ''].filter(Boolean).join(' · '), n: x.tokens }));
   }
+  // <gw-runde5:model> Ohne gemeldetes Modell (z. B. Runner ohne Modell, Agent ohne Modell in den Einstellungen) statt «?»
+  const st2Models = (list) => list.map((m) => Object.assign({}, m, { label: !m.label || m.label === '?' ? T('Modell nicht gemeldet') : m.label }));
   function st2KiTable(list, first) {
     return { head: [first, T('Tokens'), T('Eingabe'), T('Ausgabe'), T('Cache'), T('Aufrufe'), T('Minuten'), T('Rechenwert')],
       rows: list.map((x) => [x.label, nf(x.tokens), nf(x.tokens_in), nf(x.tokens_out), nf(x.tokens_cache), nf(x.requests), stDur(x.minutes), st2Money(x.value)]) };
@@ -8415,7 +8496,7 @@ void main() {
       h('a', { class: 'btn small', href: '#/anbindung' }, T('Messen einrichten'))));
     main.append(h('div', { class: 'grid gh' },
       chartCard(T('Je Anbieter'), T('Tokens; darunter Aufrufe, Zeit und Rechenwert'), hbars(st2KiRows(d.providers, true), st2Big, T('Noch keine Daten.')), st2KiTable(d.providers, T('Anbieter'))),
-      chartCard(T('Je Modell'), T('Wie es das Werkzeug meldet'), hbars(st2KiRows(d.models.map((m) => Object.assign({}, m, { label: m.label })), false), st2Big, T('Noch keine Daten.')), st2KiTable(d.models, T('Modell')))));
+      chartCard(T('Je Modell'), T('Wie es das Werkzeug meldet'), hbars(st2KiRows(st2Models(d.models), false), st2Big, T('Noch keine Daten.')), st2KiTable(st2Models(d.models), T('Modell')))));
     main.append(h('div', { class: 'grid gh' },
       chartCard(d.full ? T('Je Person') : T('Deine Nutzung'), T('Mensch, für den die KI gearbeitet hat'), hbars(st2KiRows(d.people, false), st2Big, T('Noch keine Daten.')), st2KiTable(d.people, T('Person'))),
       d.full ? chartCard(T('Je Teamrolle'), T('Hauptrolle der Person'), hbars(st2KiRows(d.roles.map((r) => Object.assign({}, r, { label: ST2_ROLE[r.key] || T(r.label) })), false), st2Big, T('Noch keine Daten.')), st2KiTable(d.roles, T('Rolle')))
@@ -9299,12 +9380,20 @@ void main() {
       const local = info.nur_lokal;
       return [r3Must(T('Gib dem Portal Name, Untertitel und Logo. Prüfe die öffentliche Adresse: Sie steht in Einladungen und in den Befehlen für die Werkzeuge.'), 'empfohlen'),
         h('div', { class: 'card flat stack' }, h('h3', {}, T('Name, Untertitel, Logo')), brandForm(async () => { await mark('portal', true); toast(T('Gespeichert.')); draw(); }, T('Speichern'))),
-        h('div', { class: 'card flat stack' }, h('h3', {}, T('Adresse und Erreichbarkeit')),
+        h('div', { class: 'card flat stack gw-r5-host' }, h('h3', {}, T('Adresse und Erreichbarkeit')),
           h('p', {}, T('Öffentliche Adresse: '), h('code', {}, info.url), ' ', info.url_gesetzt ? badge(T('gesetzt'), 'good') : badge(T('Vorgabe'), 'warn')),
           info.url_gesetzt ? h('p', { class: 'muted small' }, T('Kommt aus K9_URL. Ändern: K9_URL setzen und das Portal neu starten.'))
             : h('p', { class: 'small' }, T('K9_URL ist nicht gesetzt. Setze die Adresse, unter der dein Team das Portal erreicht (z. B. https://portal.beispiel.ch), als Umgebungsvariable K9_URL und starte das Portal neu – sonst zeigen Einladungslinks auf localhost.')),
           h('p', {}, T('Erreichbar: '), h('b', {}, local ? T('nur dieser Rechner') : T('im Netz')), ' (', h('code', {}, 'K9_HOST=' + info.host), ')'),
-          h('p', { class: 'muted small' }, local ? T('Für das Team im Netz: K9_HOST=0.0.0.0 setzen (oder weglassen) und neu starten.') : T('Nur auf diesem Rechner: K9_HOST=127.0.0.1 setzen und neu starten. Hinter einem Reverse-Proxy auf demselben Rechner ist das die sichere Wahl.')),
+          // <gw-runde5:host> Wahl «nur dieser Rechner» / «im Netz erreichbar», gilt nach dem Neustart
+          h('p', { class: 'muted small' }, { env: T('Kommt aus K9_HOST.'), assistent: T('So hier im Assistenten gewählt.'), container: T('Läuft im Container; wer zugreifen kann, bestimmt die Port-Freigabe.'),
+            url: T('Weil K9_URL auf einen anderen Rechner zeigt (bisheriges Verhalten).'), vorgabe: T('Vorgabe: Ein neues Portal ist nur auf diesem Rechner erreichbar.') }[info.host_grund] || ''),
+          h('div', { class: 'gw-pref' }, h('span', {}, T('Erreichbarkeit')), h('div', { class: 'seg' }, [[false, T('Nur dieser Rechner')], [true, T('Im Netz erreichbar')]].map(([v, label]) =>
+            h('button', { type: 'button', class: (info.netz_wahl === null || info.netz_wahl === undefined ? v === !local : info.netz_wahl === v) ? 'on' : '', disabled: info.host_env || info.host_grund === 'container',
+              onclick: () => run(async () => { info = await api('POST', 'portal/einrichtung', { netz: v }); toast(T('Gespeichert. Gilt nach dem Neustart des Portals.')); draw(); }) }, label)))),
+          info.neustart ? h('p', {}, badge(T('Neustart nötig'), 'warn'), ' ', T('Die Wahl gilt, sobald das Portal neu gestartet ist.')) : null,
+          info.host_env ? h('p', { class: 'muted small' }, T('K9_HOST ist gesetzt und hat Vorrang. Ändern: K9_HOST anpassen oder entfernen und neu starten.')) : null,
+          h('p', { class: 'muted small' }, T('Im Netz: in der Firewall den Port freigeben und K9_URL auf die Adresse setzen, die die anderen eintippen. Hinter einem Reverse-Proxy auf demselben Rechner ist «Nur dieser Rechner» die sichere Wahl.')),
           h('p', {}, T('E-Mail-Versand für Einladungen: '), info.mail ? badge(T('bereit'), 'good') : badge(T('nicht eingerichtet'), 'warn')),
           info.mail ? null : h('p', { class: 'muted small' }, T('Ohne Mail erzeugst du Einladungslinks und gibst sie selbst weiter. Für Mail: sendmail einrichten (K9_SENDMAIL, K9_MAIL_FROM).')), r3WikiLink('erster-start#portal-assistent')),
         done('portal') ? null : h('div', { class: 'row' }, btn(T('Passt so – weiter'), () => run(() => next('portal')), ''))];

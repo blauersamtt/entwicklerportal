@@ -128,8 +128,9 @@ cd gildwerk
 - **Linux, macOS:** `sh standalone/start.sh`
 
 Im Fenster erscheint der Einrichtungslink (`…/#/einladung/…`); derselbe Link steht in `standalone/data/ERSTER-ADMIN.txt`.
-Andere im Netz? Vorher in der Startdatei `K9_URL` auf die Adresse deines Rechners setzen, z. B. `http://192.168.1.20:8090`,
-und den Port in der Firewall freigeben. → [Wiki: Installation auf dem eigenen Rechner](https://wikigw.zerokool.ch/de/installation-lokal.html)
+Ohne weitere Einstellung ist das Portal nur auf diesem Rechner erreichbar. Andere im Netz? Vorher in der Startdatei `K9_URL`
+auf die Adresse deines Rechners setzen, z. B. `http://192.168.1.20:8090` (dann ist es auch im Netz erreichbar), und den Port in
+der Firewall freigeben. → [Wiki: Installation auf dem eigenen Rechner](https://wikigw.zerokool.ch/de/installation-lokal.html)
 
 ### B. Docker Compose
 

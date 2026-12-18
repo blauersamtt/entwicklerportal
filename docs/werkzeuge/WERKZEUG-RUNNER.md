@@ -36,6 +36,9 @@ Was dein Agent darf, entscheidest du mit den Optionen deines KI-Werkzeugs. Gib i
 
 - Von Hand: `start-runner` im Ordner `<Benutzerordner>/.gildwerk` (Fenster offen lassen).
 - Nur einen Auftrag erledigen und aufhören: `start-runner -- --once`.
+- Arbeitszeit und Modell: Der Runner meldet je Auftrag die Zeit unter Statistik › KI-Nutzung. Das Modell liest er aus dem
+  Befehl (`--model …` bzw. `-m …`), sonst aus `GILDWERK_MODEL` oder den Einstellungen des Agenten; ausdrücklich geht es mit
+  `start-runner -- --model <Name>`. Fehlt es überall, steht dort «Modell nicht gemeldet».
 - Automatisch: im Installer «automatisch starten» mit `j` beantworten (Windows-Aufgabenplanung, Linux systemd, Mac launchd).
 
 ## So siehst du, dass es läuft

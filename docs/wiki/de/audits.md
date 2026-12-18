@@ -15,6 +15,7 @@ Ein **Audit** ist eine Prüfung des Codes durch einen KI-Agenten mit der Rolle *
 1. **Code** öffnen und den Reiter **Audits** wählen.
 2. **Audit jetzt anfordern** klicken (eine Prüfung oder alle aktiven).
 3. Das Portal legt einen [KI-Auftrag](auftragsbrett) für die Rolle **Prüfer** an. Ein Prüf-Agent holt ihn ab und meldet das Ergebnis.
+   Der Auftrag steht in der [Sprache der Agenten-Anweisungen](anweisungsdateien) des Projekts.
 
 ## Die Ergebnisse lesen
 

@@ -45,8 +45,8 @@ New and optional (older games keep working unchanged):
 - `id` per event in `game/events` (6–64 characters of letters, digits and `_ . : -`, e.g. a UUID): sent twice (say after a
   timeout), it is counted once. The answer reports `duplicates`.
 
-The Python module `generic/gildwerk_telemetry.py` already sends both. The Unreal, Unity and Godot modules do not send them
-yet; they keep working unchanged.
+All modules (Unreal, Unity, Godot and the Python example `generic/gildwerk_telemetry.py`) send both. If your game has an
+older version of a module, simply replace it with the new one; nothing else changes.
 
 ## Measuring time
 
@@ -94,10 +94,10 @@ No screenshots, no input and no system data other than platform, build and versi
 
 ## Good to know
 
-- If a report arrives late (no network), the portal counts it on the day of arrival; the session's start time is then the
-  arrival time too.
-- If a request takes longer than 10 seconds (e.g. while loading), it may arrive twice. That does no harm for sessions, but an
-  event may then count twice.
+- If a report arrives late (no network), the session keeps its real start date (`started`). Only older versions of the
+  modules without `started` end up on the day of arrival.
+- If a request takes longer than 10 seconds (e.g. while loading), it may arrive twice. That does no harm for sessions, and
+  events still count only once thanks to their `id`.
 
 ## Try it
 

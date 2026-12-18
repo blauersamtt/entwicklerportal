@@ -128,8 +128,9 @@ cd gildwerk
 - **Linux, macOS:** `sh standalone/start.sh`
 
 The window shows the setup link (`…/#/einladung/…`); the same link is in `standalone/data/ERSTER-ADMIN.txt`.
-Others on your network? First set `K9_URL` in the start file to your computer's address, e.g. `http://192.168.1.20:8090`,
-and open the port in the firewall. → [Wiki: Installing on your own computer](https://wikigw.zerokool.ch/en/installation-lokal.html)
+Without further settings the portal is reachable only on this computer. Others on your network? First set `K9_URL` in the
+start file to your computer's address, e.g. `http://192.168.1.20:8090` (then it is reachable on the network too), and open the
+port in the firewall. → [Wiki: Installing on your own computer](https://wikigw.zerokool.ch/en/installation-lokal.html)
 
 ### B. Docker Compose
 

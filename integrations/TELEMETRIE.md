@@ -45,8 +45,8 @@ Neu und freiwillig (ältere Spiele funktionieren unverändert):
 - `id` je Ereignis bei `game/events` (6–64 Zeichen aus Buchstaben, Ziffern und `_ . : -`, z. B. eine UUID): zweimal
   gesendet (etwa nach einer Zeitüberschreitung) zählt es nur einmal. Die Antwort nennt `duplicates`.
 
-Der Python-Baustein `generic/gildwerk_telemetry.py` schickt beides schon. Die Bausteine für Unreal, Unity und Godot senden es
-noch nicht; sie funktionieren unverändert weiter.
+Alle Bausteine (Unreal, Unity, Godot und das Python-Beispiel `generic/gildwerk_telemetry.py`) schicken beides. Wer eine
+ältere Fassung eines Bausteins im Spiel hat, kann sie einfach durch die neue ersetzen; sonst ändert sich nichts.
 
 ## Zeitmessung
 
@@ -97,10 +97,10 @@ und Version.
 
 ## Gut zu wissen
 
-- Kommt eine Meldung erst später an (ohne Netz), zählt das Portal sie am Tag der Ankunft; auch die Startzeit der Sitzung ist
-  dann die Ankunftszeit.
-- Braucht eine Anfrage länger als 10 Sekunden (z. B. beim Laden), kann sie doppelt ankommen. Für Sitzungen schadet das nicht,
-  ein Ereignis kann dann doppelt zählen.
+- Kommt eine Meldung erst später an (ohne Netz), behält die Sitzung ihr echtes Startdatum (`started`). Nur ältere Fassungen
+  der Bausteine ohne `started` landen am Tag der Ankunft.
+- Braucht eine Anfrage länger als 10 Sekunden (z. B. beim Laden), kann sie doppelt ankommen. Für Sitzungen schadet das nicht;
+  Ereignisse zählen dank ihrer `id` trotzdem nur einmal.
 
 ## Ausprobieren
 

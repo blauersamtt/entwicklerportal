@@ -5,7 +5,8 @@
          [--lang de,en] [--only cockpit,bugs] [--theme dark] [--out docs/wiki/bilder]
 
 Wichtig: Nur gegen ein DEMO-Portal laufen lassen (Demodaten, keine echten Namen, Schluessel oder Tokens), denn die Bilder
-werden oeffentlich. Das Passwort kommt aus der Umgebung GW_PASS oder aus --pass-file (Zeile «Passwort: ...») und wird nie
+werden oeffentlich. EN-Bilder gegen ein eigenes Demo-Portal mit englischen Inhalten machen
+(tools/wiki_demo.py --lang en), DE-Bilder gegen das deutsche. Das Passwort kommt aus der Umgebung GW_PASS oder aus --pass-file (Zeile «Passwort: ...») und wird nie
 ausgegeben. Ergebnis: docs/wiki/bilder/<sprache>/<name>.webp (1440 Pixel breit, dunkles Design; Handy-Bilder 390 breit).
 Danach das Wiki neu bauen: python tools/wiki_build.py
 """
@@ -82,7 +83,7 @@ SHOTS = [
     ("projekte", "projekte", 900, None),
     ("projekt-assistent", "projekte/start", 1000, None),
     ("erscheinungsbild", "team", 1200, "(async()=>{const d=[...document.querySelectorAll('details')].find(x=>/Erscheinungsbild|Appearance/.test(x.textContent));if(d){d.open=true;d.scrollIntoView();}await new Promise(r=>setTimeout(r,600));return 1})()"),
-    ("suche", "", 900, "(async()=>{const b=document.querySelector('.tb-r button[aria-label]');document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true}));await new Promise(r=>setTimeout(r,500));const i=document.querySelector('dialog.search input');if(i){i.value='Karte';i.dispatchEvent(new Event('input'));}await new Promise(r=>setTimeout(r,900));return 1})()"),
+    ("suche", "", 900, "(async()=>{const b=document.querySelector('.tb-r button[aria-label]');document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true}));await new Promise(r=>setTimeout(r,500));const i=document.querySelector('dialog.search input');if(i){i.value=document.documentElement.lang==='en'?'map':'Karte';i.dispatchEvent(new Event('input'));}await new Promise(r=>setTimeout(r,900));return 1})()"),
     # <gw-runde3:shots> Runde 3: Rollen & Rechte, Verbinden-Pflicht, Generator, Assistenten. 6. Feld = Projekt (optional).
     ("kitest-verbinden", "kitest", 1000, None, 1440, "neues-spiel"),
     ("gesamtbild-verbinden", "gesamtbild", 1100, None, 1440, "neues-spiel"),
@@ -95,6 +96,10 @@ SHOTS = [
     ("assistent-messen", "projekte/start", 1100, WIZ % 4, 1440, "neues-spiel"),
     ("assistent-zusammenfassung", "projekte/start", 1100, WIZ % 5, 1440, "neues-spiel"),
     ("portal-assistent", "einrichten", 1000, WIZ % 1),
+    # <gw-runde5:shot> Erreichbarkeit (nur dieser Rechner / im Netz) im Portal-Assistenten
+    ("portal-erreichbarkeit", "einrichten", 900, "(async()=>{await new Promise(r=>setTimeout(r,800));const b=[...document.querySelectorAll('.gwh-wiz-bar button')][1];if(b)b.click();"
+     "await new Promise(r=>setTimeout(r,1500));const e=document.querySelector('.gw-r5-host');if(e){e.scrollIntoView({block:'start'});window.scrollBy(0,-80);window.__gwKeep=1;}"
+     "await new Promise(r=>setTimeout(r,400));return !!e})()"),
     # </gw-runde3:shots>
     # <gw-runde4:shots> Eigenen Agenten verbinden (Assistent über das Profilbild), Erweiterungen, Asset-Werkstatt
     ("agent-verbinden", "", 1000, "(async()=>{await new Promise(r=>setTimeout(r,800));const a=document.querySelector('a.tb-me');if(a)a.click();await new Promise(r=>setTimeout(r,400));"

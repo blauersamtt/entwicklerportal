@@ -19,6 +19,8 @@
 // test builds -GildwerkKey=<GAME_KEY> with the restricted GAME key of the project. Never ship any other key.
 // Without a key nothing is sent and nothing is queued on disk; reports of the running session wait in memory until the
 // player links the game (F8).
+// Every session report carries "started" (UTC start time) and every event an "id": a session delivered later from the
+// queue keeps its real date, and an event sent twice (e.g. after a timeout) is counted once.
 // Privacy: SetTelemetryEnabled(false) (Blueprint or C++) sends nothing more and deletes the queue; true starts a new session.
 // Build.cs: PrivateDependencyModuleNames.AddRange(new[] { "HTTP", "Json", "JsonUtilities", "Slate", "SlateCore" });
 //   (with GildwerkReport additionally "InputCore", "ImageCore"; see GildwerkExample.Build.cs.txt)
@@ -92,6 +94,7 @@ private:
 	FString Dir() const;
 
 	FString PortalUrl, BuildLabel, Project, Session, Version;
+	FString StartedUtc;   // wall clock of the session start (UTC, ISO 8601): reports sent later keep their real date
 	bool bTelemetryDefault = true, bTestRun = false, bPaused = false;
 	bool bInFlight = false, bShutdown = false, bShutdownFailed = false, bFinished = false;
 	double Played = 0, Opened = 0, NextBeat = 60, LastClock = 0, RetryAt = 0;

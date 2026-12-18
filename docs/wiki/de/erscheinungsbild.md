@@ -18,7 +18,9 @@ Ohne eigenes Logo zeigt das Portal die Gildwerk-Bildmarke (siehe [Marke & Logo](
 4. **Akzentfarbe** wählen – sie färbt Knöpfe, Links und Hervorhebungen.
 5. Optional: **Text auf der Anmeldeseite** und ob die animierte **Figur** in der Seitenleiste erscheint.
 6. **Adresse des Hilfe-Wikis**: Vorgabe ist `https://wikigw.zerokool.ch`. Betreibst du ein eigenes Wiki, trag hier dessen
-   https-Adresse ein. Der Knopf **?** in der Kopfzeile öffnet dann dein Wiki.
+   https-Adresse ein. Der Knopf **?** in der Kopfzeile öffnet dann dein Wiki. Ohne Internet geht auch eine Kopie auf
+   diesem Rechner, z. B. `http://127.0.0.1:8000` (so starten: siehe [Wiki pflegen](wiki-pflegen)); `http` gilt nur für
+   solche Adressen auf diesem Rechner.
 7. **Speichern**. Die Änderungen sind sofort für alle sichtbar.
 
 > [!HINWEIS]

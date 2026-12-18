@@ -38,7 +38,8 @@ crash the time up to the last heartbeat counts. Trial sessions (`test`) do not c
 
 Reports go out in order. Without network they wait and go out later, across a restart too. On quit the module first writes
 the end report to a file and then sends for at most 2 seconds; whatever does not arrive follows at the next start. The session
-then shows as **ended**, but on the day the report arrived.
+then shows as **ended** and keeps its real date: every report carries the start time of the session. Every event has its own
+id; if it arrives twice, it counts once.
 
 ## Key and privacy
 

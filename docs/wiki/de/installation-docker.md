@@ -20,7 +20,7 @@ Mit Docker läuft Gildwerk abgeschottet in einem Container. Das ist praktisch au
    ```
 2. In `docker-compose.yml` die Zeile `K9_URL` auf die Adresse setzen, unter der deine Leute das Portal erreichen,
    z. B. `http://192.168.1.20:8090`. Für einen anderen Port links in `"8090:8090"` ändern (z. B. `"9000:8090"`) und in `K9_URL` denselben Port nennen.
-   `K9_HOST` im Container nicht ändern (bleibt `0.0.0.0`). Soll das Portal nur auf diesem Rechner erreichbar sein,
+   `K9_HOST` im Container nicht ändern (`0.0.0.0`, steht so im Image und in `docker-compose.yml`). Soll das Portal nur auf diesem Rechner erreichbar sein,
    den Port so freigeben: `"127.0.0.1:8090:8090"`.
 3. Bauen und starten:
    ```

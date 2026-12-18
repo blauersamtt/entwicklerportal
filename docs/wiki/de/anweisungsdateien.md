@@ -55,8 +55,9 @@ Die Sprache gilt für alles, was das Portal für Agenten schreibt:
 
 Beim Umstellen übersetzt das Portal die schon gespeicherten, vom Generator erzeugten Texte mit. **Eigene Punkte** und das
 **Projektwissen** bleiben, wie sie geschrieben wurden. Weicht eine Zeile von der eingestellten Sprache ab, zeigt die
-**Vorschau** einen Hinweis mit diesen Zeilen; anpassen musst du sie selbst. Noch nur deutsch sind die Aufträge für
-[Code-Audits](audits) und den [KI-Testspieler](ki-testspieler).
+**Vorschau** einen Hinweis mit diesen Zeilen; anpassen musst du sie selbst. Auch die Aufträge für
+[Code-Audits](audits) und den [KI-Testspieler](ki-testspieler) folgen dieser Einstellung; eigene Prüf-Anweisungen
+bleiben, wie sie geschrieben wurden.
 
 > [!HINWEIS]
 > Die Sprache der Oberfläche (Profilbild › Sprache) ist davon unabhängig: Jeder sieht das Portal in seiner Sprache, die

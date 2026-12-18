@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Fuellt ein DEMO-Portal mit Beispieldaten fuer die Wiki-Bildschirmfotos (nur Python-Standardbibliothek).
 
-  python tools/wiki_demo.py --url http://127.0.0.1:8120 --data <Datenordner des Demo-Portals> [--user mia] [--pass-file ANMELDUNG.txt]
+  python tools/wiki_demo.py --url http://127.0.0.1:8120 --data <Datenordner des Demo-Portals> [--user mia] [--pass-file ANMELDUNG.txt] [--lang en]
+
+- --lang en legt dieselben Beispiele mit englischen Inhalten an. Fuer die EN-Bilder ein eigenes Demo-Portal damit fuellen
+  und tools/wiki_screens.py --lang en dagegen laufen lassen (DE-Bilder gegen das deutsche Demo-Portal).
 
 - Ist im Datenordner noch ERSTER-ADMIN.txt (frisches Portal), legt das Skript den Admin «mia» an und schreibt das zufaellige
   Passwort in <Datenordner>/ANMELDUNG.txt (nur fuer dieses lokale Demo-Portal). Sonst meldet es sich mit --user/--pass-file an.
@@ -23,6 +26,12 @@ import urllib.error
 import urllib.request
 import zipfile
 import zlib
+
+EN = False  # <gw-runde5:demo-en> --lang en: englische Inhalte (fuer die EN-Bilder und das EN-Video)
+
+
+def L(de, en):
+    return en if EN else de
 
 
 class Client:
@@ -65,7 +74,10 @@ def main():
     ap.add_argument("--data", required=True)
     ap.add_argument("--user", default="mia")
     ap.add_argument("--pass-file")
+    ap.add_argument("--lang", default="de", choices=("de", "en"), help="Sprache der Demodaten (en: englische Inhalte)")
     a = ap.parse_args()
+    global EN
+    EN = a.lang == "en"
     adm = Client(a.url)
     first = os.path.join(a.data, "ERSTER-ADMIN.txt")
     if os.path.isfile(first):
@@ -80,15 +92,17 @@ def main():
         if adm.call("POST", "login", {"username": a.user, "password": pw}) is None:
             sys.exit("Anmeldung fehlgeschlagen.")
     me = adm.call("GET", "me")["user"]
-    adm.call("PATCH", "settings", {"name": "Sternenhafen", "subtitle": "Gildwerk"})
-    adm.call("PATCH", "me", {"first_name": "Mia", "last_name": "Beispiel", "title": "Projektleitung", "timezone": "Europe/Zurich",
-                              "about": "Leitet das Demo-Projekt Sternenhafen."})
+    if EN:  # Agenten-Anweisungen des Demo-Projekts ebenfalls englisch
+        adm.call("PATCH", "agents/settings", {"agent_lang": "en"})
+    adm.call("PATCH", "settings", {"name": L("Sternenhafen", "Starhaven"), "subtitle": "Gildwerk"})
+    adm.call("PATCH", "me", {"first_name": "Mia", "last_name": L("Beispiel", "Example"), "title": L("Projektleitung", "Project lead"), "timezone": "Europe/Zurich",
+                              "about": L("Leitet das Demo-Projekt Sternenhafen.", "Leads the demo project Starhaven.")})
 
     # ---------- Konten mit Teamrollen
     roles = {r["name"]: r["id"] for r in (adm.call("GET", "team-roles") or {}).get("roles", [])}
     users = {u["username"]: u for u in (adm.call("GET", "users") or {}).get("users", [])}
-    people = (("lena", "Lena", "Story & Narrative", "Autorin"), ("tom", "Tom", "QA", "Tester"), ("jonas", "Jonas", "Entwicklung", "Entwickler"),
-              ("sara", "Sara", "Art & Grafik", "Grafikerin"))
+    people = (("lena", "Lena", "Story & Narrative", L("Autorin", "Writer")), ("tom", "Tom", "QA", L("Tester", "Tester")), ("jonas", "Jonas", "Entwicklung", L("Entwickler", "Developer")),
+              ("sara", "Sara", "Art & Grafik", L("Grafikerin", "Artist")))
     clients = {}
     for name, disp, role, title in people:
         if name not in users:
@@ -96,57 +110,57 @@ def main():
             if r:
                 users[name] = r["user"]
         uid = users[name]["id"]
-        adm.call("PATCH", "users/%d" % uid, {"first_name": disp, "last_name": "Beispiel", "title": title, "email": name + "@beispiel.ch",
-                                              "timezone": "Europe/Zurich", "about": "Demo-Konto (%s)." % role})
+        adm.call("PATCH", "users/%d" % uid, {"first_name": disp, "last_name": L("Beispiel", "Example"), "title": title, "email": name + L("@beispiel.ch", "@example.com"),
+                                              "timezone": "Europe/Zurich", "about": L("Demo-Konto (%s).", "Demo account (%s).") % role})
         upw = secrets.token_urlsafe(16)
         if adm.call("POST", "users/%d/password" % uid, {"password": upw}) is not None:
             c = Client(a.url)
             if c.call("POST", "login", {"username": name, "password": upw}) is not None:
                 clients[name] = c
-    adm.call("POST", "invites", {"role": "member", "name": "Audio (Demo)", "team_roles": [roles["Audio"]] if "Audio" in roles else []})
+    adm.call("POST", "invites", {"role": "member", "name": L("Audio (Demo)", "Audio (demo)"), "team_roles": [roles["Audio"]] if "Audio" in roles else []})
 
     # ---------- Builds, Bugs, Ideen
     builds = (adm.call("GET", "builds") or {}).get("builds", [])
     if not any(b["label"] == "0.6-beta" for b in builds):
-        adm.call("POST", "builds", {"label": "0.6-beta", "commit": "a1b2c3d", "notes": "Neue Karte «Hafen», schnellere Ladezeiten."})
+        adm.call("POST", "builds", {"label": "0.6-beta", "commit": "a1b2c3d", "notes": L("Neue Karte «Hafen», schnellere Ladezeiten.", "New map “Harbour”, faster loading.")})
         builds = (adm.call("GET", "builds") or {}).get("builds", [])
     bid = builds[0]["id"] if builds else None
     bugs = (adm.call("GET", "bugs") or {}).get("bugs", [])
     if not any("[Demo]" in b["title"] for b in bugs):
         tomc = clients.get("tom", adm)
-        for t, sev, area in (("[Demo] Kamera ruckelt beim Zoomen", "mittel", "Grafik"), ("[Demo] Speicherstand verschwindet nach Absturz", "blocker", "Absturz")):
-            tomc.call("POST", "bugs", {"title": t, "description": "Tritt im Hafen-Level auf.", "steps": "1. Spiel starten\n2. Hafen laden\n3. Zoomen",
-                                       "expected": "Flüssiges Bild", "build_id": bid, "severity": sev, "area": area})
+        for t, sev, area in ((L("[Demo] Kamera ruckelt beim Zoomen", "[Demo] Camera stutters when zooming"), "mittel", "Grafik"), (L("[Demo] Speicherstand verschwindet nach Absturz", "[Demo] Save game disappears after a crash"), "blocker", "Absturz")):
+            tomc.call("POST", "bugs", {"title": t, "description": L("Tritt im Hafen-Level auf.", "Happens in the harbour level."), "steps": L("1. Spiel starten\n2. Hafen laden\n3. Zoomen", "1. Start the game\n2. Load the harbour\n3. Zoom"),
+                                       "expected": L("Flüssiges Bild", "Smooth picture"), "build_id": bid, "severity": sev, "area": area})
     ideas = (adm.call("GET", "ideas") or {}).get("ideas", [])
     if not any(i["category"] == "Story" for i in ideas):
         lc = adm
-        lc.call("POST", "ideas", {"title": "Die Leuchtturmwärterin kennt das Geheimnis", "body": "Sie taucht in Kapitel 2 auf und gibt Hinweise.", "category": "Story"})
-        lc.call("POST", "ideas", {"title": "Rückblende zur Gründung des Hafens", "body": "Kurze spielbare Szene.", "category": "Story"})
-        clients.get("sara", adm).call("POST", "ideas", {"title": "Wetter wechselt im Lauf des Tages", "body": "Nebel am Morgen, Sturm am Abend.", "category": "Spielablauf"})
+        lc.call("POST", "ideas", {"title": L("Die Leuchtturmwärterin kennt das Geheimnis", "The lighthouse keeper knows the secret"), "body": L("Sie taucht in Kapitel 2 auf und gibt Hinweise.", "She appears in chapter 2 and gives hints."), "category": "Story"})
+        lc.call("POST", "ideas", {"title": L("Rückblende zur Gründung des Hafens", "Flashback to the founding of the harbour"), "body": L("Kurze spielbare Szene.", "Short playable scene."), "category": "Story"})
+        clients.get("sara", adm).call("POST", "ideas", {"title": L("Wetter wechselt im Lauf des Tages", "Weather changes during the day"), "body": L("Nebel am Morgen, Sturm am Abend.", "Fog in the morning, storm in the evening."), "category": "Spielablauf"})
 
     # ---------- Story und Weltdossier
     story = adm.call("GET", "story") or {}
     chapters = story.get("chapters", []) if isinstance(story, dict) else []
     if len(chapters) < 2:
-        adm.call("POST", "story", {"title": "Kapitel 2: Nebel über dem Hafen", "body": "Die Fähre legt ab. Am Ufer wartet die Leuchtturmwärterin."})
+        adm.call("POST", "story", {"title": L("Kapitel 2: Nebel über dem Hafen", "Chapter 2: Fog over the harbour"), "body": L("Die Fähre legt ab. Am Ufer wartet die Leuchtturmwärterin.", "The ferry casts off. The lighthouse keeper waits on the shore.")})
     welt = adm.call("GET", "story?book=welt") or {}
     if not (welt.get("chapters") if isinstance(welt, dict) else None):
-        adm.call("POST", "story", {"book": "welt", "title": "Der Hafen von Sternenhafen", "body": "Orte: Leuchtturm, Markt, Werft.\nFiguren: Wärterin Ilse, Kapitän Brandt."})
-        adm.call("POST", "story", {"book": "welt", "title": "Regeln der Welt", "body": "Magie gibt es nur bei Nebel."})
+        adm.call("POST", "story", {"book": "welt", "title": L("Der Hafen von Sternenhafen", "The harbour of Starhaven"), "body": L("Orte: Leuchtturm, Markt, Werft.\nFiguren: Wärterin Ilse, Kapitän Brandt.", "Places: lighthouse, market, shipyard.\nCharacters: keeper Ilse, captain Brandt.")})
+        adm.call("POST", "story", {"book": "welt", "title": L("Regeln der Welt", "Rules of the world"), "body": L("Magie gibt es nur bei Nebel.", "Magic only exists in fog.")})
 
     # ---------- Notizen: Changelog, Übergaben, Leistungsheft, Testberichte
-    for kind, title, body in (("changelog", "0.6-beta", "- Neue Karte «Hafen»\n- Ladezeiten halbiert\n- 12 Bugs behoben"),
-                              ("handover", "Übergabe an das Grafik-Team", "Stand: Figuren fertig, Gebäude offen. Nächster Schritt: Werft."),
-                              ("spec", "Leistungsheft: Hafen-Level", "## Ziel\nSpieler erkunden den Hafen in 20 Minuten.\n## Muss\n- Speichern jederzeit\n- 60 Bilder/s auf Mittelklasse-PC"),
-                              ("testbericht", "Testrunde 0.6-beta", "6 Tester, 2 Abstürze, Durchschnitt 4 von 5 Sternen.")):
+    for kind, title, body in (("changelog", "0.6-beta", L("- Neue Karte «Hafen»\n- Ladezeiten halbiert\n- 12 Bugs behoben", "- New map “Harbour”\n- Loading times halved\n- 12 bugs fixed")),
+                              ("handover", L("Übergabe an das Grafik-Team", "Handover to the art team"), L("Stand: Figuren fertig, Gebäude offen. Nächster Schritt: Werft.", "Status: characters done, buildings open. Next step: shipyard.")),
+                              ("spec", L("Leistungsheft: Hafen-Level", "Specification: harbour level"), L("## Ziel\nSpieler erkunden den Hafen in 20 Minuten.\n## Muss\n- Speichern jederzeit\n- 60 Bilder/s auf Mittelklasse-PC", "## Goal\nPlayers explore the harbour in 20 minutes.\n## Must\n- Save at any time\n- 60 frames/s on a mid-range PC")),
+                              ("testbericht", L("Testrunde 0.6-beta", "Test round 0.6-beta"), L("6 Tester, 2 Abstürze, Durchschnitt 4 von 5 Sternen.", "6 testers, 2 crashes, average 4 of 5 stars."))):
         have = (adm.call("GET", "notes?kind=" + kind) or {}).get("notes", [])
         if not any(n["title"] == title for n in have):
             adm.call("POST", "notes", {"kind": kind, "title": title, "body": body})
 
     # ---------- Umfrage
     polls = (adm.call("GET", "polls") or {}).get("polls", [])
-    if not any(p["title"].startswith("Welche Karte") for p in polls):
-        adm.call("POST", "polls", {"title": "Welche Karte kommt als Nächstes?", "body": "Bitte bis Freitag abstimmen.", "options": ["Werft", "Markt", "Leuchtturm"]})
+    if not any(p["title"].startswith(L("Welche Karte", "Which map")) for p in polls):
+        adm.call("POST", "polls", {"title": L("Welche Karte kommt als Nächstes?", "Which map comes next?"), "body": L("Bitte bis Freitag abstimmen.", "Please vote by Friday."), "options": [L("Werft", "Shipyard"), L("Markt", "Market"), L("Leuchtturm", "Lighthouse")]})
 
     # ---------- Chat mit @-Erwähnung
     chat = adm.call("GET", "chat") or {}
@@ -155,22 +169,22 @@ def main():
         cid = chans[0]["id"]
         msgs = (adm.call("GET", "chat/channels/%d/messages" % cid) or {}).get("messages", [])
         if not msgs:
-            adm.call("POST", "chat/channels/%d/messages" % cid, {"body": "Guten Morgen! Build 0.6-beta ist oben."})
+            adm.call("POST", "chat/channels/%d/messages" % cid, {"body": L("Guten Morgen! Build 0.6-beta ist oben.", "Good morning! Build 0.6-beta is up.")})
             if "lena" in clients:
-                clients["lena"].call("POST", "chat/channels/%d/messages" % cid, {"body": "@[Mia](user:%d) kannst du Kapitel 2 gegenlesen?" % me["id"]})
+                clients["lena"].call("POST", "chat/channels/%d/messages" % cid, {"body": L("@[Mia](user:%d) kannst du Kapitel 2 gegenlesen?", "@[Mia](user:%d) can you proofread chapter 2?") % me["id"]})
             if "tom" in clients:
-                clients["tom"].call("POST", "chat/channels/%d/messages" % cid, {"body": "Ich teste heute den Hafen. @[Jonas](user:%d) der Absturz ist reproduzierbar." % users["jonas"]["id"]})
+                clients["tom"].call("POST", "chat/channels/%d/messages" % cid, {"body": L("Ich teste heute den Hafen. @[Jonas](user:%d) der Absturz ist reproduzierbar.", "I am testing the harbour today. @[Jonas](user:%d) the crash is reproducible.") % users["jonas"]["id"]})
 
     # ---------- Aufgaben mit Zuständigen
     tasks = (adm.call("GET", "tasks") or {}).get("tasks", [])
-    if not any(t["title"].startswith("Soll die Wärterin") for t in tasks):
-        adm.call("POST", "tasks", {"title": "Soll die Wärterin schon in Kapitel 1 auftreten?", "kind": "entscheid", "body": "Lena braucht eine Entscheidung.",
-                                   "options": "Ja, kurz\nNein, erst in Kapitel 2", "assignee_user": me["id"]})
-        adm.call("POST", "tasks", {"title": "Dialoge im Hafen prüfen", "kind": "pruefen", "assignee_role": "story"})
-        adm.call("POST", "tasks", {"title": "Ist der Absturz mit 0.6-beta noch da?", "kind": "frage", "assignee_role": "qa"})
+    if not any(t["title"].startswith(L("Soll die Wärterin", "Should the keeper")) for t in tasks):
+        adm.call("POST", "tasks", {"title": L("Soll die Wärterin schon in Kapitel 1 auftreten?", "Should the keeper already appear in chapter 1?"), "kind": "entscheid", "body": L("Lena braucht eine Entscheidung.", "Lena needs a decision."),
+                                   "options": L("Ja, kurz\nNein, erst in Kapitel 2", "Yes, briefly\nNo, only in chapter 2"), "assignee_user": me["id"]})
+        adm.call("POST", "tasks", {"title": L("Dialoge im Hafen prüfen", "Check the harbour dialogues"), "kind": "pruefen", "assignee_role": "story"})
+        adm.call("POST", "tasks", {"title": L("Ist der Absturz mit 0.6-beta noch da?", "Is the crash still there with 0.6-beta?"), "kind": "frage", "assignee_role": "qa"})
 
     # ---------- Agenten je Entwickler und Aufträge
-    for who, agents in (("jonas", (("Jonas-Coder", "entwickler", "claude-code", "claude-sonnet"), ("Jonas-Prüfer", "pruefer", "codex", "gpt-5"))),
+    for who, agents in (("jonas", (("Jonas-Coder", "entwickler", "claude-code", "claude-sonnet"), (L("Jonas-Prüfer", "Jonas-Reviewer"), "pruefer", "codex", "gpt-5"))),
                         ("lena", (("Lena-Story", "story", "claude-code", "claude-opus"),))):
         c = clients.get(who)
         have = {x["name"] for x in ((c.call("GET", "agents") or {}).get("agents", []) if c else [])}
@@ -179,17 +193,17 @@ def main():
                 c.call("POST", "agents", {"name": n, "role": r, "provider": p, "model": mo})
     jobs = (adm.call("GET", "jobs") or {}).get("jobs", [])
     if not any("[Demo]" in j["title"] for j in jobs):
-        for t, r, pr, st in (("[Demo] Speicherstand absichern", "entwickler", "hoch", "in_arbeit"), ("[Demo] Kapitel 2 überarbeiten", "story", "normal", "offen"),
-                             ("[Demo] Code-Prüfung Hafen-Level", "pruefer", "normal", "pruefen"), ("[Demo] Figuren-Set Hafen", "grafik", "niedrig", "erledigt")):
-            r2 = adm.call("POST", "jobs", {"title": t, "body": "Beispiel-Auftrag für das Wiki.", "role": r, "priority": pr})
+        for t, r, pr, st in ((L("[Demo] Speicherstand absichern", "[Demo] Make save games safe"), "entwickler", "hoch", "in_arbeit"), (L("[Demo] Kapitel 2 überarbeiten", "[Demo] Revise chapter 2"), "story", "normal", "offen"),
+                             (L("[Demo] Code-Prüfung Hafen-Level", "[Demo] Code review harbour level"), "pruefer", "normal", "pruefen"), (L("[Demo] Figuren-Set Hafen", "[Demo] Harbour character set"), "grafik", "niedrig", "erledigt")):
+            r2 = adm.call("POST", "jobs", {"title": t, "body": L("Beispiel-Auftrag für das Wiki.", "Example job for the wiki."), "role": r, "priority": pr})
             if r2 and st != "offen":
-                adm.call("PATCH", "jobs/%d" % r2["id"], {"status": st, "result": "Erledigt laut Agent." if st != "in_arbeit" else ""})
+                adm.call("PATCH", "jobs/%d" % r2["id"], {"status": st, "result": L("Erledigt laut Agent.", "Done according to the agent.") if st != "in_arbeit" else ""})
 
     # ---------- Statistik
-    for e in ({"kind": "zeit", "minutes": 95, "category": "Programmierung", "note": "Speicherstand"},
-              {"kind": "zeit", "minutes": 140, "category": "Story", "note": "Kapitel 2"},
-              {"kind": "verbrauch", "amount": 182000, "unit": "Tokens", "who": "Claude", "note": "Agenten"},
-              {"kind": "ausgabe", "amount": 20, "unit": "CHF", "who": "KI-Abo", "note": "Monatsabo"}):
+    for e in ({"kind": "zeit", "minutes": 95, "category": L("Programmierung", "Programming"), "note": L("Speicherstand", "Save game")},
+              {"kind": "zeit", "minutes": 140, "category": "Story", "note": L("Kapitel 2", "Chapter 2")},
+              {"kind": "verbrauch", "amount": 182000, "unit": "Tokens", "who": "Claude", "note": L("Agenten", "Agents")},
+              {"kind": "ausgabe", "amount": 20, "unit": "CHF", "who": L("KI-Abo", "AI subscription"), "note": L("Monatsabo", "Monthly plan")}):
         e["ext_key"] = "demo:%s:%s" % (e["kind"], e.get("note"))
         adm.call("POST", "stats/import", {"entries": [dict(e, source="import")]})
 
@@ -199,33 +213,33 @@ def main():
         with zipfile.ZipFile(buf, "w") as z:
             z.writestr("src/hafen.gd", "extends Node\n\nfunc _ready():\n    print(\"Willkommen im Hafen\")\n\nfunc speichern(pfad):\n    var f = FileAccess.open(pfad, FileAccess.WRITE)\n    f.store_string(JSON.stringify(zustand))\n")
             z.writestr("src/kamera.gd", "extends Camera2D\n\nvar zoom_ziel = 1.0\n")
-            z.writestr("README.md", "# Sternenhafen\nDemo-Projekt.\n")
-        adm.call("PUT", "code?commit=a1b2c3d&message=Hafen-Level&date=2026-12-17", raw=buf.getvalue(), ctype="application/zip")
+            z.writestr("README.md", L("# Sternenhafen\nDemo-Projekt.\n", "# Starhaven\nDemo project.\n"))
+        adm.call("PUT", "code?commit=a1b2c3d&message=" + L("Hafen-Level", "Harbour-level") + "&date=2026-12-17", raw=buf.getvalue(), ctype="application/zip")
     if not (adm.call("GET", "audits") or {}).get("audits"):
-        adm.call("POST", "audits", {"title": "Sicherheit Hafen-Level", "summary": "Zwei Funde, einer davon wichtig.", "findings": [
-            {"id": "F1", "severity": "hoch", "title": "Speichern ohne Fehlerprüfung", "summary": "Datei wird nicht geprüft.", "file": "src/hafen.gd", "line": 8},
-            {"id": "F2", "severity": "niedrig", "title": "Unbenutzte Variable", "summary": "zoom_ziel wird nie gelesen.", "file": "src/kamera.gd", "line": 3}]})
+        adm.call("POST", "audits", {"title": L("Sicherheit Hafen-Level", "Security harbour level"), "summary": L("Zwei Funde, einer davon wichtig.", "Two findings, one of them important."), "findings": [
+            {"id": "F1", "severity": "hoch", "title": L("Speichern ohne Fehlerprüfung", "Saving without error check"), "summary": L("Datei wird nicht geprüft.", "The file is not checked."), "file": "src/hafen.gd", "line": 8},
+            {"id": "F2", "severity": "niedrig", "title": L("Unbenutzte Variable", "Unused variable"), "summary": L("zoom_ziel wird nie gelesen.", "zoom_ziel is never read."), "file": "src/kamera.gd", "line": 3}]})
 
     # ---------- Testrechner, A.I Testspieler, Gesamtbild
     if not (adm.call("GET", "testrechner") or {}).get("laeufe"):
-        adm.call("POST", "testrechner/lauf", {"name": "nacht-1", "status": "laeuft", "rechner": "Testrechner 1", "soll_s": 600, "build": "0.6-beta"})
+        adm.call("POST", "testrechner/lauf", {"name": "nacht-1", "status": "laeuft", "rechner": L("Testrechner 1", "Test machine 1"), "soll_s": 600, "build": "0.6-beta"})
         adm.call("POST", "testrechner/probe", {"name": "nacht-1", "proben": [{"t": i * 10, "fps": 55 + (i * 7) % 12, "einheiten": 20 + i} for i in range(30)]})
     # <gw-runde3:demo> Testspieler und Gesamtbild-Wache melden sich (sonst sind Neuer Auftrag und Neu analysieren gesperrt)
-    adm.call("POST", "kitest/herzschlag", {"rechner": "Testrechner 1"})
-    adm.call("POST", "gesamtbild/herzschlag", {"weg": "api", "name": "Demo-Wache", "modell": "claude-sonnet-5-5"})
+    adm.call("POST", "kitest/herzschlag", {"rechner": L("Testrechner 1", "Test machine 1")})
+    adm.call("POST", "gesamtbild/herzschlag", {"weg": "api", "name": L("Demo-Wache", "Demo watch"), "modell": "claude-sonnet-5-5"})
     adm.call("POST", "gesamtbild/plan", {"modus": "taeglich", "zeit": "07:00", "zone": "Europe/Zurich"})
     if not (adm.call("GET", "kitest") or {}).get("jobs"):
-        adm.call("POST", "kitest", {"title": "Speichern und Laden im Hafen", "goal": "Speichere dreimal und lade wieder. Achte auf verlorene Gegenstände.",
+        adm.call("POST", "kitest", {"title": L("Speichern und Laden im Hafen", "Save and load in the harbour"), "goal": L("Speichere dreimal und lade wieder. Achte auf verlorene Gegenstände.", "Save three times and load again. Watch for lost items."),
                                     "status": "offen"})
     gb = adm.call("GET", "gesamtbild") or {}
     if not gb.get("analyse"):
-        adm.call("POST", "gesamtbild", {"analyse": {"modell": "Demo", "lage": "Das Hafen-Level ist fast fertig. Offen sind der Absturz beim Speichern (B1) und Kapitel 2 (ST:2).",
-                                                    "in_arbeit": [{"text": "Speicherstand absichern", "refs": ["J1"]}],
-                                                    "offen": [{"text": "Kamera ruckelt beim Zoomen", "warum": "Stört beim Testen"}],
-                                                    "naechste_schritte": [{"text": "Testrunde mit 0.6-beta", "warum": "Absturz prüfen"}],
-                                                    "erledigt": [{"text": "Figuren-Set Hafen"}],
-                                                    "vergessen": [{"art": "widerspruch", "text": "Leistungsheft verlangt 60 Bilder/s, Testrechner misst 55.",
-                                                                   "frage": "Was gilt nun?", "optionen": ["60 Bilder/s bleibt", "55 genügt"]}]}})
+        adm.call("POST", "gesamtbild", {"analyse": {"modell": "Demo", "lage": L("Das Hafen-Level ist fast fertig. Offen sind der Absturz beim Speichern (B1) und Kapitel 2 (ST:2).", "The harbour level is almost done. Still open: the crash when saving (B1) and chapter 2 (ST:2)."),
+                                                    "in_arbeit": [{"text": L("Speicherstand absichern", "Make save games safe"), "refs": ["J1"]}],
+                                                    "offen": [{"text": L("Kamera ruckelt beim Zoomen", "Camera stutters when zooming"), "warum": L("Stört beim Testen", "Disturbs testing")}],
+                                                    "naechste_schritte": [{"text": L("Testrunde mit 0.6-beta", "Test round with 0.6-beta"), "warum": L("Absturz prüfen", "Check the crash")}],
+                                                    "erledigt": [{"text": L("Figuren-Set Hafen", "Harbour character set")}],
+                                                    "vergessen": [{"art": "widerspruch", "text": L("Leistungsheft verlangt 60 Bilder/s, Testrechner misst 55.", "The specification asks for 60 frames/s, the test machine measures 55."),
+                                                                   "frage": L("Was gilt nun?", "Which one applies?"), "optionen": [L("60 Bilder/s bleibt", "60 frames/s stays"), L("55 genügt", "55 is enough")]}]}})
 
     # ---------- Assets und Memory
     if not (adm.call("GET", "assets/items") or {}).get("items"):
@@ -233,35 +247,35 @@ def main():
             adm.call("PUT", "assets/upload?path=%s&category=%s" % (path, path.split("/")[0].capitalize()), raw=png(160, 120, col), ctype="image/png")
         if "sara" in clients:
             clients["sara"].call("PUT", "assets/upload?path=gebaeude/werft.png&category=Gebaeude&review=1", raw=png(160, 120, (120, 120, 40)), ctype="image/png")
-    txt = "# Notizen zum Hafen\n- Speichern immer mit Prüfung.\n- Texte auf Deutsch und Englisch.\n"
+    txt = L("# Notizen zum Hafen\n- Speichern immer mit Prüfung.\n- Texte auf Deutsch und Englisch.\n", "# Harbour notes\n- Always save with a check.\n- Texts in German and English.\n")
     import hashlib
-    adm.call("POST", "memory/sync", {"rechner": "Demo-PC", "roots": [{"key": "Claude", "label": "Claude-Notizen"}],
+    adm.call("POST", "memory/sync", {"rechner": "Demo-PC", "roots": [{"key": "Claude", "label": L("Claude-Notizen", "Claude notes")}],
                                      "files": [{"path": "Claude/hafen-notizen.md", "content": txt, "sha": hashlib.sha256(txt.encode()).hexdigest()}]})
     # <gw-runde3:demo> eigene Punkte im Generator (einer freigegeben, einer wartet), Portal-Assistent abgeschlossen,
     # zweites Projekt ohne verbundene Agenten (fuer die Bilder der Einrichtungs-Karten)
     if not (adm.call("GET", "agents/eigene") or {}).get("items"):
-        adm.call("POST", "agents/eigene", {"liste": "p", "t": "Speicherstände immer mit Versionsnummer"})
-        adm.call("POST", "agents/eigene", {"liste": "entwickler|c", "t": "Neue Einstellungen im Optionsmenü dokumentieren"})
+        adm.call("POST", "agents/eigene", {"liste": "p", "t": L("Speicherstände immer mit Versionsnummer", "Save games always with a version number")})
+        adm.call("POST", "agents/eigene", {"liste": "entwickler|c", "t": L("Neue Einstellungen im Optionsmenü dokumentieren", "Document new settings in the options menu")})
         if "jonas" in clients:
-            clients["jonas"].call("POST", "agents/eigene", {"liste": "tester|f", "t": "Controller-Steuerung prüfen"})
+            clients["jonas"].call("POST", "agents/eigene", {"liste": "tester|f", "t": L("Controller-Steuerung prüfen", "Check controller input")})
     adm.call("POST", "einrichtung", {"genre": "rts"})
     adm.call("POST", "portal/einrichtung", {"status": "fertig", "schritte": {"aussehen": True, "portal": True, "konto": True, "projekt": True, "team": True}})
     if not any(p["slug"] == "neues-spiel" for p in (adm.call("GET", "projects") or {}).get("projects", [])):
-        adm.call("POST", "projects", {"name": "Neues Spiel", "slug": "neues-spiel", "engine": "godot"})
+        adm.call("POST", "projects", {"name": L("Neues Spiel", "New game"), "slug": "neues-spiel", "engine": "godot"})
     # <gw-runde4:demo> Übergabe mit Herkunft (HANDOFF.md) und ein Wunsch in der Asset-Werkstatt mit Konzeptbildern
     adm.call("POST", "uebergaben", {"datei": "HANDOFF.md", "ordner": "sternenhafen", "branch": "hafen-speichern", "commit": "a1b2c3d",
-                                    "rechner": "Demo-PC", "inhalt": "## Ziel\nSpeichern im Hafen absichern\n\n## Erledigt\n- Prüfsumme beim Speichern\n\n"
-                                    "## Offen\n- Laden alter Spielstände\n\n## Entscheide\n- Spielstände bekommen eine Versionsnummer\n\n"
-                                    "## Stolpersteine\n- Testrechner braucht neuen Build\n\n## Nächster Schritt\n- Ladefunktion für Version 1 schreiben\n"})
+                                    "rechner": "Demo-PC", "inhalt": L("## Ziel\nSpeichern im Hafen absichern\n\n## Erledigt\n- Prüfsumme beim Speichern\n\n", "## Goal\nMake saving in the harbour safe\n\n## Done\n- Checksum when saving\n\n") +
+                                    L("## Offen\n- Laden alter Spielstände\n\n## Entscheide\n- Spielstände bekommen eine Versionsnummer\n\n", "## Open\n- Loading old save games\n\n## Decisions\n- Save games get a version number\n\n") +
+                                    L("## Stolpersteine\n- Testrechner braucht neuen Build\n\n## Nächster Schritt\n- Ladefunktion für Version 1 schreiben\n", "## Pitfalls\n- Test machine needs a new build\n\n## Next step\n- Write the load function for version 1\n")})
     ws = (adm.call("GET", "assets/werkstatt") or {}).get("items") or []
     if not ws:
-        it = adm.call("POST", "assets/werkstatt", {"name": "Anker der Werft", "beschreibung": "Schwerer Eisenanker mit Rost, etwa mannshoch, steht vor der Werft.",
+        it = adm.call("POST", "assets/werkstatt", {"name": L("Anker der Werft", "Shipyard anchor"), "beschreibung": L("Schwerer Eisenanker mit Rost, etwa mannshoch, steht vor der Werft.", "Heavy rusty iron anchor, about as tall as a person, stands in front of the shipyard."),
                                                    "category": "Requisite", "ansichten": ["vorne", "seitlich", "hinten", "oben"]}) or {}
         wid = (it.get("item") or it).get("id")
         if wid:
             for view, col in (("vorne", (110, 120, 130)), ("seitlich", (100, 110, 125)), ("hinten", (95, 105, 120)), ("oben", (120, 125, 135))):
                 adm.call("PUT", "assets/upload?werkstatt=%d&filename=%s.png&label=%s&review=1" % (wid, view, view), raw=png(160, 160, col), ctype="image/png")
-        adm.call("POST", "assets/werkstatt", {"name": "Laterne am Steg", "beschreibung": "Alte Öllaterne, warmes Licht.", "category": "Requisite"})
+        adm.call("POST", "assets/werkstatt", {"name": L("Laterne am Steg", "Lantern on the jetty"), "beschreibung": L("Alte Öllaterne, warmes Licht.", "Old oil lantern, warm light."), "category": "Requisite"})
     print("Demodaten fertig.")
 
 

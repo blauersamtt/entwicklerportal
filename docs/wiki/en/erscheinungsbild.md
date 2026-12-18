@@ -19,7 +19,9 @@ Without a logo of your own, the portal shows the Gildwerk mark (see [Brand & log
 4. Choose the **Accent color** – it colors buttons, links and highlights.
 5. Optional: **Text on the sign-in page** and whether the animated **character** appears in the sidebar.
 6. **Address of the help wiki**: the default is `https://wikigw.zerokool.ch`. If you run your own wiki, enter its
-   https address here. The **?** button in the header then opens your wiki.
+   https address here. The **?** button in the header then opens your wiki. Without internet, a copy on this machine
+   works too, e.g. `http://127.0.0.1:8000` (how to start it: see [Maintaining the wiki](wiki-pflegen)); `http` only works
+   for such addresses on this machine.
 7. **Save**. The changes are visible to everyone immediately.
 
 > [!NOTE]
