@@ -264,6 +264,89 @@ def get_setting(con, key, default=""):
     return row[0] if row and row[0] else default
 
 
+# <gw-waehrung> ---------------------------------------------------------------- Land und Waehrung, Wechselkurse
+# Jede Person waehlt ihr Land (Profilfeld «country», ISO-Code). Daraus folgt die Waehrung, in der sie alle Betraege sieht.
+# Die Kurse kommen taeglich von open.er-api.com (ueber 160 Waehrungen, ohne Schluessel), sonst von der Europaeischen
+# Zentralbank; sie liegen in <Daten>/wechselkurse.json. Umgerechnet wird zum aktuellen Kurs; die Originalbetraege bleiben gespeichert.
+COUNTRY_CURRENCY = dict(x.split(":") for x in """AD:EUR AE:AED AF:AFN AG:XCD AI:XCD AL:ALL AM:AMD AO:AOA AR:ARS AS:USD AT:EUR AU:AUD AW:AWG AX:EUR AZ:AZN BA:BAM BB:BBD BD:BDT
+BE:EUR BF:XOF BG:BGN BH:BHD BI:BIF BJ:XOF BL:EUR BM:BMD BN:BND BO:BOB BQ:USD BR:BRL BS:BSD BT:BTN BW:BWP BY:BYN BZ:BZD CA:CAD
+CD:CDF CF:XAF CG:XAF CH:CHF CI:XOF CK:NZD CL:CLP CM:XAF CN:CNY CO:COP CR:CRC CU:CUP CV:CVE CW:ANG CY:EUR CZ:CZK DE:EUR DJ:DJF
+DK:DKK DM:XCD DO:DOP DZ:DZD EC:USD EE:EUR EG:EGP EH:MAD ER:ERN ES:EUR ET:ETB FI:EUR FJ:FJD FK:FKP FM:USD FO:DKK FR:EUR GA:XAF
+GB:GBP GD:XCD GE:GEL GF:EUR GG:GBP GH:GHS GI:GIP GL:DKK GM:GMD GN:GNF GP:EUR GQ:XAF GR:EUR GT:GTQ GU:USD GW:XOF GY:GYD HK:HKD
+HN:HNL HR:EUR HT:HTG HU:HUF ID:IDR IE:EUR IL:ILS IM:GBP IN:INR IQ:IQD IR:IRR IS:ISK IT:EUR JE:GBP JM:JMD JO:JOD JP:JPY KE:KES
+KG:KGS KH:KHR KI:AUD KM:KMF KN:XCD KP:KPW KR:KRW KW:KWD KY:KYD KZ:KZT LA:LAK LB:LBP LC:XCD LI:CHF LK:LKR LR:LRD LS:LSL LT:EUR
+LU:EUR LV:EUR LY:LYD MA:MAD MC:EUR MD:MDL ME:EUR MF:EUR MG:MGA MH:USD MK:MKD ML:XOF MM:MMK MN:MNT MO:MOP MP:USD MQ:EUR MR:MRU
+MS:XCD MT:EUR MU:MUR MV:MVR MW:MWK MX:MXN MY:MYR MZ:MZN NA:NAD NC:XPF NE:XOF NG:NGN NI:NIO NL:EUR NO:NOK NP:NPR NR:AUD NU:NZD
+NZ:NZD OM:OMR PA:PAB PE:PEN PF:XPF PG:PGK PH:PHP PK:PKR PL:PLN PM:EUR PR:USD PS:ILS PT:EUR PW:USD PY:PYG QA:QAR RE:EUR RO:RON
+RS:RSD RU:RUB RW:RWF SA:SAR SB:SBD SC:SCR SD:SDG SE:SEK SG:SGD SH:SHP SI:EUR SK:EUR SL:SLE SM:EUR SN:XOF SO:SOS SR:SRD SS:SSP
+ST:STN SV:USD SX:ANG SY:SYP SZ:SZL TC:USD TD:XAF TG:XOF TH:THB TJ:TJS TL:USD TM:TMT TN:TND TO:TOP TR:TRY TT:TTD TV:AUD TW:TWD
+TZ:TZS UA:UAH UG:UGX US:USD UY:UYU UZ:UZS VA:EUR VC:XCD VE:VES VG:USD VI:USD VN:VND VU:VUV WF:XPF WS:WST XK:EUR YE:YER YT:EUR
+ZA:ZAR ZM:ZMW ZW:ZWG""".split())
+FX_FILE = os.path.join(DATA, "wechselkurse.json")
+FX_STATE = {"data": None, "tried": 0.0}
+FX_MAX_AGE = 12 * 3600
+
+
+def fx_fetch():
+    """Kurse je 1 USD holen: zuerst open.er-api.com, sonst EZB (Euro-Basis, auf USD umgerechnet)."""
+    import urllib.request
+    head = {"User-Agent": "Gildwerk/" + upd_version()}
+    try:
+        with urllib.request.urlopen(urllib.request.Request("https://open.er-api.com/v6/latest/USD", headers=head), timeout=6) as r:
+            j = json.loads(r.read(400000).decode("utf-8"))
+        rates = {k: float(v) for k, v in (j.get("rates") or {}).items() if re.fullmatch(r"[A-Z]{3}", k) and float(v) > 0}
+        if j.get("result") == "success" and len(rates) > 30:
+            day = time.strftime("%Y-%m-%d", time.gmtime(int(j.get("time_last_update_unix") or time.time())))
+            return {"base": "USD", "rates": rates, "date": day, "source": "open.er-api.com", "fetched": now()}
+    except (OSError, ValueError, TypeError):
+        pass
+    with urllib.request.urlopen(urllib.request.Request("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml", headers=head), timeout=6) as r:
+        xml = r.read(200000).decode("utf-8")
+    eur = {"EUR": 1.0}
+    for cur, rate in re.findall(r"currency=['\"]([A-Z]{3})['\"]\s+rate=['\"]([0-9.]+)['\"]", xml):
+        eur[cur] = float(rate)
+    if "USD" not in eur:
+        raise ValueError("EZB ohne USD")
+    day = re.search(r"time=['\"]([0-9-]{10})['\"]", xml)
+    return {"base": "USD", "rates": {k: v / eur["USD"] for k, v in eur.items()}, "date": day.group(1) if day else "", "source": "EZB", "fetched": now()}
+
+
+def fx_rates():
+    """Aktuelle Kurse (je 1 USD); hoechstens alle 12 Stunden neu geholt, nach einem Fehler fruehestens nach 30 Minuten wieder versucht."""
+    d = FX_STATE["data"]
+    if d is None and os.path.isfile(FX_FILE):
+        try:
+            with open(FX_FILE, encoding="utf-8") as f:
+                d = FX_STATE["data"] = json.load(f)
+        except (OSError, ValueError):
+            d = None
+    fresh = d and (parse_ts(now()) - parse_ts(d.get("fetched") or "2000-01-01")).total_seconds() < FX_MAX_AGE
+    fail = FX_FILE + ".fehler"  # letzter Fehlversuch (auch fuer CGI, wo jeder Aufruf ein neuer Prozess ist)
+    last_fail = os.path.getmtime(fail) if os.path.isfile(fail) else 0
+    if not fresh and time.time() - max(FX_STATE["tried"], last_fail) > 1800:
+        FX_STATE["tried"] = time.time()
+        try:
+            d = FX_STATE["data"] = fx_fetch()
+            tmp = FX_FILE + ".neu"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+            os.replace(tmp, FX_FILE)
+        except (OSError, ValueError, TypeError):
+            try:
+                with open(fail, "w", encoding="utf-8") as f:
+                    f.write(now())
+            except OSError:
+                pass
+    return d or {"base": "USD", "rates": {}, "date": "", "source": "", "fetched": ""}
+
+
+def user_currency(con, user):
+    """Waehrung einer Person: aus ihrem Land; ohne Land die Waehrung des Projekts."""
+    c = COUNTRY_CURRENCY.get((user or {}).get("country") or "")
+    return c or get_setting(con, "stats_currency", "CHF")
+# </gw-waehrung>
+
+
 def brand_name(con=None):
     """Name des Portals: Einstellung des Admins, sonst K9_NAME."""
     if con is not None:
@@ -952,7 +1035,7 @@ def tr_bootstrap(con):
 
 
 # <gw-teamrollen:profile> ---------- Profil: Name, Funktion, Kontakte (je «fuer das Team» oder «nur Admins»), Zeitzone, Ueber mich
-PF_FIELDS = {"first_name": 40, "last_name": 60, "title": 60, "email": 120, "phone": 40, "contacts": 300, "timezone": 60, "about": 600}
+PF_FIELDS = {"first_name": 40, "last_name": 60, "title": 60, "email": 120, "phone": 40, "contacts": 300, "timezone": 60, "about": 600, "country": 2}
 PF_CONTACT = ("email", "phone", "contacts")   # Kontaktfelder mit eigener Sichtbarkeit; die uebrigen Profilfelder sieht das ganze Team
 PF_VIS_DEFAULT = "contacts"                   # Standard: E-Mail und Telefon nur fuer Admins
 
@@ -989,6 +1072,10 @@ def pf_patch(con, target, data):
             raise ApiError(400, "Bitte eine gültige E-Mail-Adresse angeben.")
         if f == "phone" and v and not re.fullmatch(r"[0-9 +()/.\-]{3,40}", v):
             raise ApiError(400, "Die Telefonnummer enthält ungültige Zeichen.")
+        if f == "country":
+            v = v.upper()
+            if v and v not in COUNTRY_CURRENCY:
+                raise ApiError(400, "Unbekanntes Land.")
         if f == "timezone" and v and not re.fullmatch(r"[A-Za-z0-9_+\-/:. ]{1,60}", v):
             raise ApiError(400, "Die Zeitzone ist ungültig.")
         con.execute("UPDATE users SET %s=? WHERE id=?" % f, (v, target))
@@ -1846,7 +1933,7 @@ def dispatch(h, con, m, parts, q, body):
             inv = one(con, "SELECT * FROM invites WHERE token_hash=?", (sha(token),))
             if not inv or inv["used_by"] or inv["expires"] < time.time():
                 return 200, {"valid": False}
-            out = {"valid": True, "role": inv["role"], "reset": bool(inv["reset_user_id"]), "name": inv["name"]}
+            out = {"valid": True, "role": inv["role"], "reset": bool(inv["reset_user_id"]), "name": inv["name"], "countries": sorted(COUNTRY_CURRENCY)}
             if inv["reset_user_id"]:
                 target = one(con, "SELECT username FROM users WHERE id=?", (inv["reset_user_id"],))
                 out["username"] = target["username"] if target else ""
@@ -1870,9 +1957,14 @@ def dispatch(h, con, m, parts, q, body):
                 if one(con, "SELECT 1 AS x FROM users WHERE username=?", (name,)):
                     raise ApiError(400, "Dieser Benutzername ist schon vergeben.")
                 display = S(data, "display_name", 40) or name
-                cur = con.execute("INSERT INTO users (username, display_name, salt, pw_hash, role, created_at, pages) VALUES (?,?,?,?,?,?,?)",
-                                  (name, display, salt, digest, inv["role"], now(), inv.get("pages") or "*"))
+                country = S(data, "country", 2).upper()
+                if country not in COUNTRY_CURRENCY:
+                    raise ApiError(400, "Bitte dein Land wählen.")
+                cur = con.execute("INSERT INTO users (username, display_name, salt, pw_hash, role, created_at, pages, country) VALUES (?,?,?,?,?,?,?,?)",
+                                  (name, display, salt, digest, inv["role"], now(), inv.get("pages") or "*", country))
                 uid = cur.lastrowid
+                if inv["role"] == "admin" and not get_setting(con, "stats_currency"):  # erste Einrichtung: Projektwaehrung aus dem Land
+                    con.execute("INSERT INTO settings (key, value) VALUES ('stats_currency', ?) ON CONFLICT(key) DO NOTHING", (COUNTRY_CURRENCY[country],))
                 tr_from_invite(con, uid, inv)  # <gw-teamrollen:register>
             con.execute("UPDATE invites SET used_by=?, used_at=? WHERE id=?", (uid, now(), inv["id"]))
             row = one(con, "SELECT * FROM users WHERE id=?", (uid,))
@@ -2337,6 +2429,10 @@ def dispatch(h, con, m, parts, q, body):
                 con.execute("UPDATE users SET display_name=? WHERE id=?", (S(data, "display_name", 40, 1, "Anzeigename"), uid))
             pf_patch(con, uid, data)
             return 200, {"user": pub_user(one(con, "SELECT * FROM users WHERE id=?", (uid,)))}
+        case ("GET", "fx"):  # <gw-waehrung> Waehrung der Person und Wechselkurse (je 1 USD)
+            fx = fx_rates()
+            return 200, {"currency": user_currency(con, user), "country": user.get("country") or "", "project_currency": get_setting(con, "stats_currency", "CHF"),
+                         "rates": fx["rates"], "date": fx["date"], "source": fx["source"], "countries": COUNTRY_CURRENCY}
         case ("GET", "users"):  # <gw-teamrollen:users> Teamrollen und Profil (Kontaktfelder je Sichtbarkeit)
             return 200, {"users": pf_users(con, user, admin)}
         case ("POST", "users"):

@@ -32,7 +32,7 @@ matrix «Who sees what?» (see [Roles & rights](teamrollen)).
    chips: **Admin** and/or **team roles**. The language applies to the email and to the page the link opens; it defaults to
    the language you are using the portal in.
 3. **Send invitation by email** – or just **Generate link only** and pass it on yourself (chat, messenger).
-4. The person opens the link and only has to choose their password.
+4. The person opens the link and only has to choose their country (for the currency) and their password.
 
 The list of open invitations shows the roles and, if chosen, the **Admin** badge.
 The [setup wizard](einrichtungs-assistent) has the same invitation in short form (step «Invite the team»).

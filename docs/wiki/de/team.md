@@ -32,7 +32,7 @@ Matrix «Wer sieht was?» (siehe [Rollen & Rechte](teamrollen)).
    und Chips wählen: **Admin** und/oder **Teamrollen**. Die Sprache gilt für die Mail und für die Seite, die der Link öffnet;
    vorgewählt ist die Sprache, in der du das Portal gerade benutzt.
 3. **Einladung senden** – oder nur einen **Link erzeugen** und ihn selbst weitergeben (Chat, Messenger).
-4. Die Person öffnet den Link und wählt nur noch ihr Passwort.
+4. Die Person öffnet den Link und wählt nur noch ihr Land (für die Währung) und ihr Passwort.
 
 Die Liste der offenen Einladungen zeigt Rollen und, falls gewählt, das Abzeichen **Admin**.
 Im [Einrichtungs-Assistenten](einrichtungs-assistent) gibt es dieselbe Einladung in kurz (Schritt «Team einladen»).

@@ -1107,18 +1107,21 @@
     const pw = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
     const pw2 = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
     const err = h('div', {});
+    let land = h('select', { required: true }, h('option', { value: '' }, T('Lädt …')));
+    api('GET', 'invite/' + encodeURIComponent(token)).then((inv) => { const n = countrySelect(inv.countries || [], countryGuess()); land.replaceWith(n); land = n; }).catch(() => {});
     box.append(logo(), head(1), h('h2', {}, T('Dein Admin-Konto')),
       h('form', { class: 'form', onsubmit: async (e) => {
         e.preventDefault();
         clear(err);
         if (pw.value !== pw2.value) { err.append(h('div', { class: 'error' }, T('Die beiden Passwörter sind nicht gleich.'))); return; }
         try {
-          const r = await api('POST', 'register', { token, username: name.value, display_name: display.value, password: pw.value });
+          const r = await api('POST', 'register', { token, username: name.value, display_name: display.value, password: pw.value, country: land.value });
           state.user = r.user; brand.setup = false; wizard.step = 2; go('#/');
         } catch (ex) { err.append(h('div', { class: 'error' }, ex.message === 'Diese Einladung ist nicht mehr gültig.' ? T('Der Einrichtungscode stimmt nicht.') : ex.message), h('p', {}, h('a', { href: '#/' }, T('Code neu eingeben')))); }
       } },
         field(T('Benutzername'), name, T('3 bis 24 Zeichen: Buchstaben, Ziffern, Punkt, Strich')),
         field(T('Anzeigename'), display, T('So sehen dich die anderen. Leer = Benutzername.')),
+        h('div', { class: 'field-land' }, field(T('Land'), land, T('Bestimmt die Währung des Projekts und in der du Beträge siehst.'))),
         field(T('Passwort'), pw, T('Mindestens 8 Zeichen')), field(T('Passwort wiederholen'), pw2), err,
         h('button', { type: 'submit', class: 'primary' }, T('Konto anlegen und weiter'))));
   }
@@ -1573,6 +1576,52 @@
   }
 
   let renderSeq = 0;
+  // <gw-waehrung> Land und Währung: jede Person sieht Beträge in der Währung ihres Landes (Kurse vom Server, je 1 USD)
+  const FX = { uid: 0, currency: 'CHF', rates: {}, countries: {}, date: '', source: '' };
+  async function fxLoad() { try { Object.assign(FX, await api('GET', 'fx')); } catch (e) { /* ohne Kurse: Originalwährungen */ } }
+  const countryName = (c) => { try { return new Intl.DisplayNames([k9Lang.locale || 'de'], { type: 'region' }).of(c) || c; } catch (e) { return c; } };
+  const countryGuess = () => { const m = /-([A-Z]{2})$/.exec(navigator.language || ''); return m ? m[1] : ''; };
+  function countrySelect(codes, value) {
+    const list = [...codes].map((c) => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], k9Lang.locale || 'de'));
+    const sel = h('select', { required: true }, h('option', { value: '' }, T('Land wählen …')), list.map(([c, n]) => h('option', { value: c }, n)));
+    sel.value = value && codes.includes(value) ? value : '';
+    return sel;
+  }
+  // Betrag in die Währung der Person umrechnen (null, wenn kein Kurs bekannt)
+  function fxConv(n, cur) {
+    const c = String(cur || '').slice(0, 3).toUpperCase();
+    if (!c || c === FX.currency) return Number(n || 0);
+    const a = FX.rates[c], b = FX.rates[FX.currency];
+    return a && b ? Number(n || 0) / a * b : null;
+  }
+  // {Währung: Betrag} als Text in der eigenen Währung; fremde Originalbeträge in Klammern, ohne Kurs bleiben sie für sich
+  function fxText(m, fmt, short) {
+    const f = fmt || ((n) => Number(n || 0).toLocaleString(k9Lang.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    let total = 0, has = false; const orig = [], loose = [];
+    Object.entries(m || {}).forEach(([c, v]) => {
+      const x = fxConv(v, c), cc = String(c).slice(0, 3).toUpperCase();
+      if (x === null) { loose.push(cc + ' ' + f(v)); return; }
+      total += x; has = true; orig.push([cc, v]);
+    });
+    const foreign = orig.some(([c]) => c !== FX.currency);
+    const main = has ? FX.currency + ' ' + f(total) + (foreign && !short ? ' (' + orig.map(([c, v]) => c + ' ' + f(v)).join(' + ') + ')' : '') : '';
+    return [main].concat(loose).filter(Boolean).join(' · ') || FX.currency + ' ' + f(0);
+  }
+  const fxSum = (m) => Object.entries(m || {}).reduce((a, [c, v]) => a + (fxConv(v, c) || 0), 0);
+  // Wer noch kein Land hat, wählt es einmal (danach sieht er alles in seiner Währung)
+  function countryAsk() {
+    if (!state.user || state.user.country || !Object.keys(FX.countries).length || document.querySelector('.dlg.land')) return;
+    const sel = countrySelect(Object.keys(FX.countries), countryGuess());
+    const dlg = h('dialog', { class: 'dlg land' });
+    const err = h('div');
+    dlg.append(h('h2', {}, T('In welchem Land bist du?')), h('p', { class: 'muted' }, T('Danach zeigt das Portal alle Beträge in deiner Währung, umgerechnet zum aktuellen Kurs. Ändern kannst du es jederzeit im Profil.')),
+      h('form', { class: 'form', onsubmit: async (e) => { e.preventDefault(); clear(err);
+        try { state.user = (await api('PATCH', 'me', { country: sel.value })).user; await fxLoad(); dlg.close(); dlg.remove(); render(); }
+        catch (ex) { err.append(h('div', { class: 'error' }, ex.message)); } } },
+      field(T('Land'), sel, ''), err, h('button', { type: 'submit', class: 'primary' }, T('Speichern'))));
+    dlg.addEventListener('cancel', (e) => e.preventDefault());
+    document.body.append(dlg); dlg.showModal();
+  }
   async function render() {
     const seq = ++renderSeq;
     clearInterval(chat.timer); chat.timer = null;
@@ -1587,6 +1636,8 @@
     }
     if (parts[0] === 'einladung') { toast(T('Du bist bereits angemeldet. Zum Einlösen bitte zuerst abmelden.'), true); parts = []; }
     if (!people.loaded) await loadPeople();
+    if (FX.uid !== state.user.id || FX.forCountry !== (state.user.country || '')) { FX.uid = state.user.id; FX.forCountry = state.user.country || ''; await fxLoad(); }
+    if (!state.user.country && !state.user.key_scope) setTimeout(countryAsk, 400);
     const main = h('main', { class: 'main' }, h('p', { class: 'loading' }, T('Lädt …')));
     clear($app).append(h('div', { class: 'layout' }, shell(parts.join('/')), h('div', { class: 'col' }, topbar(parts.join('/')), gwSubTabs(parts.join('/')), main)));
     $app.querySelector('.layout').append(mobNav(parts.join('/')));  // <gw-oberflaeche> Handy
@@ -1640,12 +1691,13 @@
     const pw = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
     const pw2 = h('input', { type: 'password', autocomplete: 'new-password', required: true, minlength: 8 });
     const err = h('div', {});
+    const land = countrySelect(inv.countries || [], countryGuess());
     box.append(h('form', { class: 'form', onsubmit: async (e) => {
       e.preventDefault();
       clear(err);
       if (pw.value !== pw2.value) { err.append(h('div', { class: 'error' }, T('Die beiden Passwörter sind nicht gleich.'))); return; }
       try {
-        const r = await api('POST', 'register', { token, username: name.value, display_name: display.value, password: pw.value });
+        const r = await api('POST', 'register', { token, username: name.value, display_name: display.value, password: pw.value, country: inv.reset ? '' : land.value });
         state.user = r.user; toast(T('Willkommen, ') + r.user.display_name + '!'); go('#/');
       } catch (ex) { err.append(h('div', { class: 'error' }, ex.message)); }
     } },
@@ -1654,6 +1706,7 @@
         : h('p', {}, inv.name ? T('Hallo ') + inv.name + '! ' : '', T('Du wurdest als '), h('b', {}, ROLES[inv.role]), T(' eingeladen.'), inv.name ? T(' Wähle nur noch ein Passwort.') : T(' Lege dein Konto an.')),
       inv.reset ? null : field(T('Benutzername'), name, T('3 bis 24 Zeichen: Buchstaben, Ziffern, Punkt, Strich')),
       inv.reset ? null : field(T('Anzeigename'), display, T('So sehen dich die anderen. Leer = Benutzername.')),
+      inv.reset ? null : field(T('Land'), land, T('Darin siehst du alle Beträge, umgerechnet in deine Währung.')),
       field(T('Passwort'), pw, T('Mindestens 8 Zeichen')), field(T('Passwort wiederholen'), pw2), err,
       h('button', { type: 'submit', class: 'primary' }, inv.reset ? T('Passwort speichern') : T('Konto anlegen'))));
   }
@@ -4110,7 +4163,7 @@
         st ? { label: T('Selbsttest'), value: st.passed, suffix: '/' + (st.passed + st.failed), cls: st.failed ? 'bad' : 'good', detail: st.failed ? st.failed + ' fehlgeschlagen' : T('alles bestanden'), context: fmtDate(st.at, true),
           visual: { kind: 'bars', values: Array.from({ length: st.passed + st.failed }, () => 1), ink: (v, j) => j >= st.passed } }
           : { label: T('Selbsttest'), text: '–', detail: T('noch kein Lauf gefunden') },
-        { label: T('Budget ausgegeben'), value: b.spent_chf || 0, prefix: T('CHF '), detail: T('von CHF ') + nf(b.total_chf), context: b.recommended_usd ? T('Einkaufsliste USD ') + nf(b.recommended_usd, 2) : null });
+        { label: T('Budget ausgegeben'), value: fxConv(b.spent_chf || 0, 'CHF') ?? (b.spent_chf || 0), prefix: (FX.rates.CHF ? FX.currency : 'CHF') + ' ', detail: T('von ') + (FX.rates.CHF ? FX.currency + ' ' + nf(fxConv(b.total_chf, 'CHF')) : 'CHF ' + nf(b.total_chf)), context: b.recommended_usd ? T('Einkaufsliste ') + fxText({ USD: b.recommended_usd }) : null });
     }
     const workMap = Object.assign({}, yearDays || Object.fromEntries(d.activity.map((x) => [x.d, x.n])));
     if (snap) Object.entries(snap.git.per_day || {}).forEach(([k, v]) => { workMap[k] = (workMap[k] || 0) + v; });
@@ -5594,7 +5647,7 @@
     ];
     if (d.admin) {
       const cur = Object.entries(spendTotals).sort((x, y) => y[1] - x[1]);
-      band.push(cur.length ? { label: T('Ausgaben'), value: cur[0][1], fmt: stMoney, prefix: cur[0][0] + ' ', detail: cur.length > 1 ? T('plus ') + cur.slice(1).map(([c, n]) => stNum(n) + ' ' + c).join(', ') : T('Assets, KI, Software'), visual: { kind: 'bars', values: d.spend.map((s) => s.amount) } }
+      band.push(cur.length ? { label: T('Ausgaben'), value: fxSum(spendTotals), fmt: stMoney, prefix: FX.currency + ' ', detail: cur.some(([c]) => c !== FX.currency) ? fxText(spendTotals, stMoney) : T('Assets, KI, Software'), visual: { kind: 'bars', values: d.spend.map((s) => s.amount) } }
         : { label: T('Ausgaben'), text: '–', detail: T('noch nichts erfasst') });
     }
     const minMap = Object.fromEntries(d.time.days.map((r) => [r.day, Math.round((r.entwickler || 0) + (r.mitarbeiter || 0) + (r.agent || 0) + (r.ki || 0))]));
@@ -5633,12 +5686,12 @@
       h('div', { class: 'st-qbar' }, h('div', { class: 'st-qfill' + (qLeft(u) < 15 ? ' low' : ''), style: 'width:' + qLeft(u) + '%' })))),
       h('p', { class: 'muted small' }, T('Stand, wie ihn ein Werkzeug oder jemand zuletzt eingetragen hat. Das Portal fragt die Kontingente nicht selbst ab.'))) : none(T('Noch kein Stand erfasst.')));
     const sw = d.spend_who || [], spendCats = [...new Set(sw.map((x) => x.category))];
-    const money = (list2) => { const t = {}; list2.forEach((x) => { t[x.currency] = (t[x.currency] || 0) + x.amount; }); return Object.entries(t).map(([c, v]) => c + ' ' + stMoney(v)).join(' · ') || '0'; };
+    const money = (list2) => { const t = {}; list2.forEach((x) => { t[x.currency] = (t[x.currency] || 0) + x.amount; }); return fxText(t, stMoney); };
     const entriesTxt = (n) => n + (n === 1 ? T(' Eintrag') : T(' Einträge'));
     const spendTotal = () => (sw.length ? h('div', {}, h('div', { class: 'st-money' }, money(sw)), h('div', { class: 'muted small st-moneysub' }, T('Total aller Ausgaben im Zeitraum')),
-      hbars(d.spend.map((x) => ({ label: stCat(x.category), sub: x.currency + ' · ' + entriesTxt(x.entries), n: x.amount })), stNum, '')) : none(T('Noch keine Ausgaben erfasst.')));
+      hbars(d.spend.map((x) => ({ label: stCat(x.category), sub: fxText({ [x.currency]: x.amount }, stMoney) + ' · ' + entriesTxt(x.entries), n: fxConv(x.amount, x.currency) ?? x.amount })), stMoney, '')) : none(T('Noch keine Ausgaben erfasst.')));
     const spendCat = (k) => { const list2 = sw.filter((x) => x.category === k); return h('div', {}, h('div', { class: 'st-money' }, money(list2)), h('div', { class: 'muted small st-moneysub' }, T('Wer oder was die Kosten verursacht hat')),
-      hbars(list2.map((x) => ({ label: x.who || T('ohne Angabe'), icon: k === 'ki' && x.who ? kiIcon(x.who) : null, sub: x.currency + ' · ' + entriesTxt(x.entries), n: x.amount })), stNum, '')); };
+      hbars(list2.map((x) => ({ label: x.who || T('ohne Angabe'), icon: k === 'ki' && x.who ? kiIcon(x.who) : null, sub: fxText({ [x.currency]: x.amount }, stMoney) + ' · ' + entriesTxt(x.entries), n: fxConv(x.amount, x.currency) ?? x.amount })), stMoney, '')); };
     if (d.admin) kiBand.splice(2, 0, { label: T('Bezahlt für KI'), text: money(sw.filter((x) => x.category === 'ki')), detail: T('Ausgaben der Kategorie «ki»') });
     // Je Abschnitt ein (i), das die Rechnung offenlegt.
     const infoHead = (title, lines) => {
@@ -8071,7 +8124,9 @@ void main() {
     const inp = (v, max, ph, type) => h('input', { type: type || 'text', maxlength: max, value: v || '', placeholder: ph || '' });
     const f = { display_name: inp(u.display_name, 40), first_name: inp(u.first_name, 40), last_name: inp(u.last_name, 60),
       title: inp(u.title, 60, T('z. B. Leveldesign, Musik, Projektleitung')), timezone: inp(u.timezone, 60, Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Zurich'),
-      about: h('textarea', { rows: 3, maxlength: 600, value: u.about || '', placeholder: T('Ein, zwei Sätze: woran du arbeitest, wann man dich erreicht.') }) };
+      about: h('textarea', { rows: 3, maxlength: 600, value: u.about || '', placeholder: T('Ein, zwei Sätze: woran du arbeitest, wann man dich erreicht.') }),
+      country: countrySelect(Object.keys(FX.countries), u.country || '') };
+    if (!Object.keys(FX.countries).length) f.country.required = false;
     const zl = 'pf-zones-' + Math.random().toString(36).slice(2, 8);
     f.timezone.setAttribute('list', zl);
     const vis = {};
@@ -8084,12 +8139,14 @@ void main() {
       profile: [h('div', { class: 'grid g2c' }, field(T('Vorname'), f.first_name), field(T('Nachname'), f.last_name)),
         field(T('Anzeigename'), f.display_name, T('So sehen dich andere: bei Bugs, Ideen, im Chat und im Team.')),
         h('div', { class: 'grid g2c' }, field(T('Funktion'), f.title), field(T('Zeitzone'), f.timezone, T('Damit das Team weiss, wann du da bist.'))),
+        field(T('Land'), f.country, T('Bestimmt die Währung, in der du alle Beträge siehst (umgerechnet zum aktuellen Kurs).')),
         h('datalist', { id: zl }, pfZones().map((z) => h('option', { value: z }))),
         field(T('Über mich'), f.about)],
       contact: contacts,
       value: () => {
         const out = {};
         for (const k of Object.keys(f)) out[k] = f[k].value;
+        if (!out.country) delete out.country;  // ohne Länderliste nichts überschreiben
         out.profile_vis = PF_CONTACT.map(([k]) => k).filter((k) => vis[k].value === 'team');
         return out;
       },
@@ -8959,8 +9016,8 @@ void main() {
   const ST2_PERIOD = { monat: T('pro Monat'), jahr: T('pro Jahr'), gesamt: T('gesamt') };
   const ST2_BILLING = { abo: T('Abo'), api: T('API'), offen: T('ohne Angabe') };
   const st2RoleName = (r) => (!r ? '–' : ST2_ROLE[r.key] || (r.builtin ? T(r.name) : r.name));
-  const st2Multi = (o) => Object.keys(o || {}).length > 1 ? 'st2-multi' : '';
-  const st2Money = (m) => { const e = Object.entries(m || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([c, v]) => c + ' ' + stMoney(v)).join(' · ') : '–'; };
+  const st2Multi = (o) => st2Money(o).length > 9 ? 'st2-multi' : '';  // lange Beträge kleiner, damit sie in der Kachel bleiben
+  const st2Money = (m) => Object.keys(m || {}).length ? fxText(m, stMoney, true) : '–';  // <gw-waehrung> in der Währung der Person
   const st2Big = (v) => (v >= 1e9 ? nf(v / 1e9, 2) + T(' Mrd.') : v >= 1e6 ? nf(v / 1e6, 1) + T(' Mio.') : v >= 1e4 ? nf(v / 1e3, 1) + T(' Tsd.') : nf(v));
   const st2Hours = (sec) => stDur((sec || 0) / 60);
   const st2Cat = (c) => ST2_CAT[c] || c || T('ohne Kategorie');
@@ -9130,7 +9187,7 @@ void main() {
   function st2ExpenseForm(d, e, done) {
     const cats = [...new Set(Object.keys(ST2_CAT).concat(d.known_categories || [], d.categories.map((c) => c.category)))];
     const cat = h('input', { value: e ? e.category : 'lizenzen', list: 'st2-cats', maxlength: 40 }), who = h('input', { value: e ? e.who : '', maxlength: 60, placeholder: T('z. B. Engine-Lizenz, Server, Freelancer') });
-    const amount = h('input', { type: 'number', step: '0.01', min: '0', value: e ? e.amount : '' }), cur = h('input', { value: e ? e.currency : (d.currency || 'CHF'), maxlength: 3, class: 'st-small' });
+    const amount = h('input', { type: 'number', step: '0.01', min: '0', value: e ? e.amount : '' }), cur = h('input', { value: e ? e.currency : (FX.currency || d.currency || 'CHF'), maxlength: 3, class: 'st-small' });
     const day = h('input', { type: 'date', value: e ? e.day : new Date().toISOString().slice(0, 10) }), until = h('input', { type: 'date', value: e ? e.until_day || '' : '' });
     const rec = select(Object.entries(ST2_RECUR), e ? e.recurring || '' : ''), note = h('input', { value: e ? e.note : '', maxlength: 1000, placeholder: T('Beleg, Rechnungsnummer, Vertrag …') });
     const ref = h('input', { value: e ? e.ref : '', maxlength: 200, placeholder: T('Link oder Belegnummer') });
@@ -9149,7 +9206,7 @@ void main() {
   }
   function st2BudgetForm(d, b, done) {
     const cat = h('input', { value: b ? b.category : '', list: 'st2-cats2', maxlength: 40 }), amount = h('input', { type: 'number', step: '1', min: '0', value: b ? b.amount : '' });
-    const cur = h('input', { value: b ? b.currency : (d.currency || 'CHF'), maxlength: 3, class: 'st-small' }), period = select(Object.entries(ST2_PERIOD), b ? b.period : 'monat');
+    const cur = h('input', { value: b ? b.currency : (FX.currency || d.currency || 'CHF'), maxlength: 3, class: 'st-small' }), period = select(Object.entries(ST2_PERIOD), b ? b.period : 'monat');
     const box = h('div', { class: 'card stack' }, h('h2', {}, T('Budget festlegen')),
       h('datalist', { id: 'st2-cats2' }, Object.keys(ST2_CAT).map((c) => h('option', { value: c }, st2Cat(c)))),
       h('div', { class: 'grid g2' }, field(T('Kategorie'), cat), field(T('Zeitraum'), period)), h('div', { class: 'grid g2' }, field(T('Betrag'), amount), field(T('Währung'), cur)),
@@ -9162,7 +9219,7 @@ void main() {
     const pct = Math.min(100, b.percent);
     return h('div', { class: 'st2-budget ' + b.state },
       h('div', { class: 'row st-head' }, h('b', {}, st2Cat(b.category)), h('span', { class: 'muted small' }, ST2_PERIOD[b.period] || b.period), h('span', { class: 'grow' }),
-        h('span', {}, b.currency + ' ' + stMoney(b.spent) + T(' von ') + stMoney(b.amount)), b.state !== 'ok' ? badge(b.state === 'over' ? T('überschritten') : T('fast erreicht'), b.state === 'over' ? 'bad' : 'warn') : null,
+        h('span', { title: b.currency !== FX.currency ? b.currency + ' ' + stMoney(b.spent) + T(' von ') + stMoney(b.amount) : '' }, FX.currency + ' ' + stMoney(fxConv(b.spent, b.currency) ?? b.spent) + T(' von ') + stMoney(fxConv(b.amount, b.currency) ?? b.amount)), b.state !== 'ok' ? badge(b.state === 'over' ? T('überschritten') : T('fast erreicht'), b.state === 'over' ? 'bad' : 'warn') : null,
         edit ? btn('✎', edit, 'ghost small') : null),
       h('div', { class: 'st-qbar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(b.percent) }, h('div', { class: 'st-qfill st2-bfill ' + b.state, style: 'width:' + pct + '%' })));
   }
@@ -9179,16 +9236,16 @@ void main() {
       { label: T('Budget-Warnungen'), value: d.warnings, cls: d.warnings ? 'bad' : '', detail: nf(d.budgets.length) + T(' Budgets gesetzt') },
       { label: T('Monate'), value: d.months.length, detail: d.months.length ? T('zuletzt ') + d.months[d.months.length - 1].month : T('noch keine') }]),
       h('div', { class: 'row' }, btn(T('Ausgabe erfassen'), () => { clear(slot).append(st2ExpenseForm(d, null, reload)); }, 'primary'), btn(T('Budget festlegen'), () => { clear(slot).append(st2BudgetForm(d, null, reload)); })), slot);
-    const catRows = d.categories.map((c) => ({ label: st2Cat(c.category), sub: st2Money(c.amount), n: Object.values(c.amount).reduce((a, b) => a + b, 0) }));
+    const catRows = d.categories.map((c) => ({ label: st2Cat(c.category), sub: st2Money(c.amount), n: fxSum(c.amount) }));
     main.append(h('div', { class: 'grid gh' },
       h('div', { class: 'card' }, h('h2', {}, T('Budgets')), d.budgets.length ? h('div', {}, d.budgets.map((b) => st2BudgetRow(b, () => clear(slot).append(st2BudgetForm(d, b, reload)))))
         : h('p', { class: 'muted' }, T('Noch kein Budget gesetzt.')), st2Note(T('Budgets gelten für den laufenden Monat, das laufende Jahr oder gesamt – unabhängig vom gewählten Zeitraum oben.'))),
-      chartCard(T('Je Kategorie'), T('Summe je Kategorie (gemischte Währungen getrennt)'), hbars(catRows, stNum, T('Noch keine Ausgaben erfasst.')),
+      chartCard(T('Je Kategorie'), T('Summe je Kategorie, umgerechnet in deine Währung'), hbars(catRows, stNum, T('Noch keine Ausgaben erfasst.')),
         { head: [T('Kategorie'), T('Betrag')], rows: d.categories.map((c) => [st2Cat(c.category), st2Money(c.amount)]) })));
-    main.append(chartCard(T('Je Monat'), T('Fällige Beträge je Monat'), hbars(d.months.slice(-12).map((m) => ({ label: m.month, sub: st2Money(m.amount), n: Object.values(m.amount).reduce((a, b) => a + b, 0) })), stNum, T('Noch keine Ausgaben erfasst.'))));
+    main.append(chartCard(T('Je Monat'), T('Fällige Beträge je Monat'), hbars(d.months.slice(-12).map((m) => ({ label: m.month, sub: st2Money(m.amount), n: fxSum(m.amount) })), stNum, T('Noch keine Ausgaben erfasst.'))));
     main.append(h('div', { class: 'card' }, h('h2', {}, T('Alle Ausgaben')), d.expenses.length ? h('div', { class: 'st-scroll' }, h('table', { class: 'list compact st-table' },
       h('thead', {}, h('tr', {}, [T('Datum'), T('Kategorie'), T('Wofür'), T('Betrag'), T('Wiederholung'), T('Beleg-Notiz'), ''].map((x) => h('th', { class: 'st-td' }, x)))),
-      h('tbody', {}, d.expenses.map((e) => h('tr', { title: T('erfasst von ') + (e.created_name || '–') }, [dayLabel(e.day), st2Cat(e.category), e.who, e.currency + ' ' + stMoney(e.amount),
+      h('tbody', {}, d.expenses.map((e) => h('tr', { title: T('erfasst von ') + (e.created_name || '–') }, [dayLabel(e.day), st2Cat(e.category), e.who, fxText({ [e.currency]: e.amount }, stMoney),
         ST2_RECUR[e.recurring || ''] + (e.until_day ? T(' bis ') + dayLabel(e.until_day) : '') + (e.recurring && e.day <= today ? '' : ''), e.note || e.ref || '',
         btn('✎', () => { clear(slot).append(st2ExpenseForm(d, e, reload)); slot.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 'ghost small')].map((x) => h('td', { class: 'st-td' }, x)))))))
       : h('p', { class: 'muted' }, T('Noch keine Ausgaben erfasst.'))));
@@ -9926,7 +9983,7 @@ void main() {
       const p3 = s.finance ? part(3, T('Ausgaben und Budget'), s.budgets > 0, T('freiwillig'), T('Admin'), false,
         h('p', {}, T('Lege fest, wie viel du je Kategorie (z. B. Lizenzen, Server, Werkzeuge) ausgeben willst. Ab 80 % warnt das Portal.')),
         bud) : null;
-      if (p3) { const drawB = () => bud.replaceChildren(st2BudgetForm({ currency: 'CHF' }, null, async () => { await refresh(); })); drawB(); }
+      if (p3) { const drawB = () => bud.replaceChildren(st2BudgetForm({ currency: FX.currency || 'CHF' }, null, async () => { await refresh(); })); drawB(); }
       return [r3Must(T('Drei Dinge messen. Nur das erste braucht Arbeit am Spiel; die anderen laufen fast von selbst.'), NEED.messen),
         p1, p2, p3,
         h('p', { class: 'muted small' }, T('Zeit im Portal misst sich automatisch (heute: ') + stDur(s.portal_today || 0) + ').')];

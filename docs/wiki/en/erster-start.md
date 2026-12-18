@@ -14,7 +14,8 @@ With these you become the first admin.
 
 1. **Open the link:** open the setup link from the start window, the Docker log or the file `ERSTER-ADMIN.txt` in the data folder in your browser.
    Alternatively, open the portal's address and type in the code.
-2. **Create the admin account:** choose a user name, display name and a good password.
+2. **Create the admin account:** choose a user name, display name, your **country** and a good password. The country sets
+   the project currency and the currency you see amounts in (see [Expenses and budget](ausgaben-budget)).
 3. **Appearance:** set the portal name, subtitle, logo and accent color. You can change all of this later under
    [Appearance](erscheinungsbild).
 4. **Done:** then the **portal wizard** opens.

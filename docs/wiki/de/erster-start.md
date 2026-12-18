@@ -14,7 +14,8 @@ Damit wirst du der erste Admin.
 
 1. **Link öffnen:** Den Einrichtungslink aus dem Startfenster, dem Docker-Protokoll oder der Datei `ERSTER-ADMIN.txt` im Datenordner im Browser öffnen.
    Alternativ die Adresse des Portals öffnen und den Code eintippen.
-2. **Admin-Konto anlegen:** Benutzername, Anzeigename und ein gutes Passwort wählen.
+2. **Admin-Konto anlegen:** Benutzername, Anzeigename, dein **Land** und ein gutes Passwort wählen. Das Land bestimmt die
+   Währung des Projekts und in der du Beträge siehst (siehe [Ausgaben und Budget](ausgaben-budget)).
 3. **Erscheinungsbild:** Name des Portals, Untertitel, Logo und Akzentfarbe festlegen. Alles lässt sich später unter
    [Erscheinungsbild](erscheinungsbild) ändern.
 4. **Fertig:** Danach öffnet sich der **Portal-Assistent**.

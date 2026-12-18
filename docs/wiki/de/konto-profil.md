@@ -3,7 +3,7 @@ titel: Konto und Profil
 thema: team
 reihenfolge: 3
 kurz: Profilbild, Profil, Kontakt mit Sichtbarkeit, Teamrolle, Passwort, Sprache und Design.
-stichworte: Konto, Profil, Profilbild, Avatar, Passwort ändern, Sprache, Design, hell, dunkel, Abmelden, Zeitzone, Kontakt
+stichworte: Konto, Profil, Profilbild, Avatar, Passwort ändern, Sprache, Design, hell, dunkel, Abmelden, Zeitzone, Kontakt, Land, Währung
 ---
 Dein **Konto** erreichst du über dein Bild oben rechts: Ein Klick öffnet ein kleines Menü mit **Konto und Profil**,
 **Meinen Agenten verbinden** (siehe [Agenten](agenten#verbinden)) und **Abmelden**. Im Konto stellst du alles ein, was nur dich betrifft.
@@ -16,7 +16,7 @@ Dein **Konto** erreichst du über dein Bild oben rechts: Ein Klick öffnet ein k
 |---|---|
 | **Oben: du** | Profilbild (Klick aufs Bild oder **Bild wählen** lädt ein neues hoch, **Entfernen** löscht es), Anzeigename, `@Benutzername` und Rolle |
 | **Anmeldung** | Benutzername, **Passwort** (Knopf **Ändern**) und **Abmelden** für diesen Browser |
-| **Profil** | Anzeigename («So sehen dich andere»), Vor- und Nachname, Funktion, Zeitzone, Über mich |
+| **Profil** | Anzeigename («So sehen dich andere»), Vor- und Nachname, Funktion, Zeitzone, **Land** (bestimmt die Währung, in der du alle Beträge siehst – siehe [Ausgaben und Budget](ausgaben-budget)), Über mich |
 | **Kontakt** | E-Mail, Telefon, weitere Kontakte – je Feld sichtbar für **Team** oder **nur Admins** |
 | **Deine Teamrolle** | Welche Rolle du hast und was sie darf |
 | **Darstellung und Sitzung** | Sprache (Deutsch/English), Design (hell/dunkel), Hilfe, Abmelden |

@@ -3,7 +3,7 @@ titel: Account and profile
 thema: team
 reihenfolge: 3
 kurz: Profile picture, profile, contact with visibility, team role, password, language and theme.
-stichworte: account, profile, profile picture, avatar, change password, language, theme, light, dark, sign out, time zone, contact
+stichworte: account, profile, profile picture, avatar, change password, language, theme, light, dark, sign out, time zone, contact, country, currency
 ---
 You reach your **Account** via your picture at the top right: a click opens a small menu with **Account and profile**,
 **Connect my agent** (see [Agents](agenten#verbinden)) and **Sign out**. In the account you set everything that only concerns you.
@@ -16,7 +16,7 @@ You reach your **Account** via your picture at the top right: a click opens a sm
 |---|---|
 | **Top: you** | Profile picture (a click on the picture or **Choose image** uploads a new one, **Remove** deletes it), display name, `@username` and role |
 | **Sign-in** | Username, **Password** (button **Change**) and **Sign out** for this browser |
-| **Profile** | Display name ("How others see you"), first and last name, role / title, time zone, about me |
+| **Profile** | Display name ("How others see you"), first and last name, role / title, time zone, **country** (sets the currency you see every amount in – see [Expenses and budget](ausgaben-budget)), about me |
 | **Contact** | Email, phone, other contacts – each field visible to the **team** or **admins only** |
 | **Your team role** | Which role you have and what it allows |
 | **Display and session** | Language (Deutsch/English), theme (light/dark), help, sign out |

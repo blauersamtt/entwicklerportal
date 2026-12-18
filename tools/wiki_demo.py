@@ -125,7 +125,7 @@ def main():
     if os.path.isfile(first):
         tok = re.search(r"einladung/([A-Za-z0-9_-]+)", open(first, encoding="utf-8").read()).group(1)
         pw = secrets.token_urlsafe(16)
-        adm.call("POST", "register", {"token": tok, "username": a.user, "display_name": "Mia", "password": pw})
+        adm.call("POST", "register", {"token": tok, "username": a.user, "display_name": "Mia", "password": pw, "country": "CH"})
         with open(os.path.join(a.data, "ANMELDUNG.txt"), "w", encoding="utf-8") as f:
             f.write("Demo-Portal %s\nBenutzer: %s\nPasswort: %s\n(nur Testdaten, nur auf diesem Rechner)\n" % (a.url, a.user, pw))
         print("Admin angelegt; Anmeldung steht in ANMELDUNG.txt im Datenordner.")
