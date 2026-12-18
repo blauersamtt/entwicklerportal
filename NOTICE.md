@@ -1,4 +1,25 @@
-# Herkunft und Lizenz
+# Origin and licence
+
+**Gildwerk – made by zerokool.ch**
+Copyright (C) 2026 zerokool.ch · SPDX-License-Identifier: `AGPL-3.0-only`
+
+Free software under the GNU Affero General Public License, version 3 (full text in `LICENSE`).
+Without any warranty.
+
+What this means for you:
+
+- You may use, change and pass on the portal, also for your own projects.
+- If you pass it on or offer a changed version to others over a network, the AGPL 3.0 applies to it again,
+  and you must offer these users the source code of your version. The portal does this itself: the «Source code» link
+  in the footer delivers the source code of the running version as a zip (`api/source`).
+- The notice «made by zerokool.ch» and the licence notice in the interface are copyright and legal notices
+  (AGPL section 5 and 7 b) and stay in every version. They are built into the code and cannot be configured.
+
+---
+
+## Deutsch
+
+### Herkunft und Lizenz
 
 **Gildwerk – made by zerokool.ch**
 Copyright (C) 2026 zerokool.ch · SPDX-License-Identifier: `AGPL-3.0-only`

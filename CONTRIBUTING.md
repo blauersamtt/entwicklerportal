@@ -1,4 +1,30 @@
-# Mitarbeiten an Gildwerk
+# Contributing to Gildwerk
+
+Thanks for helping! The essentials in short:
+
+1. **Keep changes small and clear.** The server stays a single file using only the Python standard library; the interface
+   needs no build step.
+2. **Bilingual.** Every visible text goes through `T('…')` and gets its English version in `static/lang-en.js`.
+   German uses Swiss spelling («ss»).
+3. **Check before submitting:**
+   ```
+   python -c "import ast; ast.parse(open('server.py', encoding='utf-8').read())"
+   node --check static/app.js
+   python tools/wiki_check.py
+   ```
+4. **Keep the wiki up to date.** Every change to the portal (new, removed, changed) updates the affected wiki articles in
+   German **and** English (`docs/wiki/de/`, `docs/wiki/en/`) and the screenshots (`tools/wiki_screens.py`, demo data only)
+   in the same step. Then run `python tools/wiki_build.py`. How articles are structured is described in the wiki article
+   «Building and maintaining this wiki» (`docs/wiki/en/wiki-pflegen.md`).
+5. **No secrets.** No passwords, keys or tokens in code, commits, images or the wiki.
+
+By contributing, you agree that your contribution is licensed under the project's licence (AGPL-3.0).
+
+---
+
+## Deutsch
+
+### Mitarbeiten an Gildwerk
 
 Danke fürs Mitmachen! Kurz das Wichtigste:
 

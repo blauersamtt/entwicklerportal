@@ -622,7 +622,7 @@ def record(args):
         time.sleep(1.0)
         # 8) Schlusskarte
         end = (logo.replace('class="logo"', 'class="logo small"') + '<div class="t1">Gildwerk – %s</div><div class="t2">%s</div>'
-               '<div class="t3"><span>github.com/blauersamtt/gildwerk</span><span>wikigw.zerokool.ch</span></div>'
+               '<div class="t3"><span>github.com/zerokool-ch/gildwerk</span><span>wikigw.zerokool.ch</span></div>'
                '<div class="t4">made with <b>♥</b> by zerokool.ch</div>') % (t["end1"], t["end2"])
         cdp.js("__gw.boxOff();__gw.capOff();__gw.cursor(false);__gw.card(%s,true);1" % J(end))
         time.sleep(3.4)

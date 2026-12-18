@@ -31,14 +31,14 @@ unter der AGPL-3.0.
 **Loslegen**
 
 ```
-git clone https://github.com/blauersamtt/gildwerk.git
+git clone https://github.com/zerokool-ch/gildwerk.git
 cd gildwerk/standalone
 docker compose up -d --build
 ```
 
 Oder ohne Docker mit Python 3.10 oder neuer: `standalone/start.bat` (Windows) bzw. `sh standalone/start.sh`.
 
-- Anleitung und Tutorial: [README](../README.md)
+- Anleitung und Tutorial: [README](../README.de.md)
 - Hilfe-Wiki: https://wikigw.zerokool.ch
 
 made with ♥ by zerokool.ch
@@ -70,14 +70,14 @@ Gildwerk grew out of the developer portal for a game of our own and is now a sta
 **Get started**
 
 ```
-git clone https://github.com/blauersamtt/gildwerk.git
+git clone https://github.com/zerokool-ch/gildwerk.git
 cd gildwerk/standalone
 docker compose up -d --build
 ```
 
 Or without Docker using Python 3.10 or newer: `standalone/start.bat` (Windows) or `sh standalone/start.sh`.
 
-- Guide and tutorial: [README](../README.en.md)
+- Guide and tutorial: [README](../README.md)
 - Help wiki: https://wikigw.zerokool.ch/en/
 
 made with ♥ by zerokool.ch

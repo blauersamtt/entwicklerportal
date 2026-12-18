@@ -1,143 +1,145 @@
-# Gildwerk – Anbindung ans Spiel
+**English** · [Deutsch](README.de.md)
 
-Fertige Vorlagen, mit denen ein Spiel Bugs, Ideen und Abstürze direkt ans Portal schickt: Taste F8 im Spiel, Bildschirmfoto,
-kurzer Text, senden. Das Spiel verbindet sich einmalig über den Browser mit dem Konto des Spielers, niemand muss einen Schlüssel abtippen.
+# Gildwerk – connecting the game
 
-| Ordner | Inhalt |
+Ready-made templates that let a game send bugs, ideas and crashes straight to the portal: press F8 in the game, screenshot,
+short text, send. The game connects once to the player's account through the browser; nobody has to type a key.
+
+| Folder | Contents |
 |---|---|
-| `unreal/` | `GildwerkReport.h` und `.cpp`: Subsystem für Unreal Engine 5 (C++, FHttpModule, Slate-Fenster). In der `Build.cs` braucht es die Module `HTTP`, `Json`, `JsonUtilities`, `Slate`, `SlateCore`, `InputCore`, `ImageCore`. Einstellungen in `Config/DefaultGame.ini` unter `[Gildwerk]`. |
-| `unity/` | `GildwerkReport.cs`: Komponente für Unity 2021.3 und neuer (UnityWebRequest, ScreenCapture, Fenster mit OnGUI). |
-| `godot/` | `gildwerk_report.gd`: Autoload für Godot 4 (HTTPRequest, Viewport-Bild, Fenster aus Bordmitteln). |
-| `prompts.json` | Die Aufträge unten als Daten; das Portal zeigt sie mit Adresse und Schlüssel ausgefüllt an. |
+| `unreal/` | `GildwerkReport.h` and `.cpp`: subsystem for Unreal Engine 5 (C++, FHttpModule, Slate window). The `Build.cs` needs the modules `HTTP`, `Json`, `JsonUtilities`, `Slate`, `SlateCore`, `InputCore`, `ImageCore`. Settings in `Config/DefaultGame.ini` under `[Gildwerk]`. |
+| `unity/` | `GildwerkReport.cs`: component for Unity 2021.3 and newer (UnityWebRequest, ScreenCapture, window with OnGUI). |
+| `godot/` | `gildwerk_report.gd`: autoload for Godot 4 (HTTPRequest, viewport image, window built from standard nodes). |
+| `prompts.json` | The prompts below as data; the portal shows them with address and key filled in. |
 
-**Wichtig:** Geprüft (Dezember 2026) in Unreal 5.8 und 5.9 (Editor und gepacktes Spiel), Godot 4.8 und Unity 6000.7
-(Windows-Player). Jedes Spiel ist anders: Am einfachsten lässt man sie per Auftrag (unten) einbauen; Claude Code oder Codex
-kompiliert dann im eigenen Projekt und behebt, was nicht passt. Ein Beispiel für die Unreal-`Build.cs` und `DefaultGame.ini` liegt in
-`unreal/GildwerkExample.Build.cs.txt`. Unreal: `PortalUrl` in `DefaultGame.ini` immer in Anführungszeichen schreiben.
+**Important:** Tested (December 2026) in Unreal 5.8 and 5.9 (editor and packaged game), Godot 4.8 and Unity 6000.7
+(Windows player). Every game is different: the easiest way is to have them built in with a prompt (below); Claude Code or Codex
+then compiles in your own project and fixes what does not fit. An example of the Unreal `Build.cs` and `DefaultGame.ini` is in
+`unreal/GildwerkExample.Build.cs.txt`. Unreal: always write `PortalUrl` in `DefaultGame.ini` in quotes.
 
-## Schnittstelle
+## API
 
-Basis ist `<PORTAL_URL>/api/`. POST und PUT brauchen die Kopfzeile `X-Api-Key: <API_KEY>` (gleichwertig: `Authorization: Bearer <API_KEY>`).
-Das Konto braucht die Seite «Bugs» mit Schreibrecht.
+The base is `<PORTAL_URL>/api/`. POST and PUT need the header `X-Api-Key: <API_KEY>` (equivalent: `Authorization: Bearer <API_KEY>`).
+The account needs the page «Bugs» with write access.
 
-| Aufruf | Felder | Antwort |
+| Call | Fields | Response |
 |---|---|---|
-| `POST game/report` (JSON) | `title` 3–160 Zeichen, Pflicht · `description` bis 7000 · `steps` bis 8000 · `build` Name eines Builds im Portal (leer oder unbekannt = neuster) · `severity` `blocker`, `hoch`, `mittel`, `niedrig` · `area` bis 40 · `system` Systemangaben, mehrzeilig, bis 2000 · `want: "idea"` legt eine Idee statt eines Bugs an · `kind: "crash"` mit `signature` (bis 80): gleiche Kennung = derselbe Bug, ein erledigter wird wieder geöffnet | `{id, known, url}` · Idee: `{id, idea: true, known: false, url}` · bekannter Absturz: `{id, known: true, reopened}` (ohne `url`) |
-| `PUT bugs/<id>/files?name=<Datei>` (roher Inhalt) | `Content-Type` `image/png`, `image/jpeg`, `image/webp`, `image/gif` oder `text/plain`, höchstens 12 MB | `{id}` |
-| `GET game/link?code=<code>` (ohne Schlüssel) | Code aus 24–64 Hex-Zeichen | `{ready: false}` oder einmalig `{ready: true, key, name}` |
-| Browser: `<PORTAL_URL>/#/verbinden/<code>` | Der angemeldete Mensch drückt «Verbinden» | Das Portal legt einen Schlüssel «Spiel» an (ein früherer Spiel-Schlüssel desselben Kontos wird ersetzt) |
+| `POST game/report` (JSON) | `title` 3–160 characters, required · `description` up to 7000 · `steps` up to 8000 · `build` name of a build in the portal (empty or unknown = latest) · `severity` `blocker`, `hoch`, `mittel`, `niedrig` (blocker, high, medium, low) · `area` up to 40 · `system` system information, several lines, up to 2000 · `want: "idea"` creates an idea instead of a bug · `kind: "crash"` with `signature` (up to 80): same signature = same bug, a closed one is reopened | `{id, known, url}` · idea: `{id, idea: true, known: false, url}` · known crash: `{id, known: true, reopened}` (without `url`) |
+| `PUT bugs/<id>/files?name=<file>` (raw body) | `Content-Type` `image/png`, `image/jpeg`, `image/webp`, `image/gif` or `text/plain`, at most 12 MB | `{id}` |
+| `GET game/link?code=<code>` (without key) | Code of 24–64 hex characters | `{ready: false}` or once `{ready: true, key, name}` |
+| Browser: `<PORTAL_URL>/#/verbinden/<code>` | The signed-in person presses «Connect» | The portal creates a key «Spiel» (an earlier game key of the same account is replaced) |
 
-Gut zu wissen:
+Good to know:
 
-- Zu lange Felder werden **nicht gekürzt, sondern mit Fehler 400 abgelehnt**. Die Vorlagen kürzen vorher.
-- Bei Abstürzen `description` auf höchstens **3000** Zeichen halten: Ist der Absturz schon bekannt, hängt das Portal den Text als Kommentar an und nimmt dort nur 3000.
-- `signature` zählt nur zusammen mit `kind: "crash"`. Ohne eigene `severity` bekommt ein Absturz «hoch», sonst «mittel».
-- Ideen nehmen noch keine Anhänge; die Vorlagen schicken Bild und Protokoll nur bei Bugs mit.
-- Ein bestätigter Verbindungscode bleibt 15 Minuten abholbar, danach muss man neu verbinden.
-- Antwortet das Portal mit 401 oder 403, ist der Schlüssel ungültig oder dem Konto fehlt das Recht: Schlüssel löschen, neu verbinden.
+- Fields that are too long are **not shortened but rejected with error 400**. The templates shorten them first.
+- For crashes, keep `description` to at most **3000** characters: if the crash is already known, the portal adds the text as a comment, and comments take only 3000.
+- `signature` only counts together with `kind: "crash"`. Without its own `severity`, a crash gets «hoch» (high), otherwise «mittel» (medium).
+- Ideas do not take attachments yet; the templates send screenshot and log only with bugs.
+- A confirmed connection code can be picked up for 15 minutes; after that you have to connect again.
+- If the portal answers with 401 or 403, the key is invalid or the account lacks the permission: delete the key and connect again.
 
-## Ausprobieren mit curl
+## Trying it with curl
 
-In PowerShell (`curl.exe`, nicht `curl`):
+In PowerShell (`curl.exe`, not `curl`):
 
 ```powershell
-# Bug melden
+# Report a bug
 curl.exe -X POST "<PORTAL_URL>/api/game/report" -H "X-Api-Key: <API_KEY>" -H "Content-Type: application/json" --data-raw '{\"title\":\"Probe aus dem Spiel\",\"description\":\"Testmeldung per curl\",\"severity\":\"niedrig\"}'
 
-# Idee melden
+# Report an idea
 curl.exe -X POST "<PORTAL_URL>/api/game/report" -H "X-Api-Key: <API_KEY>" -H "Content-Type: application/json" --data-raw '{\"title\":\"Karte zum Ausdrucken\",\"want\":\"idea\"}'
 
-# Absturz melden (gleiche signature = gleicher Bug)
+# Report a crash (same signature = same bug)
 curl.exe -X POST "<PORTAL_URL>/api/game/report" -H "X-Api-Key: <API_KEY>" -H "Content-Type: application/json" --data-raw '{\"title\":\"Absturz: Zugriff auf null\",\"kind\":\"crash\",\"signature\":\"probe-123\"}'
 
-# Bildschirmfoto an Bug 42 haengen
+# Attach a screenshot to bug 42
 curl.exe -X PUT "<PORTAL_URL>/api/bugs/42/files?name=bildschirmfoto.png" -H "X-Api-Key: <API_KEY>" -H "Content-Type: image/png" --data-binary "@bildschirmfoto.png"
 
-# Verbindungscode abfragen (ohne Schluessel)
+# Check a connect code (no key needed)
 curl.exe "<PORTAL_URL>/api/game/link?code=0123456789abcdef0123456789abcdef"
 ```
 
-Das gilt für Windows PowerShell 5.1. In PowerShell 7.3 und neuer, in bash und auf macOS/Linux die Backslashes weglassen: `'{"title":...}'`. In der Eingabeaufforderung (cmd) schreibt man `"{\"title\":...}"`.
+This applies to Windows PowerShell 5.1. In PowerShell 7.3 and newer, in bash and on macOS/Linux, leave out the backslashes: `'{"title":...}'`. In the Command Prompt (cmd) you write `"{\"title\":...}"`.
 
-## Einbauen lassen per Prompt
+## Having it built in with a prompt
 
-Den passenden Auftrag kopieren, `<PORTAL_URL>` und `<API_KEY>` ersetzen (das Portal zeigt die Aufträge schon ausgefüllt an) und
-in Claude Code oder Codex im Ordner des Spiels einfügen. Den Schlüssel braucht es nur für die Probemeldung; im Spiel selbst
-verbindet sich jeder Spieler über den Browser.
+Copy the matching prompt, replace `<PORTAL_URL>` and `<API_KEY>` (the portal shows the prompts already filled in) and
+paste it into Claude Code or Codex in the game's folder. The key is only needed for the test report; in the game itself
+every player connects through the browser.
 
 ### Unreal Engine 5
 
 ```text
-Bau in dieses Unreal-Engine-Projekt (UE5, C++) eine Meldefunktion für unser Entwicklerportal «Gildwerk» ein. Portal-Adresse: <PORTAL_URL>
+Build a reporting feature for our portal "Gildwerk" into this Unreal Engine project (UE5, C++). Portal address: <PORTAL_URL>
 
-Ziel: F8 im Spiel macht ein Bildschirmfoto und öffnet ein kleines Fenster, in dem man einen Bug oder eine Idee meldet. Ist das Spiel noch nicht verbunden, führt F8 zuerst durch das Verbinden im Browser. Abstürze der letzten Sitzung (Saved/Crashes/*/CrashContext.runtime-xml) gehen beim nächsten Start mit Absturz-Kennung ans Portal.
+Goal: F8 in the game takes a screenshot and opens a small window in which you report a bug or an idea. If the game is not connected yet, F8 first walks through connecting in the browser. Crashes of the last session (Saved/Crashes/*/CrashContext.runtime-xml) are sent to the portal with a crash signature on the next start.
 
-Vorlage: Liegen dir die Dateien integrations/unreal/GildwerkReport.h und .cpp aus dem Gildwerk-Repo vor, übernimm sie als UGameInstanceSubsystem ins Spielmodul (API-Makro des Moduls ergänzen), sonst schreib sie nach dieser Beschreibung neu. In der Build.cs die Module HTTP, Json, JsonUtilities, Slate, SlateCore, InputCore und ImageCore ergänzen. Einstellungen in Config/DefaultGame.ini, Abschnitt [Gildwerk]: PortalUrl="<PORTAL_URL>" (mit Anführungszeichen, sonst liest Unreal // als Kommentar und behält nur https:), BuildLabel, Hotkey=F8, AutoSendCrashes=False. Danach das Projekt kompilieren und Fehler beheben.
+Template: if you have the files integrations/unreal/GildwerkReport.h and .cpp from the Gildwerk repo, adopt them as a UGameInstanceSubsystem in the game module (add the module's API macro); otherwise write them anew from this description. Add the modules HTTP, Json, JsonUtilities, Slate, SlateCore, InputCore and ImageCore in the Build.cs. Settings in Config/DefaultGame.ini, section [Gildwerk]: PortalUrl="<PORTAL_URL>" (with quotes, otherwise Unreal reads // as a comment and keeps only https:), BuildLabel, Hotkey=F8, AutoSendCrashes=False. Then compile the project and fix the errors.
 
-Schnittstelle des Portals (Basis <PORTAL_URL>/api/, Kopfzeile «X-Api-Key: <Schlüssel>» bei POST und PUT):
-- POST game/report, JSON: title (3–160 Zeichen, Pflicht), description (bis 7000), steps, build (Name eines Builds im Portal, leer = neuster), severity (blocker|hoch|mittel|niedrig), area, system (Systemangaben, mehrzeilig, bis 2000), want="idea" (legt eine Idee statt eines Bugs an), kind="crash" + signature (bis 80 Zeichen) für Absturzberichte: gleiche Kennung = derselbe Bug, ein erledigter wird wieder geöffnet. Bei Abstürzen description höchstens 3000 Zeichen. Zu lange Felder werden mit Fehler 400 abgelehnt, also vorher kürzen. Antwort {id, known, reopened?, idea?, url?}.
-- PUT bugs/<id>/files?name=<Dateiname>, roher Inhalt, Content-Type image/png|image/jpeg|image/webp|image/gif|text/plain, höchstens 12 MB: Bildschirmfoto oder Protokoll an den Bug hängen (nur wenn known nicht true ist; Ideen nehmen keine Anhänge).
-- Verbinden ohne Schlüssel-Tippen: Das Spiel erzeugt einen zufälligen Hex-Code (32 Zeichen), öffnet im Browser <PORTAL_URL>/#/verbinden/<code>, der angemeldete Mensch bestätigt dort, das Spiel fragt alle 2 Sekunden GET game/link?code=<code> ab (ohne Schlüssel) bis {ready:true, key, name} und speichert key lokal beim Spieler. Bei 401/403 den Schlüssel löschen und neu verbinden lassen.
-- Das Konto braucht im Portal die Seite «Bugs» mit Schreibrecht.
+Portal API (base <PORTAL_URL>/api/, header "X-Api-Key: <key>" for POST and PUT):
+- POST game/report, JSON: title (3–160 characters, required), description (up to 7000), steps, build (name of a build in the portal, empty = latest), severity (blocker|hoch|mittel|niedrig, i.e. blocker/high/medium/low), area, system (system information, several lines, up to 2000), want="idea" (creates an idea instead of a bug), kind="crash" + signature (up to 80 characters) for crash reports: the same signature = the same bug, a closed one is reopened. For crashes, description at most 3000 characters. Fields that are too long are rejected with error 400, so shorten them first. Answer {id, known, reopened?, idea?, url?}.
+- PUT bugs/<id>/files?name=<file name>, raw body, Content-Type image/png|image/jpeg|image/webp|image/gif|text/plain, at most 12 MB: attach a screenshot or log to the bug (only if known is not true; ideas take no attachments).
+- Connecting without typing a key: the game creates a random hex code (32 characters), opens <PORTAL_URL>/#/verbinden/<code> in the browser, the signed-in person confirms there, and the game polls GET game/link?code=<code> every 2 seconds (without a key) until {ready:true, key, name}, then stores the key locally on the player's machine. On 401/403 delete the key and let the player connect again.
+- The account needs the page "Bugs" with write access in the portal.
 
-Regeln: Den Schlüssel <API_KEY> nur zum Testen verwenden (z. B. als Startparameter oder Umgebungsvariable), nie in den Quelltext, in Konfigurationsdateien im Repo oder in einen ausgelieferten Build schreiben. Automatische Absturzberichte nur mit Einwilligung des Spielers (Schalter, standardmässig aus). Keine Benutzernamen oder Benutzerpfade mitschicken. Zum Schluss: kurz erklären, was ich im Editor einstellen muss, und mit dem Testschlüssel eine Probemeldung «Probe aus dem Spiel» schicken, falls das geht.
+Rules: use the key <API_KEY> only for testing (for example as a launch parameter or environment variable); never write it into the source code, into configuration files in the repo or into a shipped build. Automatic crash reports only with the player's consent (a switch, off by default). Do not send user names or user paths. At the end: briefly explain what I have to set in the editor and, if possible, send a test report "Test from the game" with the test key.
 ```
 
 ### Unity
 
 ```text
-Bau in dieses Unity-Projekt eine Meldefunktion für unser Entwicklerportal «Gildwerk» ein. Portal-Adresse: <PORTAL_URL>
+Build a reporting feature for our portal "Gildwerk" into this Unity project. Portal address: <PORTAL_URL>
 
-Ziel: F8 im Spiel macht ein Bildschirmfoto (ScreenCapture) und öffnet ein kleines Fenster, in dem man einen Bug oder eine Idee meldet. Ist das Spiel noch nicht verbunden, führt F8 zuerst durch das Verbinden im Browser. Unbehandelte Ausnahmen (Application.logMessageReceived, LogType.Exception) gehen mit Kennung als Absturz ans Portal, wenn der Spieler das erlaubt hat.
+Goal: F8 in the game takes a screenshot (ScreenCapture) and opens a small window in which you report a bug or an idea. If the game is not connected yet, F8 first walks through connecting in the browser. Unhandled exceptions (Application.logMessageReceived, LogType.Exception) are sent to the portal as a crash with a signature if the player has allowed it.
 
-Vorlage: Liegt dir integrations/unity/GildwerkReport.cs aus dem Gildwerk-Repo vor, übernimm sie (Assets/Scripts/), sonst schreib sie nach dieser Beschreibung neu (MonoBehaviour, UnityWebRequest, DontDestroyOnLoad). Setz die Komponente auf ein Objekt in der ersten Szene und trag portalUrl=<PORTAL_URL> ein. Nutzt das Projekt das neue Input System, die Taste damit abfragen. Gibt es schon eine eigene Oberfläche (UI Toolkit/uGUI), das Fenster dort einfügen statt OnGUI.
+Template: if you have integrations/unity/GildwerkReport.cs from the Gildwerk repo, adopt it (Assets/Scripts/); otherwise write it anew from this description (MonoBehaviour, UnityWebRequest, DontDestroyOnLoad). Put the component on an object in the first scene and enter portalUrl=<PORTAL_URL>. If the project uses the new Input System, read the key with it. If there is already a UI of its own (UI Toolkit/uGUI), add the window there instead of OnGUI.
 
-Schnittstelle des Portals (Basis <PORTAL_URL>/api/, Kopfzeile «X-Api-Key: <Schlüssel>» bei POST und PUT):
-- POST game/report, JSON: title (3–160 Zeichen, Pflicht), description (bis 7000), steps, build (Name eines Builds im Portal, leer = neuster), severity (blocker|hoch|mittel|niedrig), area, system (Systemangaben, mehrzeilig, bis 2000), want="idea" (legt eine Idee statt eines Bugs an), kind="crash" + signature (bis 80 Zeichen) für Absturzberichte: gleiche Kennung = derselbe Bug, ein erledigter wird wieder geöffnet. Bei Abstürzen description höchstens 3000 Zeichen. Zu lange Felder werden mit Fehler 400 abgelehnt, also vorher kürzen. Antwort {id, known, reopened?, idea?, url?}.
-- PUT bugs/<id>/files?name=<Dateiname>, roher Inhalt, Content-Type image/png|image/jpeg|image/webp|image/gif|text/plain, höchstens 12 MB: Bildschirmfoto oder Protokoll an den Bug hängen (nur wenn known nicht true ist; Ideen nehmen keine Anhänge).
-- Verbinden ohne Schlüssel-Tippen: Das Spiel erzeugt einen zufälligen Hex-Code (32 Zeichen), öffnet im Browser <PORTAL_URL>/#/verbinden/<code>, der angemeldete Mensch bestätigt dort, das Spiel fragt alle 2 Sekunden GET game/link?code=<code> ab (ohne Schlüssel) bis {ready:true, key, name} und speichert key lokal beim Spieler. Bei 401/403 den Schlüssel löschen und neu verbinden lassen.
-- Das Konto braucht im Portal die Seite «Bugs» mit Schreibrecht.
+Portal API (base <PORTAL_URL>/api/, header "X-Api-Key: <key>" for POST and PUT):
+- POST game/report, JSON: title (3–160 characters, required), description (up to 7000), steps, build (name of a build in the portal, empty = latest), severity (blocker|hoch|mittel|niedrig, i.e. blocker/high/medium/low), area, system (system information, several lines, up to 2000), want="idea" (creates an idea instead of a bug), kind="crash" + signature (up to 80 characters) for crash reports: the same signature = the same bug, a closed one is reopened. For crashes, description at most 3000 characters. Fields that are too long are rejected with error 400, so shorten them first. Answer {id, known, reopened?, idea?, url?}.
+- PUT bugs/<id>/files?name=<file name>, raw body, Content-Type image/png|image/jpeg|image/webp|image/gif|text/plain, at most 12 MB: attach a screenshot or log to the bug (only if known is not true; ideas take no attachments).
+- Connecting without typing a key: the game creates a random hex code (32 characters), opens <PORTAL_URL>/#/verbinden/<code> in the browser, the signed-in person confirms there, and the game polls GET game/link?code=<code> every 2 seconds (without a key) until {ready:true, key, name}, then stores the key locally on the player's machine. On 401/403 delete the key and let the player connect again.
+- The account needs the page "Bugs" with write access in the portal.
 
-Regeln: Den Schlüssel <API_KEY> nur zum Testen verwenden (z. B. als Startparameter oder Umgebungsvariable), nie in den Quelltext, in Konfigurationsdateien im Repo oder in einen ausgelieferten Build schreiben. Automatische Absturzberichte nur mit Einwilligung des Spielers (Schalter, standardmässig aus). Keine Benutzernamen oder Benutzerpfade mitschicken. Zum Schluss: kurz erklären, was ich im Editor einstellen muss, und mit dem Testschlüssel eine Probemeldung «Probe aus dem Spiel» schicken, falls das geht.
+Rules: use the key <API_KEY> only for testing (for example as a launch parameter or environment variable); never write it into the source code, into configuration files in the repo or into a shipped build. Automatic crash reports only with the player's consent (a switch, off by default). Do not send user names or user paths. At the end: briefly explain what I have to set in the editor and, if possible, send a test report "Test from the game" with the test key.
 ```
 
 ### Godot 4
 
 ```text
-Bau in dieses Godot-4-Projekt eine Meldefunktion für unser Entwicklerportal «Gildwerk» ein. Portal-Adresse: <PORTAL_URL>
+Build a reporting feature for our portal "Gildwerk" into this Godot 4 project. Portal address: <PORTAL_URL>
 
-Ziel: F8 im Spiel macht ein Bildschirmfoto des Viewports und öffnet ein kleines Fenster, in dem man einen Bug oder eine Idee meldet. Ist das Spiel noch nicht verbunden, führt F8 zuerst durch das Verbinden im Browser. Fehler lassen sich mit Kennung als Absturz melden (ab Godot 4.5 automatisch über einen eigenen Logger), wenn der Spieler das erlaubt hat.
+Goal: F8 in the game takes a screenshot of the viewport and opens a small window in which you report a bug or an idea. If the game is not connected yet, F8 first walks through connecting in the browser. Errors can be reported as a crash with a signature (from Godot 4.5 automatically through a logger of its own) if the player has allowed it.
 
-Vorlage: Liegt dir integrations/godot/gildwerk_report.gd aus dem Gildwerk-Repo vor, übernimm sie, sonst schreib sie nach dieser Beschreibung neu (HTTPRequest, ConfigFile in user://). Als Autoload «GildwerkReport» eintragen und portal_url=<PORTAL_URL> setzen. Ist das Projekt C#-basiert, trotzdem GDScript für dieses Autoload verwenden.
+Template: if you have integrations/godot/gildwerk_report.gd from the Gildwerk repo, adopt it; otherwise write it anew from this description (HTTPRequest, ConfigFile in user://). Register it as the autoload "GildwerkReport" and set portal_url=<PORTAL_URL>. If the project is based on C#, still use GDScript for this autoload.
 
-Schnittstelle des Portals (Basis <PORTAL_URL>/api/, Kopfzeile «X-Api-Key: <Schlüssel>» bei POST und PUT):
-- POST game/report, JSON: title (3–160 Zeichen, Pflicht), description (bis 7000), steps, build (Name eines Builds im Portal, leer = neuster), severity (blocker|hoch|mittel|niedrig), area, system (Systemangaben, mehrzeilig, bis 2000), want="idea" (legt eine Idee statt eines Bugs an), kind="crash" + signature (bis 80 Zeichen) für Absturzberichte: gleiche Kennung = derselbe Bug, ein erledigter wird wieder geöffnet. Bei Abstürzen description höchstens 3000 Zeichen. Zu lange Felder werden mit Fehler 400 abgelehnt, also vorher kürzen. Antwort {id, known, reopened?, idea?, url?}.
-- PUT bugs/<id>/files?name=<Dateiname>, roher Inhalt, Content-Type image/png|image/jpeg|image/webp|image/gif|text/plain, höchstens 12 MB: Bildschirmfoto oder Protokoll an den Bug hängen (nur wenn known nicht true ist; Ideen nehmen keine Anhänge).
-- Verbinden ohne Schlüssel-Tippen: Das Spiel erzeugt einen zufälligen Hex-Code (32 Zeichen), öffnet im Browser <PORTAL_URL>/#/verbinden/<code>, der angemeldete Mensch bestätigt dort, das Spiel fragt alle 2 Sekunden GET game/link?code=<code> ab (ohne Schlüssel) bis {ready:true, key, name} und speichert key lokal beim Spieler. Bei 401/403 den Schlüssel löschen und neu verbinden lassen.
-- Das Konto braucht im Portal die Seite «Bugs» mit Schreibrecht.
+Portal API (base <PORTAL_URL>/api/, header "X-Api-Key: <key>" for POST and PUT):
+- POST game/report, JSON: title (3–160 characters, required), description (up to 7000), steps, build (name of a build in the portal, empty = latest), severity (blocker|hoch|mittel|niedrig, i.e. blocker/high/medium/low), area, system (system information, several lines, up to 2000), want="idea" (creates an idea instead of a bug), kind="crash" + signature (up to 80 characters) for crash reports: the same signature = the same bug, a closed one is reopened. For crashes, description at most 3000 characters. Fields that are too long are rejected with error 400, so shorten them first. Answer {id, known, reopened?, idea?, url?}.
+- PUT bugs/<id>/files?name=<file name>, raw body, Content-Type image/png|image/jpeg|image/webp|image/gif|text/plain, at most 12 MB: attach a screenshot or log to the bug (only if known is not true; ideas take no attachments).
+- Connecting without typing a key: the game creates a random hex code (32 characters), opens <PORTAL_URL>/#/verbinden/<code> in the browser, the signed-in person confirms there, and the game polls GET game/link?code=<code> every 2 seconds (without a key) until {ready:true, key, name}, then stores the key locally on the player's machine. On 401/403 delete the key and let the player connect again.
+- The account needs the page "Bugs" with write access in the portal.
 
-Regeln: Den Schlüssel <API_KEY> nur zum Testen verwenden (z. B. als Startparameter oder Umgebungsvariable), nie in den Quelltext, in Konfigurationsdateien im Repo oder in einen ausgelieferten Build schreiben. Automatische Absturzberichte nur mit Einwilligung des Spielers (Schalter, standardmässig aus). Keine Benutzernamen oder Benutzerpfade mitschicken. Zum Schluss: kurz erklären, was ich im Editor einstellen muss, und mit dem Testschlüssel eine Probemeldung «Probe aus dem Spiel» schicken, falls das geht.
+Rules: use the key <API_KEY> only for testing (for example as a launch parameter or environment variable); never write it into the source code, into configuration files in the repo or into a shipped build. Automatic crash reports only with the player's consent (a switch, off by default). Do not send user names or user paths. At the end: briefly explain what I have to set in the editor and, if possible, send a test report "Test from the game" with the test key.
 ```
 
-### Andere Engine
+### Other engine
 
 ```text
-Bau in dieses Spiel (Engine/Sprache: bitte selbst aus dem Projekt erkennen) eine Meldefunktion für unser Entwicklerportal «Gildwerk» ein. Portal-Adresse: <PORTAL_URL>
+Build a reporting feature for our portal "Gildwerk" into this game (engine/language: please work it out from the project). Portal address: <PORTAL_URL>
 
-Ziel: Eine Taste (F8) macht ein Bildschirmfoto und öffnet ein kleines Fenster, in dem man einen Bug oder eine Idee meldet (Titel, Beschreibung, Häkchen «Idee», Häkchen «Bildschirmfoto und Protokoll mitschicken»). Ist das Spiel noch nicht verbunden, führt die Taste zuerst durch das Verbinden im Browser. Abstürze oder unbehandelte Fehler gehen mit einer Kennung ans Portal (MD5 aus Fehlermeldung und den obersten drei Zeilen der Aufrufliste, ohne Ziffern und Leerzeichen), wenn der Spieler das erlaubt hat. Systemangaben (Build, Betriebssystem, Prozessor, Grafikkarte, Auflösung) ins Feld system. Die Vorlagen für Unreal, Unity und Godot im Ordner integrations/ des Gildwerk-Repos zeigen den Ablauf.
+Goal: a key (F8) takes a screenshot and opens a small window in which you report a bug or an idea (title, description, tick box "idea", tick box "send screenshot and log"). If the game is not connected yet, the key first walks through connecting in the browser. Crashes or unhandled errors are sent to the portal with a signature (MD5 of the error message and the top three lines of the call stack, without digits and spaces) if the player has allowed it. System information (build, operating system, processor, graphics card, resolution) goes into the field system. The templates for Unreal, Unity and Godot in the folder integrations/ of the Gildwerk repo show the flow.
 
-Schnittstelle des Portals (Basis <PORTAL_URL>/api/, Kopfzeile «X-Api-Key: <Schlüssel>» bei POST und PUT):
-- POST game/report, JSON: title (3–160 Zeichen, Pflicht), description (bis 7000), steps, build (Name eines Builds im Portal, leer = neuster), severity (blocker|hoch|mittel|niedrig), area, system (Systemangaben, mehrzeilig, bis 2000), want="idea" (legt eine Idee statt eines Bugs an), kind="crash" + signature (bis 80 Zeichen) für Absturzberichte: gleiche Kennung = derselbe Bug, ein erledigter wird wieder geöffnet. Bei Abstürzen description höchstens 3000 Zeichen. Zu lange Felder werden mit Fehler 400 abgelehnt, also vorher kürzen. Antwort {id, known, reopened?, idea?, url?}.
-- PUT bugs/<id>/files?name=<Dateiname>, roher Inhalt, Content-Type image/png|image/jpeg|image/webp|image/gif|text/plain, höchstens 12 MB: Bildschirmfoto oder Protokoll an den Bug hängen (nur wenn known nicht true ist; Ideen nehmen keine Anhänge).
-- Verbinden ohne Schlüssel-Tippen: Das Spiel erzeugt einen zufälligen Hex-Code (32 Zeichen), öffnet im Browser <PORTAL_URL>/#/verbinden/<code>, der angemeldete Mensch bestätigt dort, das Spiel fragt alle 2 Sekunden GET game/link?code=<code> ab (ohne Schlüssel) bis {ready:true, key, name} und speichert key lokal beim Spieler. Bei 401/403 den Schlüssel löschen und neu verbinden lassen.
-- Das Konto braucht im Portal die Seite «Bugs» mit Schreibrecht.
+Portal API (base <PORTAL_URL>/api/, header "X-Api-Key: <key>" for POST and PUT):
+- POST game/report, JSON: title (3–160 characters, required), description (up to 7000), steps, build (name of a build in the portal, empty = latest), severity (blocker|hoch|mittel|niedrig, i.e. blocker/high/medium/low), area, system (system information, several lines, up to 2000), want="idea" (creates an idea instead of a bug), kind="crash" + signature (up to 80 characters) for crash reports: the same signature = the same bug, a closed one is reopened. For crashes, description at most 3000 characters. Fields that are too long are rejected with error 400, so shorten them first. Answer {id, known, reopened?, idea?, url?}.
+- PUT bugs/<id>/files?name=<file name>, raw body, Content-Type image/png|image/jpeg|image/webp|image/gif|text/plain, at most 12 MB: attach a screenshot or log to the bug (only if known is not true; ideas take no attachments).
+- Connecting without typing a key: the game creates a random hex code (32 characters), opens <PORTAL_URL>/#/verbinden/<code> in the browser, the signed-in person confirms there, and the game polls GET game/link?code=<code> every 2 seconds (without a key) until {ready:true, key, name}, then stores the key locally on the player's machine. On 401/403 delete the key and let the player connect again.
+- The account needs the page "Bugs" with write access in the portal.
 
-Regeln: Den Schlüssel <API_KEY> nur zum Testen verwenden (z. B. als Startparameter oder Umgebungsvariable), nie in den Quelltext, in Konfigurationsdateien im Repo oder in einen ausgelieferten Build schreiben. Automatische Absturzberichte nur mit Einwilligung des Spielers (Schalter, standardmässig aus). Keine Benutzernamen oder Benutzerpfade mitschicken. Zum Schluss: kurz erklären, was ich im Editor einstellen muss, und mit dem Testschlüssel eine Probemeldung «Probe aus dem Spiel» schicken, falls das geht.
+Rules: use the key <API_KEY> only for testing (for example as a launch parameter or environment variable); never write it into the source code, into configuration files in the repo or into a shipped build. Automatic crash reports only with the player's consent (a switch, off by default). Do not send user names or user paths. At the end: briefly explain what I have to set in the editor and, if possible, send a test report "Test from the game" with the test key.
 ```
 
 <!-- gw-statistik2 -->
-## Spielzeit messen (Telemetrie)
+## Measuring play time (telemetry)
 
-Neben der Meldefunktion gibt es für jede Engine einen zweiten Baustein, der Sitzungen, Spielzeit, Builds, Plattformen und
-Abstürze meldet: `unreal/GildwerkTelemetry.h/.cpp`, `unity/GildwerkTelemetry.cs`, `godot/gildwerk_telemetry.gd` und für eigene
-Engines `generic/gildwerk_telemetry.py`. Anleitung: `TELEMETRIE.md` (Deutsch) und `TELEMETRY.md` (English).
+Besides the reporting feature, there is a second module for every engine that reports sessions, play time, builds, platforms and
+crashes: `unreal/GildwerkTelemetry.h/.cpp`, `unity/GildwerkTelemetry.cs`, `godot/gildwerk_telemetry.gd` and, for your own
+engines, `generic/gildwerk_telemetry.py`. Guide: [`TELEMETRY.md`](TELEMETRY.md) (English) and [`TELEMETRIE.md`](TELEMETRIE.md) (Deutsch).

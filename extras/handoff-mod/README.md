@@ -1,9 +1,44 @@
-# Handoff-Mod für Claude Code
+# Handoff mod for Claude Code
+
+Saves tokens in long chats: Claude writes a short handover (`HANDOFF.md`),
+the chat is cleared, and the fresh chat continues from the handover.
+
+## Install
+
+1. Unpack this folder and put it in a fixed place (e.g. `Documents\handoff-mod`).
+2. In the terminal, with the path to this folder:
+
+       claude plugin marketplace add "C:\Path\to\handoff-mod"
+       claude plugin install handoff@handoff-mod
+
+3. Restart Claude Code or the Claude app.
+
+## Use
+
+A line appears above the input field:
+
+    Handoff: 31% (310k)  [Save only]  [Save & clear]  [Pick up (3h ago)]
+
+- **Number:** how full the chat is. Yellow from 50 % or 200'000 tokens, red from 75 % or 400'000.
+- **Save only:** writes `HANDOFF.md` to the project folder; the chat stays.
+- **Save & clear:** writes `HANDOFF.md` and then clears the chat on its own.
+- **Pick up:** appears only when a `HANDOFF.md` exists, and continues the work with it.
+
+The previous handover is kept as `HANDOFF.prev.md` each time.
+The same works by command: `/handover [note]` and `/pickup [note]`.
+
+The mod runs only locally and sends nothing to the network.
+
+---
+
+## Deutsch
+
+### Handoff-Mod für Claude Code
 
 Spart Tokens in langen Chats: Claude schreibt eine kurze Übergabe (`HANDOFF.md`),
 der Chat wird geleert, und im frischen Chat geht es mit der Übergabe weiter.
 
-## Installieren
+#### Installieren
 
 1. Diesen Ordner entpacken und an einen festen Ort legen (z. B. `Dokumente\handoff-mod`).
 2. Im Terminal, mit dem Pfad zu diesem Ordner:
@@ -13,7 +48,7 @@ der Chat wird geleert, und im frischen Chat geht es mit der Übergabe weiter.
 
 3. Claude Code bzw. die Claude-App neu starten.
 
-## Benutzen
+#### Benutzen
 
 Über dem Eingabefeld erscheint eine Zeile:
 

@@ -7846,9 +7846,9 @@ def integration_zip(engine):
         for fn in sorted(os.listdir(base)):
             if os.path.isfile(os.path.join(base, fn)):
                 z.write(os.path.join(base, fn), "Gildwerk-%s/%s" % (engine, fn))
-        readme = os.path.join(INTEGRATIONS, "README.md")
-        if os.path.isfile(readme):
-            z.write(readme, "Gildwerk-%s/README.md" % engine)
+        for readme in ("README.md", "README.de.md"):  # Englisch zuerst, Deutsch daneben
+            if os.path.isfile(os.path.join(INTEGRATIONS, readme)):
+                z.write(os.path.join(INTEGRATIONS, readme), "Gildwerk-%s/%s" % (engine, readme))
         for extra in ("TELEMETRIE.md", "TELEMETRY.md"):  # <gw-statistik2:zip> Anleitung zur Spielzeit-Messung
             if os.path.isfile(os.path.join(INTEGRATIONS, extra)):
                 z.write(os.path.join(INTEGRATIONS, extra), "Gildwerk-%s/%s" % (engine, extra))
