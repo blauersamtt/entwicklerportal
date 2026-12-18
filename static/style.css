@@ -3025,11 +3025,12 @@ html[data-theme] .gw-r5-host .seg button.on { background: var(--btn); color: var
 .tk-body p { margin: 0 0 10px; }
 .tk-body > :last-child { margin-bottom: 0; }
 .tk-hint { font: 600 11px var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--low); margin-bottom: 8px; }
-.tk-opts { display: flex; flex-direction: column; gap: 8px; }
-.tk .tk-opt, [data-theme="light"] .tk .tk-opt { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 12px 14px; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2) !important; color: var(--text); font: 400 15px/1.4 var(--body); letter-spacing: 0; text-transform: none; clip-path: none; box-shadow: none; cursor: pointer; transition: border-color .15s, background .15s; }
+.tk-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.tk .tk-opt > span:last-child { flex: 1; }
+.tk .tk-opt, [data-theme="light"] .tk .tk-opt { display: flex; gap: 12px; align-items: center; justify-content: flex-start; min-height: 0; width: 100%; text-align: left; padding: 12px 14px; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2) !important; color: var(--text); font: 400 15px/1.4 var(--body); letter-spacing: 0; text-transform: none; clip-path: none; box-shadow: none; cursor: pointer; transition: border-color .15s, background .15s; }
 .tk .tk-opt:hover { border-color: var(--steel-hi); }
 .tk .tk-opt.on, [data-theme="light"] .tk .tk-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel2)) !important; }
-.tk-box { width: 20px; height: 20px; flex: none; margin-top: 1px; border: 2px solid var(--steel-hi); border-radius: 50%; display: grid; place-items: center; color: var(--on-accent); }
+.tk-box { width: 20px; height: 20px; flex: none; margin-top: 0; border: 2px solid var(--steel-hi); border-radius: 50%; display: grid; place-items: center; color: var(--on-accent); }
 .tk-opt.multi .tk-box { border-radius: 5px; }
 .tk-opt.on .tk-box { background: var(--accent); border-color: var(--accent); }
 [data-theme="light"] .tk-opt.on .tk-box { color: #fff; }
