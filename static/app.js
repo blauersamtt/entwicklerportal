@@ -3089,13 +3089,13 @@
   }
   // Kurze Erklärung «So kommen Assets ins Portal», zuklappbar (Zustand bleibt im Browser).
   function gwaHow(d, reload) {
-    let open = !d.items.length;
-    try { const s = localStorage.getItem('gwa-how'); if (s) open = s === '1'; } catch (e) { /* privat */ }
+    let open = false;  // standardmässig zu; der Browser merkt sich, wenn du sie aufklappst
+    try { const s = localStorage.getItem('gwa-how2'); if (s) open = s === '1'; } catch (e) { /* privat */ }
     const base = location.origin + location.pathname.replace(/[^/]*$/, '');
     const code = (txt) => h('code', { class: 'gwa-code' }, txt);
     const lim = d.limits;
     const way = (n, title, ...body) => h('li', {}, h('b', {}, n + '. ' + title), h('div', { class: 'small' }, body));
-    const box = h('details', { class: 'card gwa-how', open: open || null, ontoggle: () => { try { localStorage.setItem('gwa-how', box.open ? '1' : '0'); } catch (e) { /* privat */ } } },
+    const box = h('details', { class: 'card gwa-how', open: open || null, ontoggle: () => { try { localStorage.setItem('gwa-how2', box.open ? '1' : '0'); } catch (e) { /* privat */ } } },
       h('summary', {}, h('b', {}, T('So kommen Assets ins Portal')), h('span', { class: 'muted small' }, T(' – vier Wege, alle landen in derselben Liste mit Fassungen'))),
       h('ol', { class: 'gwa-ways' },
         way(1, T('Im Browser'), T('Dateien unten ins Feld ziehen oder anklicken und auswählen, auch mehrere oder ganze Ordner. Bilder und Töne zeigen eine Vorschau. Eine Datei mit gleichem Namen wird eine neue Fassung, kein Doppel.')),
@@ -6257,7 +6257,7 @@
     const tree = (node, prefix) => [
       Object.keys(node.dirs).sort((x, y) => x.localeCompare(y)).map((name) => {
         const full = prefix + name + '/';
-        return h('details', { class: 'ctree-dir', open: path.startsWith(full) ? true : null },
+        return h('details', { class: 'ctree-dir', open: want && path.startsWith(full) ? true : null },  // zu, ausser bei ausdrücklich gewählter Datei
           h('summary', {}, h('span', { class: 'cx-chev' }, icon('chevR')), h('span', { class: 'cx-fo' }, icon('folder')), h('span', { class: 'ctree-name' }, name), h('span', { class: 'ctree-n' }, count(node.dirs[name]))),
           h('div', { class: 'ctree-kids' }, tree(node.dirs[name], full)));
       }),

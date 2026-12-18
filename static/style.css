@@ -3347,7 +3347,7 @@ ul.tp .seg button.tp-bad.on { background: var(--bad); border-color: var(--bad); 
 label.check { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; font-size: 14px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 label.check input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; padding: 0; accent-color: var(--accent); }
 /* Leistungsheft und andere Dokumente: Text fuellt die Spalte ganz aus (Blocksatz bleibt) */
-html[data-theme] .doc { max-width: none; }
+html .doc, html .typed .doc, html[data-theme] .doc { max-width: none; }
 /* Aufklappliste von Auswahlfeldern: Farben des Portals statt Systemblau */
 select option, select optgroup { background: var(--panel); color: var(--text); font: 14.5px var(--body); padding: 6px 10px; }
 select option:checked { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); color: var(--text); }
@@ -3361,4 +3361,4 @@ select option:disabled { color: var(--low); }
   select::picker-icon { color: var(--mid); }
 }
 /* Beschreibungen und Kommentare (Bugs, Ideen, Aufgaben): ganze Breite der Karte */
-html[data-theme] .rich, html[data-theme] .tk-body { max-width: none; }
+html .rich, html .tk-body, html[data-theme] .rich, html[data-theme] .tk-body { max-width: none; }

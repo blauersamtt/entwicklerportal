@@ -13,7 +13,7 @@ Dateibaum und jede Datei mit Zeilennummern – ohne Programmierwerkzeug.
 ## Einen Code-Stand ansehen
 
 1. **Code** öffnen und oben einen Stand wählen.
-2. Links im **Dateibaum** eine Datei anklicken.
+2. Links im **Dateibaum** eine Datei anklicken. Die Ordner sind zuerst zugeklappt; ein Klick öffnet sie.
 3. Die Datei erscheint rechts als Reiter mit Zeilennummern und **Syntaxfarben** (C++, C#, Python, PowerShell, JavaScript,
    GDScript, JSON, INI u. a.). Jede Datei im Baum hat ein Symbol in der Farbe ihrer Art. Die Leiste unten zeigt Commit,
    Zeilen, Grösse und Sprache. Mit **ZIP** lädst du den ganzen Stand herunter.

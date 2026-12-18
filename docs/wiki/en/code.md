@@ -13,7 +13,7 @@ file tree and every file with line numbers – no programming tool needed.
 ## View a code snapshot
 
 1. Open **Code** and choose a snapshot at the top.
-2. Click a file in the **file tree** on the left.
+2. Click a file in the **file tree** on the left. Folders start collapsed; click one to open it.
 3. The file appears on the right as a tab with line numbers and **syntax colors** (C++, C#, Python, PowerShell, JavaScript,
    GDScript, JSON, INI and more). Every file in the tree has an icon in the color of its type. The bar at the bottom shows commit,
    lines, size and language. With **ZIP** you download the whole snapshot.
