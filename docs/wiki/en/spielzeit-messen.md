@@ -9,6 +9,9 @@ How long is your game tested and played? The portal cannot see this from outside
 For this the developers build a small **module** into the game. The numbers appear under **Statistics › Game**,
 on the [Cockpit](cockpit) and on the [Overview](uebersicht).
 
+If the game does not report sessions yet but already reports finished **matches**, Statistics › Game shows the playtime from those matches
+(per build, per player and per day). Platforms and crashes are added once the module is set up.
+
 ## Setting up
 
 1. Open the [Connection](anbindung) page and expand the step **Set up measuring** (or the step «Set up measuring» in the

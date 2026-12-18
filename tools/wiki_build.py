@@ -16,6 +16,7 @@ Kopf eines Artikels (zwischen zwei Zeilen «---»):
   gegenstueck: bugs           (freiwillig; Vorgabe: gleicher Dateiname in der anderen Sprache)
   quelle: ../../werkzeuge/WERKZEUG-RUNNER.md   (freiwillig: bestehende Anleitung einbinden; Platz im Text mit {{quelle}})
   ersetzt: KI-ANBINDUNG.md    (freiwillig: Links auf diese Repo-Datei fuehren hierher)
+  [Text](feedback:)           Link auf Bugs & Ideen (PHP-Seite <base-url>/feedback/, gehoert zu zerokool.ch)
 
 Zusaetzlich zu gewoehnlichem Markdown:
   ![Bildtext](bild:bugs)      Bild aus docs/wiki/bilder/<sprache>/bugs.webp (sonst .png, sonst die andere Sprache)
@@ -24,7 +25,8 @@ Zusaetzlich zu gewoehnlichem Markdown:
   ?? Frage                    FAQ-Eintrag (Akkordeon); die Antwort sind die folgenden Zeilen bis zur naechsten Frage
 
 Ergebnis: <Ziel>/index.html (Sprachwahl), de/ und en/ (Startseite, Themen, Artikel, Suche), assets/ (CSS, JS, Suchindex,
-Logo aus static/favicon.svg), bilder/, 404.html, sitemap.xml, robots.txt, .htaccess. Alle Links sind relativ; das Wiki
+Logo aus static/favicon.svg), assets/rahmen-de|en.tpl (Kopf/Fuss als Vorlage fuer Bugs & Ideen unter /feedback/),
+bilder/, 404.html, sitemap.xml, robots.txt, .htaccess. Alle Links sind relativ; das Wiki
 laeuft im Unterordner und auf einer eigenen (Sub-)Domain. Hochladen macht dieses Skript bewusst nicht.
 """
 import html
@@ -50,7 +52,8 @@ UI = {
            "start_b": "Erste Schritte", "zoom": "Bild vergrössern", "close": "Schliessen", "copy": "Kopieren", "copied": "Kopiert",
            "skip": "Zum Inhalt springen", "menu": "Artikel in diesem Thema", "glossar": "Glossar", "articles": "Artikel",
            "nf_t": "Seite nicht gefunden", "nf_x": "Diese Seite gibt es nicht (mehr). Vielleicht hilft die Suche oder die Startseite.",
-           "callout": {"tipp": "Tipp", "hinweis": "Hinweis", "warnung": "Achtung"}, "foot": "Hilfe und Anleitungen zu Gildwerk", "results_n": "%d Treffer"},
+           "callout": {"tipp": "Tipp", "hinweis": "Hinweis", "warnung": "Achtung"}, "foot": "Hilfe und Anleitungen zu Gildwerk", "results_n": "%d Treffer",
+           "feedback": "Bugs & Ideen", "feedback_t": "Bugs melden, Ideen vorschlagen und abstimmen"},
     "en": {"home": "Home", "search": "Search", "ph": "Type a question or keyword, e.g. «report a bug»", "ph_small": "Search the wiki …",
            "hero": "How can we help?", "hero_sub": "Guides, answers and explanations for Gildwerk – step by step, no programming knowledge needed.",
            "topics": "Topics", "all": "All %d articles", "faq": "Frequently asked questions", "faq_all": "See all questions", "toc": "On this page",
@@ -60,7 +63,8 @@ UI = {
            "start_b": "Getting started", "zoom": "Enlarge image", "close": "Close", "copy": "Copy", "copied": "Copied",
            "skip": "Skip to content", "menu": "Articles in this topic", "glossar": "Glossary", "articles": "articles",
            "nf_t": "Page not found", "nf_x": "This page does not exist (any more). Try the search or the home page.",
-           "callout": {"tipp": "Tip", "hinweis": "Note", "warnung": "Warning"}, "foot": "Help and guides for Gildwerk", "results_n": "%d results"},
+           "callout": {"tipp": "Tip", "hinweis": "Note", "warnung": "Warning"}, "foot": "Help and guides for Gildwerk", "results_n": "%d results",
+           "feedback": "Bugs & ideas", "feedback_t": "Report bugs, suggest ideas and vote"},
 }
 CALLOUTS = {"TIPP": "tipp", "TIP": "tipp", "HINWEIS": "hinweis", "NOTE": "hinweis", "INFO": "hinweis", "WARNUNG": "warnung", "WARNING": "warnung",
             "ACHTUNG": "warnung", "CAUTION": "warnung"}
@@ -282,6 +286,11 @@ class Renderer:
             if not os.path.exists(os.path.join(BRAND, *chk.split("/"))):
                 self.p.err("%s/%s: Datei der Marke fehlt: %s" % (self.lang, self.slug, rel))
             return "../marke/" + rel, False
+        if t.startswith("feedback:"):  # Bugs & Ideen (PHP-Seite neben dem Wiki): [Text](feedback:) oder [Text](feedback:neu=bug)
+            q = t[9:].lstrip("?")
+            if self.lang == "en":
+                q = (q + "&" if q else "") + "lang=en"
+            return self.ctx["base_url"] + "/feedback/" + ("?" + q if q else ""), False
         if t.startswith("thema:"):
             tid = t[6:]
             if tid not in self.ctx["theme_ids"]:
@@ -558,7 +567,8 @@ def page(ctx, lang, title, body, desc, depth_prefix="../", page_path="", alt_pat
 %(search)s
 <nav class="tnav" aria-label="Wiki">
 <a class="tbtn sbtn" href="suche.html" title="%(search_l)s" aria-label="%(search_l)s">%(search_i)s</a>
-<a class="tn" href="index.html#themen">%(topics)s</a><a class="tn" href="faq.html">FAQ</a><a class="tn hide-s" href="glossar.html">%(glossar)s</a>
+<a class="tn hide-xxs" href="index.html#themen">%(topics)s</a><a class="tn hide-xs" href="faq.html">FAQ</a><a class="tn hide-s" href="glossar.html">%(glossar)s</a>
+<a class="tn fb-nav" href="%(fb_url)s/feedback/%(fb_q)s" title="%(fb_t)s">%(fb)s</a>
 <a class="tbtn lang" href="../%(other)s/%(alt)s" hreflang="%(other)s" title="%(lang_title)s">%(other_up)s</a>
 <button type="button" class="tbtn theme" title="%(theme)s" aria-label="%(theme)s">%(sun)s%(moon)s</button>
 </nav></div></header>
@@ -575,7 +585,19 @@ def page(ctx, lang, title, body, desc, depth_prefix="../", page_path="", alt_pat
 """ % {"lang": lang, "title": esc(title), "desc": esc(desc), "links": links, "p": depth_prefix, "ver": ctx["ver"], "kind": kind, "skip": esc(u["skip"]),
        "logo": logo, "mark_h": ctx["brand_h"][0], "word_h": ctx["brand_h"][1], "mark_f": ctx["brand_f"][0], "word_f": ctx["brand_f"][1], "search": search, "search_l": esc(u["search"]), "search_i": svg_icon(ctx["icons"], "search"), "topics": esc(u["topics"]), "glossar": esc(u["glossar"]), "other": other, "alt": esc(alt),
        "lang_title": esc(u["lang_title"]), "other_up": other.upper(), "theme": esc(u["theme"]), "sun": svg_icon(ctx["icons"], "sun", "ico i-sun"),
-       "moon": svg_icon(ctx["icons"], "moon", "ico i-moon"), "body": body, "foot": esc(u["foot"]), "close": esc(u["close"]), "x": svg_icon(ctx["icons"], "x")}
+       "moon": svg_icon(ctx["icons"], "moon", "ico i-moon"), "body": body, "fb": esc(u["feedback"]), "fb_t": esc(u["feedback_t"]), "fb_q": "?lang=en" if lang == "en" else "", "fb_url": esc(ctx["base_url"]), "foot": esc(u["foot"]), "close": esc(u["close"]), "x": svg_icon(ctx["icons"], "x")}
+
+
+def frame(ctx, lang):
+    """Kopf und Fuss des Wikis als Vorlage fuer Bugs & Ideen (wikigw/feedback/index.php im zerokool-Quellordner).
+    Platzhalter: %%TITEL%%, %%BESCHREIBUNG%%, %%INHALT%%, %%ANDERE%% (Seite in der anderen Sprache), %%KONTO%% (Anmelden/Konto).
+    Die Seite liegt in /feedback/, also neben /de/ und /en/: Links auf Wiki-Seiten bekommen ../<sprache>/ davor."""
+    html_ = page(ctx, lang, "%%TITEL%%", "%%INHALT%%", "%%BESCHREIBUNG%%", alt_path="%%ANDERE%%", kind="feedback", head_search=False)
+    other = UI[lang]["lang_code"]
+    html_ = html_.replace('href="../%s/%%%%ANDERE%%%%"' % other, 'href="%%ANDERE%%"')
+    html_ = re.sub(r'(href|action)="(?!\.\./|https?:|mailto:|#|%%)([^"]*)"', lambda m: '%s="../%s/%s"' % (m.group(1), lang, m.group(2)), html_)
+    html_ = html_.replace('<button type="button" class="tbtn theme"', '%%KONTO%%\n<button type="button" class="tbtn theme"', 1)
+    return html_
 
 
 def theme_title(theme, lang):
@@ -721,6 +743,9 @@ def build(dest, base_url="https://wikigw.zerokool.ch", quiet=False):
         f.write(CSS)
     with open(os.path.join(dest, "assets", "wiki.js"), "w", encoding="utf-8", newline="\n") as f:
         f.write(JS)
+    for lang in LANGS:
+        with open(os.path.join(dest, "assets", "rahmen-%s.tpl" % lang), "w", encoding="utf-8", newline="\n") as f:
+            f.write(frame(ctx, lang))
     # ---- Einstieg, 404, Sitemap, robots, .htaccess
     with open(os.path.join(dest, "index.html"), "w", encoding="utf-8", newline="\n") as f:
         f.write(ROOT_INDEX.replace("%LOGO%", ctx["logo"]))
@@ -841,7 +866,7 @@ input[type=search]:focus { outline: none; border-color: var(--accent-t); box-sha
 .bigsearch input { flex: 1; border: 0; background: transparent; color: var(--text); font: 17px var(--body); padding: 10px 10px 10px 40px; min-width: 0; }
 .bigsearch input:focus { box-shadow: none; }
 .bigsearch:focus-within { border-color: var(--accent-t); box-shadow: 0 0 0 3px var(--accent-ring), var(--shadow); }
-.pop { margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; color: var(--low); font-size: 14px; }
+.pop, .hero .pop { margin: 28px auto 0; max-width: 720px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; color: var(--low); font-size: 14px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line2); border-radius: 999px; padding: 4px 12px; color: var(--mid); background: var(--panel); font-size: 14px; }
 .chip .ico { width: 16px; height: 16px; color: var(--accent-t); }
 .chip:hover { border-color: var(--accent-t); color: var(--text); text-decoration: none; }
@@ -1006,6 +1031,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
   .prose { font-size: 16px; }
   .code pre { font-size: 13px; }
 }
+.tn.fb-nav { white-space: nowrap; }
+@media (max-width: 560px) { .hide-xs { display: none; } }
+@media (max-width: 400px) { .hide-xxs { display: none; } }
 @media (max-width: 420px) { .brand .bt { display: none; } .tn { padding: 6px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .tile { transition: none; } }
 @media print { .top, .side, .toc, .toc-m, .foot, .related, .pn { display: none !important; } .art-grid { display: block; } body { background: #fff; color: #000; } }

@@ -26,6 +26,8 @@ With these you become the first admin.
 After the first admin, the wizard guides you through the whole portal in six steps. Admins see it until they finish
 it or click **Skip the wizard**; the state applies to the whole portal and is stored on the server. Other accounts
 never see it. Open it again: on the [Team](team) page at the top with **Setup wizard** or via the address `#/einrichten`.
+If a portal already has several accounts (e.g. after moving an existing portal over), the wizard counts as done
+and no longer opens by itself.
 
 1. **Language and look**: German or English, light or dark (applies to you), accent colour (applies to everyone).
 2. **Portal**: name, subtitle and logo. Plus the **public address** (`K9_URL`, used in invitations and tool commands),

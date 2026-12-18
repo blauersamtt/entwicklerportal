@@ -6989,6 +6989,26 @@ def st2_game(con, user, admin, q):
             args.append(str(q.get(f))[:80])
     ss = rows(con, "SELECT g.*, u.display_name AS account FROM game_sessions g LEFT JOIN users u ON u.id=g.user_id WHERE " + " AND ".join(where)
               + " ORDER BY g.last_at DESC", tuple(args))
+    source = "sessions"
+    if not ss and not q.get("platform") and not q.get("version"):
+        # Ohne Sitzungsmessung: gemeldete Partien (matches) als Spielzeit zeigen, wie im bisherigen Portal.
+        margs, mwhere = [lo, hi], "substr(m.created_at,1,10)>=? AND substr(m.created_at,1,10)<=?"
+        if q.get("build"):
+            mwhere += " AND m.build=?"
+            margs.append(str(q.get("build"))[:80])
+        for m in rows(con, "SELECT m.*, u.display_name AS account FROM matches m LEFT JOIN users u ON u.id=m.user_id WHERE " + mwhere
+                      + " ORDER BY m.created_at DESC", tuple(margs)):
+            try:
+                md = json.loads(m["data"] or "{}")
+            except ValueError:
+                md = {}
+            pl = md.get("player") if isinstance(md, dict) and isinstance(md.get("player"), str) else ""
+            ss.append({"id": "p%d" % m["id"], "user_id": m["user_id"], "account": m["account"], "player": pl[:80], "day": m["created_at"][:10],
+                       "started_at": m["created_at"], "last_at": m["created_at"], "seconds": int(m["duration"] or 0), "open_seconds": 0,
+                       "state": "beendet", "build": m["build"] or "", "version": "", "platform": "", "engine": "", "crashes": 0, "errors": 0,
+                       "events": 0, "matches": 1, "test": 0})
+        if ss:
+            source = "matches"
     t = parse_ts(now())
     live_since = (t - timedelta(seconds=180)).strftime("%Y-%m-%dT%H:%M:%SZ")
     groups = {g: {} for g in ("build", "platform", "version", "day", "player", "engine")}
@@ -7032,7 +7052,7 @@ def st2_game(con, user, admin, q):
             "versions": order(groups["version"]), "engines": order(groups["engine"]), "days": [groups["day"][k] for k in sorted(groups["day"])],
             "players": order(groups["player"]) if full else [p for p in order(groups["player"]) if p["key"] == me],
             "recent": recent, "events": events, "matches": {"count": ms["n"], "seconds": ms["sec"]}, "crash_reports": crash_bugs["n"] if crash_bugs else 0,
-            "telemetry": get_setting(con, "st2_telemetry", "1") != "0"}
+            "telemetry": get_setting(con, "st2_telemetry", "1") != "0", "source": source}
 
 
 def st2_occurrences(e, lo, hi):
@@ -9324,8 +9344,32 @@ def r3_portal_state():
         return {}
 
 
-def r3_portal_info():
+def r3_portal_known():
+    """Bestehendes Portal (schon mehrere Konten): der Assistent gilt als erledigt und erscheint nicht von selbst."""
     st = r3_portal_state()
+    if st.get("status"):
+        return st
+    try:
+        con = db(core=True)
+        try:
+            n = one(con, "SELECT COUNT(*) AS n FROM users")["n"]
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return st
+    if n > 1:
+        st.update({"status": "fertig", "at": now(), "von": "automatisch (bestehendes Portal)"})
+        try:
+            with LOCK:
+                with open(r3_portal_path(), "w", encoding="utf-8") as f:
+                    json.dump(st, f, ensure_ascii=False)
+        except OSError:
+            pass
+    return st
+
+
+def r3_portal_info():
+    st = r3_portal_known()
     return {"status": st.get("status") or "offen", "schritte": st.get("schritte") or {}, "at": st.get("at"), "von": st.get("von"),
             "url": SITE_URL, "url_gesetzt": bool(os.environ.get("K9_URL")), "host": HOST,
             "nur_lokal": HOST in ("127.0.0.1", "localhost", "::1"), "mail": os.path.isfile(SENDMAIL),

@@ -9007,19 +9007,20 @@ void main() {
     st2Head(main, 'spiel', T('Statistik · Spiel'), T('Spielzeit, Sitzungen, Spieler, Builds, Plattformen und Abstürze – gemeldet vom Spiel über den Spielschlüssel.'), reload,
       [st2Select(T('Alle Builds'), d.builds.map((b) => [b.key === '–' ? '' : b.key, b.key]).filter(([k]) => k), 'build', reload),
         st2Select(T('Alle Plattformen'), d.platforms.map((b) => [b.key === '–' ? '' : b.key, b.key]).filter(([k]) => k), 'platform', reload), testBox], 'spiel', { build: st2.build, platform: st2.platform, test: st2.test ? '1' : '' });
-    const t = d.total;
+    const t = d.total, pm = d.source === 'matches';
     main.append(statsBand([
       { label: T('Spielzeit'), value: t.seconds / 60, fmt: stDur, detail: T('gespielt · offen ') + st2Hours(t.open_seconds), visual: { kind: 'bars', values: d.days.slice(-30).map((x) => x.seconds) } },
-      { label: T('Sitzungen'), value: t.sessions, detail: T('Ø ') + st2Hours(t.avg_seconds) + T(' je Sitzung'), visual: { kind: 'bars', values: d.days.slice(-30).map((x) => x.sessions) } },
+      { label: pm ? T('Partien') : T('Sitzungen'), value: t.sessions, detail: T('Ø ') + st2Hours(t.avg_seconds) + (pm ? T(' je Partie') : T(' je Sitzung')), visual: { kind: 'bars', values: d.days.slice(-30).map((x) => x.sessions) } },
       { label: T('Spieler'), value: t.players, detail: d.full ? (d.players.slice(0, 3).map((p) => p.key).join(' · ') || T('noch keine')) : T('Tester und Spieler') },
       { label: T('Abstürze'), value: t.crashes, cls: t.crashes ? 'bad' : '', detail: stNum(t.crash_rate) + T(' % der Sitzungen · ') + nf(d.crash_reports) + T(' Absturzberichte'), href: '#/bugs' },
       { label: T('Läuft gerade'), value: t.running, detail: T('Meldung in den letzten 3 Minuten') }]));
     if (!d.telemetry) main.append(h('div', { class: 'warn-box' }, T('Die Spiel-Telemetrie ist für dieses Projekt ausgeschaltet. Das Portal speichert keine neuen Sitzungen.')));
-    if (!t.sessions) main.append(h('div', { class: 'card st2-empty' }, h('p', {}, T('Noch keine Sitzungen aus dem Spiel.')),
+    if (pm) main.append(h('div', { class: 'card st2-empty' }, h('p', { class: 'muted small' }, T('Gezeigt werden die vom Spiel gemeldeten Partien. Sobald der Baustein für Sitzungen eingerichtet ist (Anbindung › Messen einrichten), kommen Sitzungen, Plattformen und Abstürze dazu.'))));
+    else if (!t.sessions) main.append(h('div', { class: 'card st2-empty' }, h('p', {}, T('Noch keine Sitzungen aus dem Spiel.')),
       h('p', { class: 'muted small' }, T('Der Baustein für Unreal, Unity oder Godot meldet Start, Herzschlag, Ende und Absturz jeder Sitzung. Einrichten unter Anbindung › Messen einrichten.')),
       h('a', { class: 'btn small primary', href: '#/anbindung' }, T('Messen einrichten'))));
-    const bar = (list) => hbars(list.map((b) => ({ label: b.key, sub: nf(b.sessions) + T(' Sitzungen') + (b.crashes ? T(' · Abstürze ') + nf(b.crashes) : ''), n: b.seconds / 60 })), stDur, T('Noch keine Daten.'));
-    const table = (list, first) => ({ head: [first, T('Sitzungen'), T('Spielzeit'), T('Abstürze'), T('Fehler'), T('Ereignisse')], rows: list.map((b) => [b.key, nf(b.sessions), st2Hours(b.seconds), nf(b.crashes), nf(b.errors), nf(b.events)]) });
+    const bar = (list) => hbars(list.map((b) => ({ label: b.key, sub: nf(b.sessions) + (pm ? T(' Partien') : T(' Sitzungen')) + (b.crashes ? T(' · Abstürze ') + nf(b.crashes) : ''), n: b.seconds / 60 })), stDur, T('Noch keine Daten.'));
+    const table = (list, first) => ({ head: [first, pm ? T('Partien') : T('Sitzungen'), T('Spielzeit'), T('Abstürze'), T('Fehler'), T('Ereignisse')], rows: list.map((b) => [b.key, nf(b.sessions), st2Hours(b.seconds), nf(b.crashes), nf(b.errors), nf(b.events)]) });
     main.append(h('div', { class: 'grid gh' }, chartCard(T('Je Build'), T('Spielzeit je Build oder Version'), bar(d.builds), table(d.builds, T('Build'))),
       chartCard(T('Je Plattform'), T('Windows, macOS, Linux, Konsole, Handy …'), bar(d.platforms), table(d.platforms, T('Plattform')))));
     const daySeries = lastDays(Object.fromEntries(d.days.map((x) => [x.key, Math.round(x.seconds / 60)])), new Date().toISOString().slice(0, 10), 30);
@@ -9122,8 +9123,8 @@ void main() {
       { label: T('Ohne Agent'), value: (d.agents.find((a) => a.key === '-') || { tokens: 0 }).tokens, fmt: st2Big, detail: T('Tokens aus KI-Werkzeugen der Personen') }]));
     if (!d.full) main.append(st2Limited());
     main.append(h('div', { class: 'grid gh' }, chartCard(T('Je Agent'), T('Tokens; darunter Aufrufe, Zeit und Rechenwert'), hbars(st2KiRows(ags, false), st2Big, T('Noch keine Daten.')), st2KiTable(ags, T('Agent'))),
-      h('div', { class: 'card' }, h('h2', {}, T('Je Entwickler und Agent')), tu && tu.rows.length ? dataTable([T('Entwickler'), T('Agent'), T('Zeit'), T('Verbrauch')],
-        tu.rows.map((r) => [r.developer, r.agent, stDur(r.minutes), Object.entries(r.usage).map(([u, n]) => stNum(n) + ' ' + u).join(' · ') || '–'])) : h('p', { class: 'muted' }, T('Noch keine Meldungen von Agenten.')),
+      h('div', { class: 'card' }, h('h2', {}, T('Je Entwickler und Agent')), tu && tu.rows.length ? h('div', { class: 'st2-use' }, dataTable([T('Entwickler'), T('Agent'), T('Zeit'), T('Verbrauch')],
+        tu.rows.map((r) => [r.developer, r.agent, stDur(r.minutes), Object.entries(r.usage).map(([u, n]) => stNum(n) + ' ' + u).join(' · ') || '–']))) : h('p', { class: 'muted' }, T('Noch keine Meldungen von Agenten.')),
         st2Note(T('Agenten melden ihre Nutzung mit POST agents/usage (Minuten, Tokens, Aufrufe, Modell). Der Runner meldet die Arbeitszeit je Auftrag selbst.')))));
   }
 
@@ -9187,8 +9188,6 @@ void main() {
     tick();
     trTimer = setInterval(tick, 10000);
   }
-  { const old = VIEWS.cockpit; VIEWS.cockpit = async (m, p) => { await old(m, p); trMount(m); }; }
-  { const old = VIEWS.statistik; VIEWS.statistik = async (m, p) => { await old(m, p); trMount(m); }; }
   { const old = VIEWS['']; VIEWS[''] = async (m, p) => { await old(m, p); st2Tiles(m, 'home'); }; }
   { const old = VIEWS.agenten; VIEWS.agenten = async (m, p) => { await old(m, p); if ((p || [])[0] === 'uebersicht') st2Tiles(m, 'agenten'); }; }
 

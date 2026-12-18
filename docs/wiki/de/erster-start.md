@@ -26,6 +26,8 @@ Damit wirst du der erste Admin.
 Nach dem ersten Admin führt der Assistent in sechs Schritten durch das ganze Portal. Admins sehen ihn, bis sie ihn
 abschliessen oder **Assistent überspringen**; der Stand gilt für das ganze Portal und liegt auf dem Server. Andere Konten
 sehen ihn nie. Wieder öffnen: auf der Seite [Team](team) oben mit **Einrichtungs-Assistent** oder über die Adresse `#/einrichten`.
+Hat ein Portal schon mehrere Konten (z. B. nach dem Umstieg eines bestehenden Portals), gilt der Assistent als erledigt
+und erscheint nicht mehr von selbst.
 
 1. **Sprache und Aussehen**: Deutsch oder Englisch, hell oder dunkel (gilt für dich), Akzentfarbe (gilt für alle).
 2. **Portal**: Name, Untertitel und Logo. Dazu die **öffentliche Adresse** (`K9_URL`, steht in Einladungen und Werkzeug-Befehlen),

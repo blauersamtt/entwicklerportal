@@ -23,11 +23,6 @@ How to create a milestone (admins only):
 > [!NOTE]
 > Progress and weights are estimates. Adjust them when the plan changes.
 
-## Test rig
-
-If there are runs of a [test rig](testrechner), the **Test rig** card with the current run (frames per second,
-progress, errors) is at the top. It refreshes every 10 seconds.
-
 ## Project in numbers
 
 Open bugs, ideas, words in the story and the world bible, and the newest package – each with a small history.

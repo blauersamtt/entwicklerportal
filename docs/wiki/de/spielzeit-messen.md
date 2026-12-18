@@ -9,6 +9,9 @@ Wie lange wird dein Spiel getestet und gespielt? Das Portal kann es nicht von au
 Dafür bauen die Entwickler einen kleinen **Baustein** ins Spiel ein. Die Zahlen erscheinen unter **Statistik › Spiel**,
 im [Cockpit](cockpit) und auf der [Übersicht](uebersicht).
 
+Meldet das Spiel noch keine Sitzungen, aber schon beendete **Partien**, zeigt Statistik › Spiel die Spielzeit aus diesen Partien
+(je Build, je Spieler und je Tag). Plattformen und Abstürze kommen erst mit dem Baustein dazu.
+
 ## Einrichten
 
 1. Seite [Anbindung](anbindung) öffnen, Schritt **Messen einrichten** aufklappen (oder im

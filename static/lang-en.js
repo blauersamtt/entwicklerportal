@@ -3890,4 +3890,6 @@ window.K9_EN = {
  "A.I Memory Abgleich": "AI memory sync",
  "Godot-Szene": "Godot scene",
  // </gw-live>
+  " je Partie": " per match",
+  "Gezeigt werden die vom Spiel gemeldeten Partien. Sobald der Baustein für Sitzungen eingerichtet ist (Anbindung › Messen einrichten), kommen Sitzungen, Plattformen und Abstürze dazu.": "Showing the matches reported by the game. Once the session module is set up (Connection › Set up measuring), sessions, platforms and crashes are added.",
 };

@@ -36,7 +36,7 @@ Die **Statistik** zeigt, wie viel Aufwand ein Projekt gekostet hat: Zeit von Men
 - **KI-Verbrauch je Entwickler und Agent (30 Tage)** – Admins sehen alle Zeilen, alle anderen nur ihre eigenen und die ihrer Agenten.
 - **Nachweis**: alle Einträge mit Filter, Seitenwechsel und **CSV-Export**.
 
-Gibt es Läufe eines [Testrechners](testrechner), steht oben zusätzlich die Karte **Testrechner** (wie im Cockpit). Bei den Ausgaben der
+Läufe eines Testrechners stehen auf der eigenen Seite [Testrechner](testrechner). Bei den Ausgaben der
 Kategorie «ki» steht vor jedem Anbieter sein Symbol (z. B. Claude, ChatGPT). Zeit fürs Melden von Bugs und Ideen erscheint unter der
 Kategorie «melden» (gemessen oder im Formular angegeben).
 

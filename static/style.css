@@ -330,6 +330,10 @@ html[data-theme="light"] {
 /* Cockpit */
 .g3 { grid-template-columns: repeat(3, 1fr); }
 .gh { grid-template-columns: 1fr 1fr; margin-top: 16px; }
+.gh > * { min-width: 0; }
+.st2-use { overflow-x: auto; }
+.st2-use td:last-child, .st2-use th:last-child { white-space: normal; text-align: left; min-width: 220px; }
+.st2-use td:nth-child(2) { white-space: normal; }
 .tiles { margin-top: 16px; }
 .tile small.tsub { display: block; margin-top: 8px; color: var(--low); font-size: 12px; }
 .tile b.good { color: var(--good); } .tile b.bad { color: var(--bad); }
@@ -3338,3 +3342,7 @@ ul.tp .seg button.tp-ok.on { background: var(--good); border-color: var(--good);
 ul.tp .seg button.tp-bad.on { background: var(--bad); border-color: var(--bad); color: #fff; }
 .head .buildseg + select { margin-left: 8px; width: auto; }
 .chat-log { min-height: 0; } .chat-main > .micbar { flex: none; margin: -8px 0 0; padding: 0 16px 12px; }
+
+/* Haekchen mit Text: Kaestchen links neben dem Text, nicht als eigene Zeile */
+label.check { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; font-size: 14px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+label.check input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; padding: 0; accent-color: var(--accent); }

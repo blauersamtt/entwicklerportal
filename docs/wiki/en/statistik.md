@@ -36,7 +36,7 @@ The **Statistics** show how much effort a project has taken: time from people an
 - **AI usage per developer and agent (30 days)** – admins see all rows, everyone else only their own and their agents'.
 - **Evidence**: all entries with filter, paging and **CSV export**.
 
-If there are runs of a [test rig](testrechner), the **Test rig** card (as in the Cockpit) is also at the top. For expenses of the
+Test rig runs are on their own page [Test rig](testrechner). For expenses of the
 category "ki" each provider has its icon in front of it (e.g. Claude, ChatGPT). Time spent reporting bugs and ideas appears under the
 category "melden" (measured or entered in the form).
 

@@ -63,5 +63,16 @@ Upload the **contents** of `dist/wiki/` via FTP/SFTP into the folder of the wiki
 The `.htaccess` file takes care of the error page and caching on Apache servers.
 
 > [!WARNING]
+> On wikigw.zerokool.ch the folders `feedback/` ([Bugs & ideas](bugs-ideen-melden)) and `cgi-bin/` live next to the wiki.
+> When uploading, only replace the files and folders from `dist/wiki/` – **never delete** these two folders.
+
+## Bugs & ideas
+
+The [Bugs & ideas](feedback:) page is not part of this repository: it is PHP and belongs to zerokool.ch
+(source folder `wikigw/feedback/`, accounts and data from the hub). So that it looks like the wiki, `wiki_build.py`
+writes the header and footer as a template to `assets/rahmen-de.tpl` and `assets/rahmen-en.tpl`; the page inserts
+its content there. In articles, `[Text](feedback:)` links to the list and `[Text](feedback:neu=bug)` to the form.
+
+> [!WARNING]
 > **Rule for everyone working on the portal:** Every change to the portal (new, removed, changed) updates the affected
 > wiki articles in German **and** English and the pictures in the same step. Then run `wiki_check.py` and `wiki_build.py`.

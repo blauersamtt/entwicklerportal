@@ -63,5 +63,16 @@ Den **Inhalt** von `dist/wiki/` per FTP/SFTP in den Ordner der Wiki-Adresse auf 
 Die Datei `.htaccess` sorgt auf Apache-Servern für die Fehlerseite und die Zwischenspeicherung.
 
 > [!WARNUNG]
+> Auf wikigw.zerokool.ch liegen neben dem Wiki die Ordner `feedback/` ([Bugs & Ideen](bugs-ideen-melden)) und `cgi-bin/`.
+> Beim Hochladen nur die Dateien und Ordner aus `dist/wiki/` ersetzen – diese beiden Ordner **nie löschen**.
+
+## Bugs & Ideen
+
+Die Seite [Bugs & Ideen](feedback:) ist kein Teil dieses Repositorys: Sie ist PHP und gehört zu zerokool.ch
+(Quellordner `wikigw/feedback/`, Konten und Daten vom Hub). Damit sie gleich aussieht wie das Wiki, schreibt
+`wiki_build.py` Kopf und Fuss als Vorlage nach `assets/rahmen-de.tpl` und `assets/rahmen-en.tpl`; die Seite setzt
+ihren Inhalt dort ein. In Artikeln verlinkt `[Text](feedback:)` die Liste und `[Text](feedback:neu=bug)` das Formular.
+
+> [!WARNUNG]
 > **Regel für alle, die am Portal arbeiten:** Jede Änderung am Portal (neu, entfernt, geändert) aktualisiert im selben
 > Arbeitsgang die betroffenen Wiki-Artikel auf Deutsch **und** Englisch und die Bilder. Danach `wiki_check.py` und `wiki_build.py` laufen lassen.
