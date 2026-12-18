@@ -3409,5 +3409,7 @@ html input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outl
 html input[type=checkbox]:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 html label.check input[type=checkbox] { width: 20px; height: 20px; }
 /* Kalender-Feld (Statistik, Cockpit): mittig im freien Platz statt links; schmal (Handy) bleibt es seitlich scrollbar */
-html .sf-frame { display: block; width: max-content; margin: 0 auto; }
-html .sf-main { display: flex; flex-direction: column; justify-content: center; }
+html .sf-frame { display: block; width: max-content; }
+/* Eine Spalte so breit wie das Raster, mittig; die Legende darunter ist genau so breit (Text links, «weniger – mehr» rechts) */
+html .sf-main { display: grid; grid-template-columns: minmax(0, max-content); justify-content: center; align-content: center; }
+html .sf-legend { min-width: 0; padding: 0 2px; }

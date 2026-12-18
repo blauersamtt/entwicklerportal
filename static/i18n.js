@@ -6,6 +6,8 @@
   const LANGS = { de: { label: 'Deutsch', locale: 'de-CH', dict: null }, en: { label: 'English', locale: 'en-GB', dict: window.K9_EN || {} } };
   let lang = null;
   try { lang = localStorage.getItem('gw-lang') || localStorage.getItem('dom-lang'); } catch (e) { /* kein Speicher */ }
+  // ?lang=en oder ?lang=de in der Adresse (z. B. Link aus der Einladungsmail) gewinnt und wird gemerkt
+  try { const q = new URLSearchParams(location.search).get('lang'); if (LANGS[q]) { lang = q; localStorage.setItem('gw-lang', q); } } catch (e) { /* egal */ }
   if (!LANGS[lang]) lang = String(navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en';
   const dict = LANGS[lang].dict;
   document.documentElement.lang = lang;

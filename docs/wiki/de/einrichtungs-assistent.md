@@ -24,7 +24,7 @@ Einladen, Formulare und Vorschauen öffnen sich im Assistenten selbst oder als F
 1. **KI-Team** (empfohlen): mit einem Klick das Standard-Team anlegen oder mit dem [Generator](rollen-generator) selbst zusammenstellen.
 2. **Spiel anbinden** (empfohlen): Spielschlüssel erzeugen und den fertigen Auftrag deinem KI-Werkzeug geben (siehe [Spiel anbinden](spiel-anbinden)).
 3. **Anweisungsdateien** (Pflicht): `CLAUDE.md` und `AGENTS.md` in den Spielordner bringen – automatisch oder von Hand (siehe [Anweisungsdateien](anweisungsdateien)).
-4. **Team einladen** (freiwillig): Name, E-Mail und Rollen eintragen, **Einladung per Mail senden** oder **Nur Link erzeugen**.
+4. **Team einladen** (freiwillig): Name, E-Mail, Sprache der Einladung und Rollen eintragen, **Einladung per Mail senden** oder **Nur Link erzeugen**.
    Darunter stehen alle Konten und offenen Einladungen. Wer allein arbeitet, klickt **Ich arbeite vorerst allein – erledigt**.
 5. **Messen einrichten** (empfohlen): drei Dinge messen, siehe unten.
 6. **Zusammenfassung**: Stand mit Fortschrittsbalken, je Schritt **erledigt**, **offen – empfohlen** oder **offen – freiwillig**,

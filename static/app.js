@@ -3312,9 +3312,9 @@
 
   // ------------------------------------------------------------ Team
 
-  const inviteLink = (token) => location.origin + location.pathname + '#/einladung/' + token;
-  function linkBox(token, text) {
-    const input = h('input', { type: 'text', readonly: true, value: inviteLink(token), onfocus: (e) => e.target.select() });
+  const inviteLink = (token, lang) => location.origin + location.pathname + (lang === 'en' || lang === 'de' ? '?lang=' + lang : '') + '#/einladung/' + token;
+  function linkBox(token, text, lang) {
+    const input = h('input', { type: 'text', readonly: true, value: inviteLink(token, lang), onfocus: (e) => e.target.select() });
     return h('div', { class: 'note stack' }, h('div', {}, text),
       h('div', { class: 'linkbox' }, input, btn(T('Kopieren'), async () => {
         try { await navigator.clipboard.writeText(input.value); toast(T('Link kopiert.')); } catch (e) { input.select(); document.execCommand('copy'); toast(T('Link kopiert.')); }
@@ -3622,14 +3622,15 @@
     const iPages = pagesPicker(null);
     const iName = h('input', { type: 'text', maxlength: 40, placeholder: T('Vorname oder Spitzname') });
     const iMail = h('input', { type: 'email', maxlength: 120, placeholder: T('name@beispiel.ch') });
+    const iLang = invLangSel();
     const invite = (send) => run(async () => {
       const rb = trInv.body();  // <gw-runde3:invite> Admin-Wahl + Teamrollen; Seitenauswahl nur als Ausnahme
-      const r = await api('POST', 'invites', { name: iName.value, email: iMail.value, send, ...rb, pages: rb.admin || (rb.team_roles.length && !rb.custom) ? null : iPages.value() });
+      const r = await api('POST', 'invites', { name: iName.value, email: iMail.value, send, lang: iLang.value, ...rb, pages: rb.admin || (rb.team_roles.length && !rb.custom) ? null : iPages.value() });
       const hint = T('Der Link gilt 14 Tage und nur einmal. Er wird nur jetzt angezeigt.');
       clear(result).append(...[
         r.sent ? h('div', { class: 'card' }, h('p', {}, T('Einladung an '), h('b', {}, iMail.value), T(' gesendet. Falls sie nicht ankommt (Spam-Ordner prüfen), hier der Link zum Weitergeben:'))) : null,
         send && !r.sent ? h('div', { class: 'error' }, (r.mail_error || T('Die Mail konnte nicht gesendet werden.')) + T(' Der Link unten funktioniert trotzdem.')) : null,
-        linkBox(r.token, r.sent ? hint : T('Diesen Link an die Person schicken. ') + hint)].filter(Boolean));
+        linkBox(r.token, r.sent ? hint : T('Diesen Link an die Person schicken. ') + hint, iLang.value)].filter(Boolean));
       if (r.sent) { toast(T('Einladung gesendet.')); iName.value = ''; iMail.value = ''; }
     });
     clear(main).append(
@@ -3646,6 +3647,7 @@
           h('div', { class: 'card' }, h('h2', {}, T('Jemanden einladen')),
             h('p', { class: 'muted small csub' }, T('Name und E-Mail eintragen und die Einladung senden, oder nur einen Link erzeugen und selbst weitergeben. Die Person wählt dann nur noch ihr Passwort.')),
             h('div', { class: 'grid g2c' }, field(T('Name'), iName, T('So heisst die Person im Portal.')), field(T('E-Mail'), iMail, T('Nur für den Versand per Mail nötig.'))),
+            field(T('Sprache der Einladung'), iLang, T('Sprache der Mail und der Seite, die der Link öffnet.')),
             h('div', { class: 'f' }, h('span', {}, T('Rolle im Team')), trInv.el),  // <gw-runde3:inv>
             h('details', { class: 'pagedet' }, h('summary', {}, T('Nur für Ausnahmen: eigene Seitenauswahl')), h('p', { class: 'muted small' }, T('Gilt nur ohne Teamrolle oder mit «Angepasst». Sonst bestimmen die Teamrollen, was die Person sieht.')), iPages.el),
             h('div', { class: 'row', style: 'margin-top:12px' },
@@ -9721,24 +9723,31 @@ void main() {
   }
   gwhGenerator = r3Generator;  // gleiche Stelle wie bisher (Agenten › Rollen, Einrichtungs-Assistent)
 
+  // Sprache der Einladungsmail (Vorgabe: Sprache der Oberfläche); auch die Einladungsseite öffnet sich darin
+  function invLangSel() {
+    const cur = (window.k9Lang && k9Lang.current === 'en') ? 'en' : 'de';
+    return h('select', {}, [['de', 'Deutsch'], ['en', 'English']].map(([v, l]) => h('option', { value: v, selected: v === cur ? true : null }, l)));
+  }
   // ---------- Kompakte Einladung (Projekt- und Portal-Assistent)
   function r3InviteBox(onDone) {
     const name = h('input', { type: 'text', maxlength: 40, placeholder: T('Vorname oder Spitzname') });
     const mail = h('input', { type: 'email', maxlength: 120, placeholder: T('name@beispiel.ch') });
+    const mlang = invLangSel();
     let pick = r3RolePick([], false, false);
     const slot = h('div', {}, pick.el);
     if (!TR.roles) trLoad().then(() => { pick = r3RolePick([], false, false); slot.replaceChildren(pick.el); });  // Teamrollen erst nach dem Laden zeigen
     const out = h('div');
     const invite = (send) => run(async () => {
       const b = pick.body();
-      const r = await api('POST', 'invites', { name: name.value, email: mail.value, send, ...b, pages: null });
+      const r = await api('POST', 'invites', { name: name.value, email: mail.value, send, lang: mlang.value, ...b, pages: null });
       out.replaceChildren(...[send && !r.sent ? h('div', { class: 'error' }, (r.mail_error || T('Die Mail konnte nicht gesendet werden.')) + T(' Der Link unten funktioniert trotzdem.')) : null,
-        linkBox(r.token, (r.sent ? T('Einladung gesendet. ') : '') + T('Der Link gilt 14 Tage und nur einmal. Er wird nur jetzt angezeigt.'))].filter(Boolean));
+        linkBox(r.token, (r.sent ? T('Einladung gesendet. ') : '') + T('Der Link gilt 14 Tage und nur einmal. Er wird nur jetzt angezeigt.'), mlang.value)].filter(Boolean));
       name.value = ''; mail.value = '';
       if (onDone) onDone();
     }, send ? T('Einladung erstellt.') : T('Link erzeugt.'));
     return h('div', { class: 'card flat stack r3-invite' }, h('h3', {}, T('Jemanden einladen')),
       h('div', { class: 'grid g2c' }, field(T('Name'), name), field(T('E-Mail'), mail, T('Nur für den Versand per Mail nötig.'))),
+      field(T('Sprache der Einladung'), mlang, T('Sprache der Mail und der Seite, die der Link öffnet.')),
       h('div', { class: 'f' }, h('span', {}, T('Rolle im Team')), slot),
       h('div', { class: 'row' }, btn(T('Einladung per Mail senden'), () => invite(true), 'primary'), btn(T('Nur Link erzeugen'), () => invite(false))), out);
   }

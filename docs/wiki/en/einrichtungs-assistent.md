@@ -24,7 +24,7 @@ and previews open inside the wizard or as a window on top of it (close with [[Es
 1. **AI team** (recommended): create the standard team with one click or put it together with the [generator](rollen-generator).
 2. **Connect the game** (recommended): create a game key and give the ready job to your AI tool (see [Connect your game](spiel-anbinden)).
 3. **Instruction files** (required): get `CLAUDE.md` and `AGENTS.md` into the game folder – automatically or by hand (see [Instruction files](anweisungsdateien)).
-4. **Invite the team** (optional): enter name, e-mail and roles, **Send invitation by email** or **Generate link only**.
+4. **Invite the team** (optional): enter name, e-mail, invitation language and roles, **Send invitation by email** or **Generate link only**.
    Below it are all accounts and open invitations. If you work alone, click **I work alone for now – done**.
 5. **Set up measuring** (recommended): measure three things, see below.
 6. **Summary**: state with a progress bar, per step **done**, **open – recommended** or **open – optional**,

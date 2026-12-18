@@ -28,7 +28,9 @@ Matrix «Wer sieht was?» (siehe [Rollen & Rechte](teamrollen)).
 ## Jemanden einladen
 
 1. **Team** öffnen.
-2. In der Karte **Jemanden einladen** Name und E-Mail eintragen und Chips wählen: **Admin** und/oder **Teamrollen**.
+2. In der Karte **Jemanden einladen** Name und E-Mail eintragen, die **Sprache der Einladung** wählen (Deutsch oder English)
+   und Chips wählen: **Admin** und/oder **Teamrollen**. Die Sprache gilt für die Mail und für die Seite, die der Link öffnet;
+   vorgewählt ist die Sprache, in der du das Portal gerade benutzt.
 3. **Einladung senden** – oder nur einen **Link erzeugen** und ihn selbst weitergeben (Chat, Messenger).
 4. Die Person öffnet den Link und wählt nur noch ihr Passwort.
 

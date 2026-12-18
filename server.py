@@ -582,20 +582,31 @@ SENDMAIL = os.environ.get("K9_SENDMAIL") or "/usr/sbin/sendmail"
 MAIL_FROM = os.environ.get("K9_MAIL_FROM") or "noreply@%s" % (urllib.parse.urlsplit(SITE_URL).hostname or "localhost")
 
 
-def send_invite_mail(to, name, inviter, link):
-    """Schickt die Einladung ueber das sendmail des Servers. Gibt "" zurueck oder den Grund, warum es nicht ging."""
+INVITE_MAIL = {
+    "de": ("Einladung zu {p} (Gildwerk)",
+           "Hallo {n}\n\n{i} lädt dich ins Portal von {p} ein (Gildwerk). Dort kannst du das Spiel herunterladen, "
+           "Bugs und Ideen melden und an der Story mitschreiben.\n\nSo geht es:\n1. Link öffnen: {l}\n"
+           "2. Passwort wählen\n3. Fertig, du bist drin.\n\nDer Link gilt 14 Tage und nur einmal.\n\n"
+           "Falls du mit dieser Einladung nichts anfangen kannst, ignoriere diese Nachricht einfach.\n"),
+    "en": ("Invitation to {p} (Gildwerk)",
+           "Hello {n}\n\n{i} invites you to the {p} portal (Gildwerk). There you can download the game, "
+           "report bugs and ideas and help write the story.\n\nHow it works:\n1. Open the link: {l}\n"
+           "2. Choose a password\n3. Done, you're in.\n\nThe link is valid for 14 days and works only once.\n\n"
+           "If this invitation means nothing to you, simply ignore this message.\n"),
+}
+
+
+def send_invite_mail(to, name, inviter, link, lang="de"):
+    """Schickt die Einladung ueber das sendmail des Servers (Deutsch oder Englisch). Gibt "" zurueck oder den Grund, warum es nicht ging."""
     if not os.path.isfile(SENDMAIL):
         return "Auf diesem Server ist kein Mailversand eingerichtet."
     msg = EmailMessage()
     pname = brand_name()
-    msg["Subject"] = "Einladung zu %s (Gildwerk)" % pname
+    subj, text = INVITE_MAIL.get(lang) or INVITE_MAIL["de"]
+    msg["Subject"] = subj.format(p=pname)
     msg["From"] = "%s <%s>" % (pname, MAIL_FROM)
     msg["To"] = to
-    msg.set_content(
-        "Hallo %s\n\n%s lädt dich ins Portal von " + pname + " ein (Gildwerk). Dort kannst du das Spiel herunterladen, "
-        "Bugs und Ideen melden und an der Story mitschreiben.\n\nSo geht es:\n1. Link öffnen: %s\n"
-        "2. Passwort wählen\n3. Fertig, du bist drin.\n\nDer Link gilt 14 Tage und nur einmal.\n\n"
-        "Falls du mit dieser Einladung nichts anfangen kannst, ignoriere diese Nachricht einfach.\n" % (name, inviter, link))
+    msg.set_content(text.format(n=name, i=inviter, p=pname, l=link))
     try:
         done = subprocess.run([SENDMAIL, "-t", "-oi", "-f", MAIL_FROM], input=msg.as_bytes(), timeout=20, capture_output=True)
     except (OSError, subprocess.SubprocessError) as ex:
@@ -3556,7 +3567,8 @@ def dispatch(h, con, m, parts, q, body):
             tr_invite(con, sha(token), data)  # <gw-teamrollen:invite>
             out = {"token": token, "sent": False}
             if send:
-                problem = send_invite_mail(email, name, user["display_name"], "%s/#/einladung/%s" % (SITE_URL, token))
+                mlang = data.get("lang") if data.get("lang") in ("de", "en") else "de"
+                problem = send_invite_mail(email, name, user["display_name"], "%s/?lang=%s#/einladung/%s" % (SITE_URL, mlang, token), mlang)
                 out["sent"] = not problem
                 out["mail_error"] = problem
             return 200, out

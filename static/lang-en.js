@@ -3913,4 +3913,6 @@ window.K9_EN = {
   "Das Portal darf seinen Programmordner nicht ändern. Update von Hand einspielen.": "The portal may not change its program folder. Install the update by hand.",
   "Zur Seite Testrechner": "Go to Test rig page",
   "Die Seite «Testrechner» ist für dein Konto nicht freigegeben.": "The «Test rig» page is not enabled for your account.",
+  "Sprache der Einladung": "Invitation language",
+  "Sprache der Mail und der Seite, die der Link öffnet.": "Language of the email and of the page the link opens.",
 };

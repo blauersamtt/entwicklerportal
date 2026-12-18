@@ -28,7 +28,9 @@ matrix «Who sees what?» (see [Roles & rights](teamrollen)).
 ## Inviting someone
 
 1. Open **Team**.
-2. In the **Invite someone** card, enter a name and email and choose chips: **Admin** and/or **team roles**.
+2. In the **Invite someone** card, enter a name and email, pick the **Invitation language** (Deutsch or English) and choose
+   chips: **Admin** and/or **team roles**. The language applies to the email and to the page the link opens; it defaults to
+   the language you are using the portal in.
 3. **Send invitation by email** – or just **Generate link only** and pass it on yourself (chat, messenger).
 4. The person opens the link and only has to choose their password.
 
