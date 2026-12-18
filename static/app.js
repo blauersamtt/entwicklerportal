@@ -17,6 +17,8 @@
     '': 'uebersicht',
     'cockpit': 'cockpit',
     'statistik': 'statistik',
+    'braingraph': 'braingraph',
+    'sperren': 'sperren',
     'statistik/team': 'statistik-team',
     'statistik/ki': 'ki-nutzung',
     'statistik/spiel': 'spielzeit-messen',
@@ -1251,7 +1253,7 @@
   }).forEach(([k, v]) => { if (!ICONS[k]) ICONS[k] = v; });
   const icon = (name) => { const s = sv('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }); s.append(sv('path', { d: ICONS[name] || '' })); return s; };
   const NAV = [  // <gw-oberflaeche:nav> Agenten, Konto, Audits und Testrechner: siehe NAV_MORE
-    [T('Projekt'), [['', T('Übersicht'), 'home'], ['cockpit', T('Cockpit'), 'gauge'], ['statistik', T('Statistik'), 'bars'], ['leistungsheft', T('Leistungsheft'), 'book'], ['aufgaben', T('Team-Aufgaben'), 'check']]],
+    [T('Projekt'), [['', T('Übersicht'), 'home'], ['cockpit', T('Cockpit'), 'gauge'], ['statistik', T('Statistik'), 'bars'], ['braingraph', T('Braingraph'), 'brain'], ['leistungsheft', T('Leistungsheft'), 'book'], ['aufgaben', T('Team-Aufgaben'), 'check']]],
     [T('Rückmeldungen'), [['bugs', T('Bugs'), 'bug'], ['ideen', T('Spielideen'), 'bulb'], ['gesamtbild', T('Gesamtbild'), 'layers']]],
     [T('Geschichte'), [['story', T('Story-Entwurf'), 'book'], ['story/ideen', T('Story-Ideen'), 'spark'], ['storybauer', T('Storybauer'), 'chat'], ['welt', T('Weltdossier'), 'globe']]],
     [T('Entwicklung'), [['builds', T('Builds'), 'box'], ['code', T('Code'), 'code'], ['assets', T('Assets'), 'cube'], ['test', T('Testplan'), 'flask'], ['kitest', T('A.I Testspieler'), 'spark'], ['testberichte', T('Testberichte'), 'log'], ['umfragen', T('Umfragen'), 'poll'], ['memory', T('A.I Memory'), 'brain'], ['changelog', T('Changelog'), 'log'], ['uebergaben', T('Übergaben'), 'hand']]],
@@ -1265,7 +1267,7 @@
   if (ADMIN_ONLY.includes('agenten')) ADMIN_ONLY.splice(ADMIN_ONLY.indexOf('agenten'), 1);  // <gw-teamagenten:page> eigene Agenten: alle mit Auftragsbrett
   // <gw-sicherheit2:new5> «alle Seiten» (pages null) eines Mitglieds umfasst diese fünf nicht; sie gelten nur ausdrücklich (pages_x).
   const GW_NEW5 = ['kitest', 'memory', 'gesamtbild', 'aufgaben', 'projekte'];
-  const can = (key) => (key && GW_NEW5.includes(key) && state.user && state.user.role !== 'admin' && !state.user.pages) ? (state.user.pages_x || []).includes(key) : key === 'storybauer' ? !!(state.user && state.user.storybauer) : ADMIN_ONLY.includes(key) ? !!(state.user && state.user.role === 'admin') : !key || key === 'team' || key === 'konto' || key === 'verbinden' || !state.user || !state.user.pages || state.user.pages.includes(key)
+  const can = (key) => (key && GW_NEW5.includes(key) && state.user && state.user.role !== 'admin' && !state.user.pages) ? (state.user.pages_x || []).includes(key) : key === 'storybauer' ? !!(state.user && state.user.storybauer) : ADMIN_ONLY.includes(key) ? !!(state.user && state.user.role === 'admin') : !key || key === 'team' || key === 'konto' || key === 'verbinden' || key === 'braingraph' || key === 'sperren' || !state.user || !state.user.pages || state.user.pages.includes(key)
     || (key === 'code/audits' && state.user.pages.includes('code')) /* <gw-entwicklung:can> */
     || (key === 'agenten' && state.user.pages.includes('auftraege')) /* <gw-teamagenten:can> */
     || (key === 'agenten/uebersicht' && (state.user.pages.includes('auftraege') || state.user.pages.includes('agenten'))) /* <gw-agentenbereich:can> */
@@ -6623,11 +6625,12 @@
   const GW_AGENTS = [['agenten', T('Agenten und Rollen'), 'spark', T('Wer mitarbeitet und in welcher Rolle')],
     ['auftraege', T('KI-Aufträge'), 'check', T('Arbeitspakete für die KI-Agenten und ihr Stand')],
     ['anbindung', T('Anbindung'), 'box', T('Agenten und Werkzeuge mit dem Portal verbinden')],
-    ['projekte', T('Projekte'), 'globe', T('Projekte anlegen und wechseln')]];
+    ['projekte', T('Projekte'), 'globe', T('Projekte anlegen und wechseln')],
+    ['sperren', T('Sperren & Zuständigkeiten'), 'lock', T('Wer gerade Editor, Paketbau oder Blender benutzt; wem welcher Bereich gehört')]];
   // Seiten ohne eigenen Eintrag in der Seitenleiste: für den Titel oben, die Hervorhebung und das Blatt «Mehr» am Handy
   const NAV_MORE = [[T('Agenten'), GW_AGENTS.map(([k, l, i]) => [k, l, i])], [T('Konto'), [['konto', T('Konto'), 'user']]],
     ['', [['code/audits', T('Audits'), 'shield'], ['testrechner', T('Testrechner'), 'cpu'], ['team/rollen', T('Rollen & Rechte'), 'lock']]]];
-  const GW_ALIAS = { testrechner: 'test', konto: '', agenten: '', auftraege: '', anbindung: '', projekte: '' };
+  const GW_ALIAS = { testrechner: 'test', konto: '', agenten: '', auftraege: '', anbindung: '', projekte: '', sperren: '' };
   const GW_TABS = [
     [['code', 'code/audits'], [['code', T('Code'), 'code'], ['code/audits', T('Audits'), 'shield']]],
     [['test', 'kitest', 'testrechner'], [['test', T('Testplan'), 'flask'], ['kitest', T('A.I Testspieler'), 'spark'], ['testrechner', T('Testrechner'), 'cpu']]],
@@ -7222,7 +7225,9 @@ void main() {
     if (k9Agent.box) return k9Agent.box;
     const canvas = h('canvas', { 'aria-hidden': 'true' });
     k9Agent.cap = h('div', { class: 'k9-agent-cap' });
-    const box = h('div', { class: 'k9-agent', title: GW_IDLE }, canvas, k9Agent.cap);
+    // Antippen öffnet den Braingraph: dieselbe Entität, gross und mit allen Strömen
+    const box = h('div', { class: 'k9-agent k9-agent-link', title: GW_IDLE, role: 'link', tabindex: '0', 'aria-label': T('Braingraph öffnen'),
+      onclick: () => go('#/braingraph'), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go('#/braingraph'); } } }, canvas, k9Agent.cap);
     k9Agent.fig = k9aCreate(canvas);
     if (!k9Agent.fig) { k9Agent.failed = true; k9Agent.cap = null; return null; }
     k9Agent.box = box;
@@ -7404,7 +7409,7 @@ void main() {
   // sichtbar an ihrer Stelle (nach ihrem bisherigen Vorgänger). Gruppen: Klick auf [+] klappt auf/zu, Klick auf den Namen
   // öffnet die erste erlaubte Unterseite. Der Zustand gilt je Gerät (localStorage), auf einer Unterseite ist die Gruppe offen.
   const GW_MENU_ORDER = [  // [Schlüssel, an dem die Gruppe erkannt wird, gewünschte Reihenfolge (auch aus anderen Gruppen)]
-    ['', ['', 'cockpit', 'statistik', 'aufgaben', 'leistungsheft', 'memory']],
+    ['', ['', 'cockpit', 'statistik', 'braingraph', 'aufgaben', 'leistungsheft', 'memory']],
     ['bugs', ['bugs', 'ideen', 'umfragen', 'gesamtbild']],
     ['builds', ['builds', 'changelog', 'code', 'uebergaben', 'assets', 'test', 'kitest', 'testberichte']]];
   const GW_MENU = [  // [Kennung, Name, Symbol, Unterseiten] – Unterseiten aus NAV oder NAV_MORE
@@ -10489,6 +10494,410 @@ void main() {
   }
   // </gw-runde4:lang>
   // </gw-runde4>
+  // <gw-sperren> ------------------------------------------------------------ Sperren & Zuständigkeiten
+  // Geteilte Mittel (Editor, Paketbau, Blender, 3D-Bestellungen): wer sie gerade benutzt, seit wann. Nichts wird technisch gesperrt;
+  // Agenten und Sitzungen fragen hier (oder mit «gildwerk.py sperre …»), bevor sie loslegen. Dazu: welcher Bereich wem gehört.
+  let lkTimer = null;
+  async function locksView(main) {
+    const route = location.hash;
+    const me = state.user ? state.user.display_name : '';
+    const admin = !!(state.user && state.user.role === 'admin');
+    const lockBox = h('div', { class: 'card' }, h('p', { class: 'muted small' }, T('Lädt …')));
+    const ownBox = h('div', { class: 'card' });
+    const howBox = h('details', { class: 'card tr-how' }, h('summary', {}, T('So benutzen es Agenten und Sitzungen')),
+      h('p', { class: 'small' }, T('Mit der Chef-CLI (Schlüssel wie bei den KI-Aufträgen):')),
+      h('pre', { class: 'tr-code' }, 'python gildwerk.py sperre zeigen\npython gildwerk.py sperre nehmen editor --notiz "Level Wald bauen" --pfade Content/Maps\npython gildwerk.py sperre erneuern editor\npython gildwerk.py sperre freigeben editor'),
+      h('p', { class: 'small' }, T('Ist eine Sperre belegt, endet «nehmen» mit Fehlercode 1 und nennt Inhaber und Alter. Ohne Erneuern läuft eine Sperre nach 120 Minuten ab und darf dann übernommen werden. Schnittstelle: GET locks, POST locks/<name> (notiz, pfade, minuten), DELETE locks/<name>.')),
+      h('p', { class: 'small' }, T('Die Zuständigkeiten und diese Regeln stehen auch in den Anweisungsdateien (CLAUDE.md, AGENTS.md) unter «Parallele Sitzungen».')),
+      h('p', { class: 'small' }, T('Zusätzlich für Claude Code: diese Vorlage im Spielprojekt unter .claude/settings.json speichern. Sie blockiert die gefährlichsten git-Befehle, die fremde Arbeit verwerfen.')),
+      h('pre', { class: 'tr-code' }, JSON.stringify({ permissions: { deny: ['Bash(git reset --hard:*)', 'Bash(git clean:*)', 'Bash(git checkout -- .:*)', 'Bash(git restore .:*)', 'Bash(git push --force:*)', 'Bash(git push -f:*)'] } }, null, 2)),
+      h('p', { class: 'small muted' }, T('Ehrlich gesagt: Das fängt nur genau diese Schreibweisen ab. Umwege (andere Reihenfolge der Optionen, Skripte, PowerShell, andere Werkzeuge) erkennt es nicht. Die Regeln und die Sperren bleiben deshalb nötig; Sperren sind Absprachen, keine technische Sperre.')));
+    cxPut(main, header(T('Sperren & Zuständigkeiten'), T('Damit parallele Sitzungen und Agenten sich nicht in die Quere kommen: wer gerade Editor, Paketbau, Blender oder 3D-Bestellungen benutzt, und wem welcher Bereich gehört.'),
+      h('a', { class: 'btn', href: '#/braingraph' }, T('Braingraph'))), lockBox, ownBox, howBox);
+    let ownersDrawn = false;
+    const draw = (d) => {
+      const custom = h('input', { type: 'text', maxlength: 40, placeholder: T('eigene Sperre, z. B. server') });
+      const act = (name, how) => run(async () => {
+        if (how === 'free') await api('DELETE', 'locks/' + encodeURIComponent(name));
+        else await api('POST', 'locks/' + encodeURIComponent(name), { notiz: '' });
+        tick();
+      }, how === 'free' ? T('Sperre freigegeben.') : how === 'renew' ? T('Erneuert.') : T('Sperre genommen.'));
+      const rowsEl = d.locks.map((l) => {
+        const mine = l.holder && l.holder.toLowerCase() === me.toLowerCase();
+        const st = !l.holder ? h('span', { class: 'lk-st free' }, T('frei'))
+          : h('span', { class: 'lk-st ' + (l.expired ? 'old' : 'busy') }, (l.expired ? T('abgelaufen: ') : T('belegt: ')) + l.holder,
+            h('small', {}, T(' seit  ') + l.age_min + T(' Min. · erneuert vor ') + l.beat_min + T(' Min.')));
+        const btns = !l.holder || l.expired ? [btn(l.expired ? T('Übernehmen') : T('Nehmen'), () => act(l.name, 'take'), 'small')]
+          : mine ? [btn(T('Erneuern'), () => act(l.name, 'renew'), 'small'), btn(T('Sperre freigeben'), () => act(l.name, 'free'), 'small primary')]
+          : admin ? [btn(T('Lösen (Admin)'), () => { if (confirm(T('Fremde Sperre lösen? Nur wenn sicher niemand mehr damit arbeitet.'))) act(l.name, 'free'); }, 'small ghost')] : [];
+        if (l.holder && l.expired && (mine || admin)) btns.push(btn(T('Sperre freigeben'), () => act(l.name, 'free'), 'small ghost'));
+        return h('div', { class: 'lk-row' + (l.holder && !l.expired ? ' on' : '') },
+          h('div', { class: 'lk-name' }, h('b', {}, l.name), l.desc ? h('small', { class: 'muted' }, T(l.desc)) : null),
+          h('div', { class: 'lk-what' }, st, l.note ? h('small', { class: 'muted' }, l.note) : null, (l.paths || []).length ? h('small', { class: 'muted mono' }, l.paths.join(' · ')) : null),
+          h('div', { class: 'row right' }, btns));
+      });
+      cxPut(lockBox, h('h2', {}, T('Aktuelle Sperren')), h('p', { class: 'muted small csub' }, T('Vor dem Benutzen nehmen, danach freigeben. Wer länger braucht, erneuert.')),
+        h('div', { class: 'lk-list' }, rowsEl),
+        h('div', { class: 'row', style: 'margin-top:10px' }, custom, btn(T('Nehmen'), () => { const n = custom.value.trim().toLowerCase(); if (n) act(n, 'take'); }, 'small')));
+      if (ownersDrawn) return;
+      ownersDrawn = true;
+      const list = (d.owners || []).map((o) => ({ ...o }));
+      const body = h('div', { class: 'lk-owners' });
+      const paint = () => {
+        clear(body);
+        if (!list.length) body.append(h('p', { class: 'muted small' }, admin ? T('Noch keine Bereiche. «Bereich hinzufügen» und zum Beispiel «Content/Maps → Sitzung Level-Bau» eintragen.') : T('Noch keine Bereiche eingetragen.')));
+        list.forEach((o, i) => {
+          if (!admin) { body.append(h('div', { class: 'lk-own ro' }, h('span', { class: 'mono' }, o.bereich), h('span', {}, '→ ', h('b', {}, o.wer || T('offen'))), o.geteilt ? h('span', { class: 'pill' }, T('geteilt')) : null)); return; }
+          const b = h('input', { type: 'text', value: o.bereich, maxlength: 200, placeholder: T('Ordner oder Datei'), oninput: (e) => { o.bereich = e.target.value; } });
+          const w = h('input', { type: 'text', value: o.wer, maxlength: 80, placeholder: T('Sitzung, Agent oder Person'), oninput: (e) => { o.wer = e.target.value; } });
+          const g = h('input', { type: 'checkbox', checked: o.geteilt ? true : null, onchange: (e) => { o.geteilt = e.target.checked; } });
+          body.append(h('div', { class: 'lk-own' }, b, w, h('label', { class: 'check small' }, g, T('geteilt')), btn('✕', () => { list.splice(i, 1); paint(); }, 'ghost small')));
+        });
+      };
+      paint();
+      cxPut(ownBox, h('h2', {}, T('Zuständigkeiten')),
+        h('p', { class: 'muted small csub' }, T('Welcher Ordner oder welche Datei gehört welcher Sitzung. «Geteilt» heisst: mehrere ändern sie – vor dem Schreiben neu lesen, nur eigene Stellen ändern.')),
+        body, admin ? h('div', { class: 'row', style: 'margin-top:10px' }, btn(T('Bereich hinzufügen'), () => { list.push({ bereich: '', wer: '', geteilt: false }); paint(); }, 'small'),
+          btn(T('Speichern'), () => run(() => api('POST', 'locks-owners', { items: list }), T('Zuständigkeiten gespeichert.')), 'small primary')) : null);
+    };
+    clearInterval(lkTimer);
+    const tick = async () => {
+      if (location.hash !== route || !document.body.contains(lockBox)) { clearInterval(lkTimer); return; }
+      if (document.visibilityState !== 'visible') return;
+      try { draw(await api('GET', 'locks')); } catch (e) { cxPut(lockBox, h('div', { class: 'error' }, e.message)); }
+    };
+    tick();
+    lkTimer = setInterval(tick, 15000);
+  }
+  VIEWS.sperren = locksView;
+  NAV_MORE[0][1].push(['sperren', T('Sperren & Zuständigkeiten'), 'lock']);
+
+  // <gw-braingraph> ------------------------------------------------------------ Braingraph
+  // Wer arbeitet mit wem, wer gibt wem was. Jede Person, jeder Agent und jedes Projekt ist eine Wolke aus Partikeln; Ströme aus
+  // Partikeln fliessen in Richtung «gibt → bekommt» (Aufträge, Ergebnisse, Bugs, Antworten, Erwähnungen, Übergaben). In der Mitte
+  // das Projekt selbst als atmender Kern – die Entität. Sie kann sprechen (Sprachausgabe des Browsers, nur auf Knopfdruck).
+  Object.assign(ICONS, { brain: 'M9.5 3.5A3 3 0 0 0 6.6 6 3 3 0 0 0 4 9.6a3 3 0 0 0 .8 4.9A3 3 0 0 0 7 19a3 3 0 0 0 5 1V5.2a3 3 0 0 0-2.5-1.7zM14.5 3.5A3 3 0 0 1 17.4 6 3 3 0 0 1 20 9.6a3 3 0 0 1-.8 4.9A3 3 0 0 1 17 19a3 3 0 0 1-5 1M12 9h-2.5M12 14H9.5M12 9h2.5M12 14h2.5' });
+  let bgStop = null;
+  const BG_EN = () => !!(window.k9Lang && k9Lang.current === 'en');
+  const BG_WHAT = { 'führt': T('führt'), 'Aufträge': T('Aufträge'), 'Ergebnisse': T('Ergebnisse'), 'Bugs': T('Bugs'), 'Ideen': T('Ideen'), 'Antworten': T('Antworten'),
+    'Erwähnungen': T('Erwähnungen'), 'Übergaben': T('Übergaben'), 'Testberichte': T('Testberichte'), 'Changelog': T('Changelog'), 'arbeitet mit': T('arbeitet mit') };
+  async function braingraphView(main) {
+    if (bgStop) bgStop();
+    const route = location.hash;
+    let days = +(localStorage.getItem('gw-bg-tage') || 30) || 30;
+    const show = { mensch: true, agent: true, projekt: true };
+    const canvas = h('canvas', { class: 'bg-canvas', 'aria-label': T('Braingraph: wer mit wem arbeitet') });
+    const tip = h('div', { class: 'bg-tip' });
+    const panel = h('div', { class: 'bg-panel' });
+    const stage = h('div', { class: 'bg-stage' }, canvas, tip);
+    const sel = h('select', { 'aria-label': T('Zeitraum'), onchange: () => { days = +sel.value; localStorage.setItem('gw-bg-tage', days); load(); } },
+      [[7, T('7 Tage')], [30, T('30 Tage')], [90, T('90 Tage')], [365, T('1 Jahr')]].map(([v, l]) => h('option', { value: v, selected: v === days ? true : null }, l)));
+    const chip = (k, label) => { const b = h('button', { type: 'button', class: 'bg-chip on bg-' + k, onclick: () => { show[k] = !show[k]; b.classList.toggle('on', show[k]); } }, h('i'), label); return b; };
+    const canTalk = 'speechSynthesis' in window;
+    const S = { nodes: [], edges: [], byId: new Map(), w: 0, h: 0, dpr: 1, t: 0, hover: null, hoverEdge: null, sel: null, mouse: { x: -1e4, y: -1e4 }, drag: null, talk: 0, speaking: false, dust: [], data: null, raf: 0, timer: 0 };
+    const voiceBtn = h('button', { type: 'button', class: 'btn bg-voice', disabled: canTalk ? null : true, title: canTalk ? T('Die Entität erzählt, was gerade fliesst') : T('Dieser Browser hat keine Sprachausgabe'),
+      onclick: () => (S.speaking ? hush() : speak()) }, icon('chat'), h('span', {}, T('Stimme')));
+    clear(main).append(header(T('Braingraph'), T('Wer mit wem arbeitet und wer wem was gibt – Menschen, Agenten und Projekte. Die Partikel fliessen in Richtung: gibt → bekommt.'), voiceBtn),
+      h('div', { class: 'bg-bar' }, sel, chip('mensch', T('Menschen')), chip('agent', T('Agenten')), chip('projekt', T('Projekte')),
+        h('span', { class: 'muted small bg-hint' }, T('Antippen für Einzelheiten · ziehen zum Verschieben · Kern antippen zum Sprechen'))),
+      h('div', { class: 'bg-wrap' }, stage, panel));
+
+    const light = document.documentElement.getAttribute('data-theme') === 'light';
+    // Farben aus dem Thema lesen (auch color-mix): Probe-Element, berechnete Farbe als rgb() oder color(srgb …)
+    const probe = h('i', { style: 'position:absolute;opacity:0;pointer-events:none' });
+    document.body.append(probe);
+    const tone = (v, d) => {
+      probe.style.color = ''; probe.style.color = 'var(' + v + ')';
+      const c = getComputedStyle(probe).color, n = (c.match(/[\d.]+/g) || []).map(Number);
+      if (/^color\(srgb/.test(c) && n.length >= 3) return n.slice(0, 3).map((x) => Math.round(x * 255));
+      return /^rgb/.test(c) && n.length >= 3 ? n.slice(0, 3) : d;
+    };
+    const COL = { mensch: tone('--accent', [125, 255, 154]), agent: light ? [31, 111, 209] : [115, 199, 255], projekt: light ? [183, 121, 31] : [242, 184, 75] };
+    const TXT = tone('--text', light ? [29, 35, 43] : [238, 240, 236]), MID = tone('--mid', [142, 151, 163]);
+    probe.remove();
+    const font = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const ctx = canvas.getContext('2d');
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const rgba = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
+    const mix = (a, b, u) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * u));
+    const vis = (n) => n.here || show[n.kind];
+    const what = (w) => BG_WHAT[w] || w;
+    const radius = (n) => n.here ? 54 : n.kind === 'projekt' ? 24 + Math.min(14, Math.sqrt(n.weight || 0) * 1.6) : 11 + Math.min(17, Math.sqrt(n.weight || 0) * 2.4);
+    const partCount = (n) => n.here ? (calm ? 260 : 520) : n.kind === 'projekt' ? 110 : Math.round(28 + Math.min(80, (n.weight || 0) * 3));
+    const parts = (n) => Array.from({ length: partCount(n) }, () => ({ a: rnd(0, 6.283), z: rnd(-1, 1), sp: rnd(0.15, 0.6) * (Math.random() < 0.5 ? -1 : 1), rr: Math.pow(Math.random(), 0.45) * 1.05, s: rnd(0.6, 1.9), ph: rnd(0, 6.283) }));
+    function build(d) {
+      const old = S.byId;
+      S.byId = new Map();
+      const cx = S.w / 2, cy = S.h / 2;
+      S.nodes = d.nodes.map((n, i) => {
+        const o = old.get(n.id);
+        const ang = (i / Math.max(1, d.nodes.length)) * 6.283, far = n.kind === 'projekt' ? 0.42 : 0.28;
+        const nd = Object.assign({}, n, o ? { x: o.x, y: o.y, vx: o.vx, vy: o.vy, parts: o.parts, seed: o.seed }
+          : { x: cx + Math.cos(ang) * S.w * far * rnd(0.7, 1.1), y: cy + Math.sin(ang) * S.h * far * rnd(0.7, 1.1), vx: 0, vy: 0, seed: rnd(0, 100) });
+        nd.r = radius(nd);
+        if (!nd.parts || Math.abs(nd.parts.length - partCount(nd)) > 12) nd.parts = parts(nd);
+        if (nd.here && !o) { nd.x = cx; nd.y = cy; }
+        S.byId.set(nd.id, nd);
+        return nd;
+      });
+      S.edges = d.edges.map((e) => {
+        const a = S.byId.get(e.from), b = S.byId.get(e.to);
+        if (!a || !b) return null;
+        const k = Math.min(16, 2 + Math.round(Math.log2(e.n + 1) * 3)) * (calm ? 0.5 : 1);
+        return Object.assign({}, e, { what: what(e.what), a, b, flow: Array.from({ length: Math.max(1, Math.round(k)) }, () => ({ u: Math.random(), s: rnd(0.8, 1.25) })), sp: 0.0018 * (1 + Math.log(e.n + 1) * 0.35) });
+      }).filter(Boolean);
+      // Mehrere Ströme zwischen denselben zwei Punkten: leicht aufgefächert, eine gestapelte Beschriftung
+      const grp = new Map();
+      S.edges.forEach((e) => { const k = e.from + '>' + e.to; if (!grp.has(k)) grp.set(k, []); grp.get(k).push(e); });
+      grp.forEach((list) => list.forEach((e, i) => { e.bend = 0.12 + i * 0.07; e.grp = i === 0 ? list : null; }));
+      S.sel = (S.sel && S.byId.get(S.sel.id)) || null;
+      paintPanel();
+    }
+    function resize() {
+      const r = stage.getBoundingClientRect();
+      if (!r.width) return;
+      S.dpr = Math.min(2, window.devicePixelRatio || 1);
+      const first = !S.w;
+      S.w = r.width; S.h = r.height;
+      canvas.width = Math.round(S.w * S.dpr); canvas.height = Math.round(S.h * S.dpr);
+      ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+      if (!S.dust.length) S.dust = Array.from({ length: calm ? 60 : Math.round(Math.min(220, S.w * S.h / 4200)) }, () => ({ x: rnd(0, S.w), y: rnd(0, S.h), vx: rnd(-0.12, 0.12), vy: rnd(-0.12, 0.12), s: rnd(0.4, 1.4), a: rnd(0.08, 0.35) }));
+      if (first && S.data) build(S.data);
+    }
+    // ---------- Kräfte: abstossen, Kanten ziehen, Kern in der Mitte, andere Projekte aussen
+    function physics() {
+      const cx = S.w / 2, cy = S.h / 2, ns = S.nodes.filter(vis);
+      for (let i = 0; i < ns.length; i++) {
+        const a = ns[i];
+        for (let j = i + 1; j < ns.length; j++) {
+          const b = ns[j];
+          let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+          if (d2 < 1) { dx = rnd(-1, 1); dy = rnd(-1, 1); d2 = 1; }
+          const d = Math.sqrt(d2), min = a.r + b.r + 34, f = (2400 / d2) + (d < min ? (min - d) * 0.05 : 0);
+          const fx = dx / d * f, fy = dy / d * f;
+          a.vx -= fx; a.vy -= fy; b.vx += fx; b.vy += fy;
+        }
+      }
+      S.edges.forEach((e) => {
+        if (!vis(e.a) || !vis(e.b)) return;
+        const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.hypot(dx, dy) || 1;
+        const rest = e.a.r + e.b.r + Math.min(S.w, S.h) * 0.16, f = (d - rest) * 0.0016 * Math.min(2.5, 1 + Math.log(e.n + 1) * 0.4);
+        e.a.vx += dx / d * f; e.a.vy += dy / d * f; e.b.vx -= dx / d * f; e.b.vy -= dy / d * f;
+      });
+      ns.forEach((n) => {
+        if (n === S.drag) return;
+        if (n.here) { n.vx += (cx - n.x) * 0.02; n.vy += (cy - n.y) * 0.02; }
+        else { const g = n.kind === 'projekt' ? 0.0007 : n.still ? 0.0009 : 0.0022; n.vx += (cx - n.x) * g; n.vy += (cy - n.y) * g; }
+        n.vx *= 0.84; n.vy *= 0.84;
+        const v = Math.hypot(n.vx, n.vy); if (v > 6) { n.vx *= 6 / v; n.vy *= 6 / v; }
+        n.x = Math.max(n.r + 8, Math.min(S.w - n.r - 8, n.x + n.vx)); n.y = Math.max(n.r + 18, Math.min(S.h - n.r - 40, n.y + n.vy));
+      });
+    }
+    const ctrl = (e) => { const mx = (e.a.x + e.b.x) / 2, my = (e.a.y + e.b.y) / 2, dx = e.b.x - e.a.x, dy = e.b.y - e.a.y; const k = e.bend || 0.16; return [mx - dy * k, my + dx * k]; };
+    const bez = (e, c, u) => { const v = 1 - u; return [v * v * e.a.x + 2 * v * u * c[0] + u * u * e.b.x, v * v * e.a.y + 2 * v * u * c[1] + u * u * e.b.y]; };
+    const linked = (n) => !S.sel || n === S.sel || S.edges.some((e) => (e.a === S.sel && e.b === n) || (e.b === S.sel && e.a === n));
+    // ---------- Zeichnen
+    function frame() {
+      S.raf = 0;
+      if (location.hash !== route || !document.body.contains(canvas)) { stop(); return; }
+      S.raf = requestAnimationFrame(frame);
+      if (document.visibilityState !== 'visible' || !S.w) return;
+      S.t += calm ? 0.006 : 0.016;
+      S.talk *= 0.9;
+      if (S.speaking) S.talk = Math.max(S.talk, 0.35 + 0.25 * Math.sin(S.t * 22) * Math.sin(S.t * 7.3));
+      physics();
+      ctx.clearRect(0, 0, S.w, S.h);
+      const glow = light ? 'source-over' : 'lighter';
+      ctx.globalCompositeOperation = glow;
+      // Staub im Hintergrund, weicht dem Zeiger aus
+      S.dust.forEach((p) => {
+        const dx = p.x - S.mouse.x, dy = p.y - S.mouse.y, d2 = dx * dx + dy * dy;
+        if (d2 < 9000) { p.vx += dx / 900; p.vy += dy / 900; }
+        p.vx = p.vx * 0.98 + rnd(-0.01, 0.01); p.vy = p.vy * 0.98 + rnd(-0.01, 0.01);
+        p.x = (p.x + p.vx + S.w) % S.w; p.y = (p.y + p.vy + S.h) % S.h;
+        ctx.fillStyle = rgba(MID, p.a * (light ? 0.8 : 0.6)); ctx.fillRect(p.x, p.y, p.s, p.s);
+      });
+      // Ströme (Beschriftungen kommen zuletzt, über alles)
+      const labels = [];
+      S.edges.forEach((e) => {
+        if (!vis(e.a) || !vis(e.b)) return;
+        const on = S.hoverEdge === e || (S.sel && (e.a === S.sel || e.b === S.sel)) || (S.hover && (e.a === S.hover || e.b === S.hover));
+        const dim = S.sel && !on ? 0.18 : 1;
+        const c = ctrl(e), ca = COL[e.a.kind], cb = COL[e.b.kind];
+        ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.quadraticCurveTo(c[0], c[1], e.b.x, e.b.y);
+        ctx.strokeStyle = rgba(mix(ca, cb, 0.5), (on ? 0.28 : 0.07) * dim); ctx.lineWidth = on ? 1.4 : 1; ctx.stroke();
+        e.flow.forEach((f) => {
+          f.u += e.sp * f.s * (on ? 1.6 : 1) * (calm ? 0.5 : 1);
+          if (f.u > 1) f.u -= 1;
+          const p = bez(e, c, f.u), fade = Math.sin(f.u * Math.PI);
+          ctx.fillStyle = rgba(mix(ca, cb, f.u), (0.35 + 0.6 * fade) * dim * (on ? 1 : 0.75));
+          ctx.beginPath(); ctx.arc(p[0], p[1], (on ? 2.4 : 1.7) * (0.6 + fade * 0.6), 0, 6.283); ctx.fill();
+        });
+        // Pfeil kurz vor dem Ziel zeigt die Richtung
+        const len = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y) || 1, u2 = Math.max(0.5, 1 - (e.b.r + 10) / len), p2 = bez(e, c, u2), p1 = bez(e, c, u2 - 0.03);
+        ctx.save(); ctx.translate(p2[0], p2[1]); ctx.rotate(Math.atan2(p2[1] - p1[1], p2[0] - p1[0]));
+        ctx.fillStyle = rgba(cb, (on ? 0.85 : 0.35) * dim);
+        ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-4, -3.2); ctx.lineTo(-4, 3.2); ctx.closePath(); ctx.fill(); ctx.restore();
+        if (on && e.grp) labels.push([bez(e, c, 0.5), e.grp.map((x) => x.what + ' · ' + x.n), dim]);
+      });
+      // Wolken
+      const many = S.nodes.length > 36;
+      S.nodes.forEach((n) => {
+        if (!vis(n)) return;
+        const col = COL[n.kind], dim = linked(n) ? 1 : 0.22, hov = S.hover === n || S.sel === n;
+        const breath = 1 + Math.sin(S.t * (n.here ? 1.1 : 1.6) + n.seed) * (n.here ? 0.045 : 0.03) + (n.here ? S.talk * 0.12 : 0);
+        const R = n.r * breath * (hov ? 1.08 : 1), halo = R * (n.here ? 2.4 : 1.9), fade = n.paused ? 0.4 : 1;
+        const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, halo);
+        g.addColorStop(0, rgba(col, (n.here ? 0.22 + S.talk * 0.2 : n.online ? 0.2 : 0.11) * dim * fade));
+        g.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(n.x, n.y, halo, 0, 6.283); ctx.fill();
+        const spin = S.t * (n.here ? 0.5 : 0.9);
+        n.parts.forEach((p) => {
+          const th = p.a + spin * p.sp, sq = Math.sqrt(1 - p.z * p.z);
+          const wob = 1 + Math.sin(S.t * 2 + p.ph) * 0.05 + (n.here ? S.talk * Math.sin(p.ph * 3 + S.t * 9) * 0.1 : 0);
+          const x = n.x + Math.cos(th) * sq * R * p.rr * wob, y = n.y + p.z * R * p.rr * 0.92 * wob;
+          const depth = (Math.sin(th) * sq + 1) / 2, s = p.s * (0.55 + depth * 0.7) * (n.here ? 1 : 0.9);
+          ctx.fillStyle = rgba(col, (0.18 + depth * 0.75) * dim * fade);
+          ctx.fillRect(x - s / 2, y - s / 2, s, s);
+        });
+        if (n.role === 'admin' && n.kind === 'mensch') { ctx.strokeStyle = rgba(col, 0.45 * dim); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(n.x, n.y, R + 5, 0, 6.283); ctx.stroke(); }
+        if (n.online && !n.here) {
+          const pr = (S.t * 0.8 + n.seed) % 1;
+          ctx.strokeStyle = rgba(col, (1 - pr) * 0.5 * dim); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(n.x, n.y, R + 4 + pr * 16, 0, 6.283); ctx.stroke();
+        }
+        if (!many || hov || n.here || n.kind === 'projekt' || (n.weight || 0) > 8 || (S.sel && linked(n))) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.textAlign = 'center';
+          ctx.font = (n.here ? '600 14px ' : '600 12px ') + font; ctx.fillStyle = rgba(TXT, 0.92 * dim);
+          ctx.fillText(n.label, n.x, n.y + R + (n.here ? 22 : 16));
+          const sub = n.here ? T('dieses Projekt') : (n.roles && n.roles.length ? n.roles.slice(0, 2).join(' · ') : n.kind === 'agent' ? T('Agent') : n.kind === 'projekt' ? T('Projekt') : n.role === 'admin' ? T('Admin') : T('Mitglied'));
+          ctx.font = '11px ' + font; ctx.fillStyle = rgba(MID, 0.85 * dim);
+          ctx.fillText(sub, n.x, n.y + R + (n.here ? 37 : 30));
+          ctx.globalCompositeOperation = glow;
+        }
+      });
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.font = '600 11px ' + font; ctx.textAlign = 'center';
+      labels.forEach(([m, lines, dim]) => {
+        const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14, hh = lines.length * 14 + 6, top = m[1] - hh - 4;
+        ctx.fillStyle = rgba(light ? [255, 255, 255] : [10, 14, 18], 0.85 * dim); ctx.fillRect(m[0] - w / 2, top, w, hh);
+        ctx.fillStyle = rgba(TXT, 0.95 * dim);
+        lines.forEach((l, i) => ctx.fillText(l, m[0], top + 15 + i * 14));
+      });
+    }
+    function stop() { if (S.raf) cancelAnimationFrame(S.raf); S.raf = 0; hush(); ro.disconnect(); clearInterval(S.timer); if (bgStop === stop) bgStop = null; }
+    bgStop = stop;
+    // ---------- Zeiger: zeigen, antippen, ziehen
+    const at = (ev) => { const r = canvas.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+    const hit = (x, y) => { let best = null, bd = 1e9; S.nodes.forEach((n) => { if (!vis(n)) return; const d = Math.hypot(n.x - x, n.y - y); if (d < n.r + 10 && d < bd) { bd = d; best = n; } }); return best; };
+    const hitEdge = (x, y) => { let best = null, bd = 9; S.edges.forEach((e) => { if (!vis(e.a) || !vis(e.b)) return; const c = ctrl(e); for (let u = 0.1; u < 0.95; u += 0.05) { const p = bez(e, c, u), d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = e; } } }); return best; };
+    const place = (x, y) => { tip.style.left = Math.max(4, Math.min(S.w - 230, x + 14)) + 'px'; tip.style.top = Math.max(4, y - 10) + 'px'; tip.classList.add('on'); };
+    function showTip(n, x, y) {
+      const out = S.edges.filter((e) => e.a === n).reduce((s, e) => s + e.n, 0), inn = S.edges.filter((e) => e.b === n).reduce((s, e) => s + e.n, 0);
+      tip.textContent = n.label + (n.online ? ' · ' + T('gerade aktiv') : '') + ' — ' + T('gibt ') + out + ' · ' + T('bekommt ') + inn;
+      place(x, y);
+    }
+    let downAt = null, moved = false;
+    canvas.addEventListener('pointerdown', (ev) => { const [x, y] = at(ev); downAt = [x, y]; moved = false; const n = hit(x, y); if (n) { S.drag = n; canvas.setPointerCapture(ev.pointerId); } });
+    canvas.addEventListener('pointermove', (ev) => {
+      const [x, y] = at(ev); S.mouse = { x, y };
+      if (S.drag) { if (downAt && Math.hypot(x - downAt[0], y - downAt[1]) > 4) moved = true; if (moved) { S.drag.x = x; S.drag.y = y; S.drag.vx = S.drag.vy = 0; } return; }
+      S.hover = hit(x, y); S.hoverEdge = S.hover ? null : hitEdge(x, y);
+      canvas.style.cursor = S.hover ? 'pointer' : 'default';
+      if (S.hover) showTip(S.hover, x, y);
+      else if (S.hoverEdge) { tip.textContent = S.hoverEdge.a.label + ' → ' + S.hoverEdge.b.label + ': ' + S.hoverEdge.n + ' ' + S.hoverEdge.what; place(x, y); }
+      else tip.classList.remove('on');
+    });
+    canvas.addEventListener('pointerleave', () => { S.mouse = { x: -1e4, y: -1e4 }; S.hover = null; S.hoverEdge = null; tip.classList.remove('on'); });
+    canvas.addEventListener('pointerup', (ev) => {
+      const [x, y] = at(ev), was = S.drag; S.drag = null;
+      if (moved) return;
+      const n = was || hit(x, y);
+      if (n && n.here) { S.sel = null; paintPanel(); speak(); return; }
+      S.sel = n && S.sel !== n ? n : null;
+      paintPanel();
+    });
+    // ---------- Seitenfeld: Zusammenfassung oder die gewählte Wolke
+    function flows(n, dir) {
+      const m = new Map();
+      S.edges.filter((e) => (dir === 'out' ? e.a : e.b) === n).forEach((e) => { const o = dir === 'out' ? e.b : e.a; const it = m.get(o.id) || { o, list: [], n: 0 }; it.list.push(e.what + ' ' + e.n); it.n += e.n; m.set(o.id, it); });
+      return [...m.values()].sort((a, b) => b.n - a.n);
+    }
+    const nameBtn = (n) => h('button', { type: 'button', class: 'linkish', onclick: () => { S.sel = n.here ? null : n; paintPanel(); } }, n.label);
+    function paintPanel() {
+      clear(panel);
+      const d = S.data; if (!d) return;
+      const people = d.nodes.filter((n) => n.kind === 'mensch'), bots = d.nodes.filter((n) => n.kind === 'agent');
+      if (!S.sel) {
+        const top = S.edges.slice(0, 6);
+        panel.append(h('h3', {}, d.project), h('p', { class: 'muted small' }, T('Letzte ') + d.days + T(' Tage')),
+          h('div', { class: 'bg-nums' }, h('div', {}, h('b', {}, String(people.length)), h('span', {}, T('Menschen'))), h('div', {}, h('b', {}, String(bots.length)), h('span', {}, T('Agenten'))),
+            h('div', {}, h('b', {}, String(S.edges.reduce((s, e) => s + e.n, 0))), h('span', {}, T('Übergaben')))),
+          h('h4', {}, T('Stärkste Ströme')),
+          top.length ? h('ul', { class: 'bg-list' }, top.map((e) => h('li', {}, nameBtn(e.a), ' → ', nameBtn(e.b), h('small', { class: 'muted' }, ' ' + e.what + ' · ' + e.n))))
+            : h('p', { class: 'muted small' }, T('In diesem Zeitraum fliesst noch nichts. Sobald jemand Aufträge vergibt, Bugs meldet oder antwortet, entstehen hier Ströme.')),
+          h('div', { class: 'bg-legend' }, h('span', { class: 'bg-k mensch' }, T('Mensch')), h('span', { class: 'bg-k agent' }, T('Agent')), h('span', { class: 'bg-k projekt' }, T('Projekt')),
+            h('small', { class: 'muted' }, T('Ring = Admin · Welle = gerade aktiv · blass = pausiert'))));
+        return;
+      }
+      const n = S.sel, out = flows(n, 'out'), inn = flows(n, 'in');
+      const li = (it) => h('li', {}, nameBtn(it.o), h('small', { class: 'muted' }, ' ' + it.list.join(' · ')));
+      panel.append(h('h3', {}, n.label),
+        h('p', { class: 'muted small' }, [n.kind === 'mensch' ? (n.role === 'admin' ? T('Admin') : T('Mitglied')) : n.kind === 'agent' ? T('Agent') : T('Projekt'), ...(n.roles || [])].join(' · ') + (n.online ? ' · ' + T('gerade aktiv') : '') + (n.paused ? ' · ' + T('pausiert') : '')),
+        h('h4', {}, T('Gibt an')), out.length ? h('ul', { class: 'bg-list' }, out.map(li)) : h('p', { class: 'muted small' }, T('nichts in diesem Zeitraum')),
+        h('h4', {}, T('Bekommt von')), inn.length ? h('ul', { class: 'bg-list' }, inn.map(li)) : h('p', { class: 'muted small' }, T('nichts in diesem Zeitraum')),
+        h('div', { class: 'row', style: 'margin-top:10px' }, canTalk ? btn(T('Erzählen'), () => speak(), 'small') : null, btn(T('Zurück zur Übersicht'), () => { S.sel = null; paintPanel(); }, 'small ghost')));
+    }
+    // ---------- Stimme: die Entität erzählt (Sprachausgabe des Browsers, nichts geht ins Netz)
+    function sayText() {
+      const d = S.data, en = BG_EN();
+      if (!d) return '';
+      const people = d.nodes.filter((n) => n.kind === 'mensch').length, bots = d.nodes.filter((n) => n.kind === 'agent').length;
+      const awake = d.nodes.filter((n) => n.online && !n.here && n.kind !== 'projekt').map((n) => n.label);
+      const n = S.sel;
+      if (n) {
+        const out = flows(n, 'out')[0], inn = flows(n, 'in')[0];
+        return en
+          ? n.label + '. ' + (out ? 'Gives most to ' + out.o.label + ': ' + out.list[0] + '. ' : 'Is not passing anything on right now. ') + (inn ? 'Receives most from ' + inn.o.label + ': ' + inn.list[0] + '.' : '')
+          : n.label + '. ' + (out ? 'Gibt am meisten an ' + out.o.label + ': ' + out.list[0] + '. ' : 'Gibt gerade nichts weiter. ') + (inn ? 'Bekommt am meisten von ' + inn.o.label + ': ' + inn.list[0] + '.' : '');
+      }
+      const e = S.edges[0];
+      return en
+        ? 'I am ' + d.project + '. In the last ' + d.days + ' days, ' + people + (people === 1 ? ' person' : ' people') + ' and ' + bots + (bots === 1 ? ' agent' : ' agents') + ' worked with me. '
+          + (e ? 'The strongest stream runs from ' + e.a.label + ' to ' + e.b.label + ': ' + e.n + ' ' + e.what + '. ' : 'Nothing is flowing yet. ')
+          + (awake.length ? 'Awake right now: ' + awake.slice(0, 4).join(', ') + '.' : 'Right now it is quiet.')
+        : 'Ich bin ' + d.project + '. In den letzten ' + d.days + ' Tagen haben ' + people + (people === 1 ? ' Mensch' : ' Menschen') + ' und ' + bots + (bots === 1 ? ' Agent' : ' Agenten') + ' mit mir gearbeitet. '
+          + (e ? 'Der stärkste Strom fliesst von ' + e.a.label + ' zu ' + e.b.label + ': ' + e.n + ' ' + e.what + '. ' : 'Noch fliesst nichts. ')
+          + (awake.length ? 'Gerade wach: ' + awake.slice(0, 4).join(', ') + '.' : 'Gerade ist es still.');
+    }
+    function speak() {
+      if (!canTalk || !S.data) return;
+      hush();
+      const u = new SpeechSynthesisUtterance(sayText());
+      const en = BG_EN(), vs = speechSynthesis.getVoices();
+      u.lang = en ? 'en-GB' : 'de-CH';
+      u.voice = vs.find((v) => v.lang === u.lang) || vs.find((v) => v.lang.toLowerCase().startsWith(en ? 'en' : 'de')) || null;
+      u.rate = 0.96; u.pitch = 0.78;
+      u.onstart = () => { S.speaking = true; voiceBtn.classList.add('on'); };
+      u.onboundary = () => { S.talk = 1; };
+      u.onend = u.onerror = () => { S.speaking = false; voiceBtn.classList.remove('on'); };
+      speechSynthesis.speak(u);
+    }
+    function hush() { if (canTalk && (S.speaking || speechSynthesis.speaking)) speechSynthesis.cancel(); S.speaking = false; voiceBtn.classList.remove('on'); }
+    async function load() {
+      try { S.data = await api('GET', 'braingraph?tage=' + days); }
+      catch (e) { panel.replaceChildren(h('div', { class: 'error' }, e.message)); return; }
+      if (S.w) build(S.data);
+    }
+    const ro = new ResizeObserver(resize);
+    ro.observe(stage);
+    resize();
+    await load();
+    if (!S.raf && document.body.contains(canvas)) S.raf = requestAnimationFrame(frame);
+    S.timer = setInterval(() => { if (document.visibilityState === 'visible' && location.hash === route) load(); }, 60000);
+  }
+  VIEWS.braingraph = braingraphView;
   window.addEventListener('hashchange', render);
   (async () => {
     try { applyBrand(await api('GET', 'branding')); } catch (e) { applyBrand(); }

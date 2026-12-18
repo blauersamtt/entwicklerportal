@@ -3413,3 +3413,81 @@ html .sf-frame { display: block; width: max-content; }
 /* Eine Spalte so breit wie das Raster, mittig; die Legende darunter ist genau so breit (Text links, «weniger – mehr» rechts) */
 html .sf-main { display: grid; grid-template-columns: minmax(0, max-content); justify-content: center; align-content: center; }
 html .sf-legend { min-width: 0; padding: 0 2px; }
+
+/* <gw-sperren> Sperren & Zuständigkeiten */
+.lk-list { display: grid; gap: 8px; }
+.lk-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr) auto; gap: 10px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.lk-row.on { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 18%, transparent), 0 0 18px color-mix(in srgb, var(--warn) 10%, transparent); }
+.lk-name, .lk-what { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lk-name b { font-family: var(--mono, ui-monospace, monospace); font-size: 14px; }
+.lk-what small { overflow-wrap: anywhere; }
+.lk-st { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-weight: 600; }
+.lk-st small { font-weight: 400; color: var(--mid); }
+.lk-st.free { color: var(--good); }
+.lk-st.busy { color: var(--warn); }
+.lk-st.old { color: var(--mid); }
+.lk-owners { display: grid; gap: 8px; }
+.lk-own { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.lk-own.ro { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.lk-own .check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+@media (max-width: 700px) {
+  .lk-row { grid-template-columns: 1fr; }
+  .lk-row .row.right { justify-content: flex-start; }
+  .lk-own { grid-template-columns: 1fr auto auto; }
+  .lk-own input[type="text"]:first-child { grid-column: 1 / -1; }
+}
+
+/* <gw-braingraph> Braingraph */
+html[data-theme] .k9-agent.k9-agent-link { pointer-events: auto; cursor: pointer; }
+html[data-theme] .k9-agent.k9-agent-link canvas { pointer-events: none; }
+.k9-agent.k9-agent-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+.bg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; }
+.bg-bar select { width: auto; min-width: 110px; }
+.bg-hint { margin-left: auto; }
+.bg-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--mid); cursor: pointer; font: inherit; font-size: 13px; }
+.bg-chip i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; opacity: .35; }
+.bg-chip.on { color: var(--text); border-color: color-mix(in srgb, var(--k) 55%, var(--line)); box-shadow: 0 0 12px color-mix(in srgb, var(--k) 18%, transparent); }
+.bg-chip.on i { background: var(--k); opacity: 1; box-shadow: 0 0 8px var(--k); }
+.bg-mensch, .bg-k.mensch { --k: var(--accent); }
+.bg-agent, .bg-k.agent { --k: #73c7ff; }
+.bg-projekt, .bg-k.projekt { --k: #f2b84b; }
+html[data-theme="light"] .bg-agent, html[data-theme="light"] .bg-k.agent { --k: #1f6fd1; }
+html[data-theme="light"] .bg-projekt, html[data-theme="light"] .bg-k.projekt { --k: #b7791f; }
+.bg-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: stretch; }
+.bg-stage { position: relative; min-height: 560px; height: calc(100vh - 250px); max-height: 900px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--accent) 7%, var(--deep)) 0%, var(--deep) 55%, var(--ink) 100%); }
+.bg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.bg-tip { position: absolute; z-index: 2; max-width: 240px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); font-size: 12px; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.bg-tip.on { opacity: 1; }
+.bg-panel { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 14px 16px; overflow: auto; max-height: calc(100vh - 250px); min-height: 0; }
+.bg-panel h3 { margin: 0 0 2px; }
+.bg-panel h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mid); }
+.bg-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.bg-nums div { display: flex; flex-direction: column; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.bg-nums b { font-size: 20px; color: var(--accent); }
+.bg-nums span { font-size: 11px; color: var(--mid); }
+.bg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.bg-list li { overflow-wrap: anywhere; }
+.bg-panel .linkish { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.bg-panel .linkish:hover { text-decoration: underline; }
+.bg-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 16px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12px; }
+.bg-k { display: inline-flex; align-items: center; gap: 6px; }
+.bg-k::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--k); box-shadow: 0 0 8px var(--k); }
+.bg-legend small { flex-basis: 100%; }
+.bg-voice.on { border-color: var(--accent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent); }
+@media (max-width: 980px) {
+  .bg-wrap { grid-template-columns: 1fr; }
+  .bg-stage { min-height: 420px; height: 62vh; }
+  .bg-panel { max-height: none; }
+  .bg-hint { margin-left: 0; flex-basis: 100%; }
+}
+
+/* Kopfzeile bleibt beim Scrollen genau an ihrem Platz (8 px Rand oben): eigener Rahmen über dem des Panels,
+   ein fester Streifen in Seitenfarbe deckt den Rand darüber, damit dort kein Inhalt durchläuft. */
+@media (min-width: 981px) {
+  html[data-theme] .col { overflow-clip-margin: 1px; }
+  html[data-theme] .topbar { top: 8px; margin: -1px -1px 0; border: 1px solid var(--line); }
+  html[data-theme] .layout::before { content: ""; position: fixed; z-index: 29; top: 0; left: 240px; right: 0; height: 8px; pointer-events: none;
+    background-color: var(--page); background-image: radial-gradient(var(--dot) 1px, transparent 1.2px); background-size: 18px 18px; background-attachment: fixed; }
+  html[data-theme="light"] .layout::before { background-image: none; }
+}

@@ -2049,6 +2049,24 @@ def dispatch(h, con, m, parts, q, body):
                 os.remove(os.path.join(FILES, "avatars", old))
             return 200, {"user": pub_user(one(con, "SELECT * FROM users WHERE id=?", (uid,)))}
         # <gw-statistik> ---------- Lebenszeichen und Statistik (Zeit, Verbrauch, Ausgaben; alles im laufenden Projekt)
+        # <gw-sperren> Sperren fuer geteilte Mittel (Editor, Paketbau, Blender, 3D-Bestellungen) und Zustaendigkeiten je Bereich.
+        # Nichts wird technisch gesperrt: Agenten und Sitzungen fragen hier, bevor sie ein gemeinsames Mittel benutzen.
+        case ("GET", "locks"):
+            return 200, locks_list(con)
+        case ("POST", "locks", name):
+            return 200, lock_take(con, user, ag_me, name, data)
+        case ("DELETE", "locks", name):
+            return 200, lock_release(con, user, ag_me, name, q, admin)
+        case ("POST", "locks-owners"):
+            need_admin()
+            return 200, owners_save(con, data)
+        # <gw-braingraph> Wer arbeitet mit wem, wer gibt wem was (Auftraege, Bugs, Antworten, Erwaehnungen), Agenten, Rollen, Projekte.
+        case ("GET", "braingraph"):
+            try:
+                days = max(1, min(365, int(q.get("tage") or 30)))
+            except ValueError:
+                days = 30
+            return 200, braingraph(con, days)
         case ("GET", "puls"):
             # Arbeitet gerade ein KI-Agent, wer ist sonst da, wer spielt? Fuer kleine Anzeigen in der Oberflaeche.
             t = parse_ts(now())
@@ -6393,6 +6411,7 @@ def agent_doc(con, flavor="claude"):
             "(gleicher Pfad = neue Fassung). Mit `review=1` oder `job` steht sie auf «zu prüfen», bis ein Mensch sie freigibt." % api,
             "- Ganzer Ordner: `python gildwerk.py assets push <Ordner> --kategorie <Kategorie> --review` (lädt nur Geändertes).",
             "- Liste mit Fassungen, Status und Prüfsummen: `GET %s/assets/items`." % api, ""]
+    out += parallel_doc(con, api)  # <gw-sperren>
     if rules:
         out += ["## Grundsätze des Projekts", "", rules, ""]
     if get_setting(con, "regel_uebergabe", "1") != "0":  # <gw-runde4:regel> Regel «Uebergabe» (Stufe C), standardmaessig an
@@ -10461,6 +10480,231 @@ def upd_restart():
         os.execv(sys.executable, [sys.executable] + sys.argv)
     except Exception as e:
         print("Neustart nach dem Update fehlgeschlagen: %s. Bitte das Portal von Hand neu starten." % e, flush=True)
+
+
+# <gw-sperren> ------------------------------------------------------------ Sperren und Zustaendigkeiten
+LOCK_DEFAULTS = (("editor", "Editor der Engine, Editor auf der Kommandozeile, Editor-Build"),
+                 ("paket", "Paketbau: Kochen, Packen, Zippen"),
+                 ("blender", "Blender"),
+                 ("3d", "3D- und Bild-Bestellungen bei bezahlten Diensten"))
+LOCK_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")
+LOCK_TTL = 120  # Minuten ohne Erneuern, dann gilt eine Sperre als abgelaufen
+
+
+def lock_schema(con):
+    con.execute("CREATE TABLE IF NOT EXISTS locks (name TEXT PRIMARY KEY, holder TEXT NOT NULL, user_id INTEGER, agent_id INTEGER, "
+                "note TEXT NOT NULL DEFAULT '', paths TEXT NOT NULL DEFAULT '', taken_at TEXT NOT NULL, beat_at TEXT NOT NULL, "
+                "ttl INTEGER NOT NULL DEFAULT 120)")
+
+
+def lock_age(ts):
+    try:
+        return max(0, int((parse_ts(now()) - parse_ts(ts)).total_seconds() // 60))
+    except ApiError:
+        return 0
+
+
+def lock_view(r):
+    d = dict(r)
+    d["age_min"] = lock_age(d["taken_at"])
+    d["beat_min"] = lock_age(d["beat_at"])
+    d["expired"] = d["beat_min"] >= (d["ttl"] or LOCK_TTL)
+    d["paths"] = [x for x in (d["paths"] or "").split("\n") if x]
+    return d
+
+
+def owners_get(con):
+    try:
+        v = json.loads(get_setting(con, "gw_zustaendig", "[]"))
+        return v if isinstance(v, list) else []
+    except ValueError:
+        return []
+
+
+def locks_list(con):
+    lock_schema(con)
+    held = {r["name"]: lock_view(r) for r in rows(con, "SELECT * FROM locks ORDER BY name")}
+    out = []
+    for n, desc in LOCK_DEFAULTS:
+        out.append(dict(held.pop(n, {"name": n, "holder": ""}), desc=desc, fixed=True))
+    out += [dict(v, desc="", fixed=False) for v in held.values()]
+    return {"locks": out, "ttl": LOCK_TTL, "owners": owners_get(con), "now": now()}
+
+
+def lock_take(con, user, ag_me, name, data):
+    """Nehmen oder erneuern. Belegt (nicht abgelaufen, anderer Inhaber): 409 mit Inhaber und Alter."""
+    lock_schema(con)
+    name = (name or "").lower()
+    if not LOCK_NAME.fullmatch(name):
+        raise ApiError(400, "Name der Sperre: Kleinbuchstaben, Ziffern, Punkt, Strich (höchstens 40 Zeichen).")
+    holder = (ag_me["name"] if ag_me else "") or str(data.get("wer") or "").strip()[:60] or user["display_name"]
+    try:
+        ttl = max(5, min(24 * 60, int(data.get("minuten") or LOCK_TTL)))
+    except (TypeError, ValueError):
+        ttl = LOCK_TTL
+    note = str(data.get("notiz") or "").strip()[:200]
+    paths = data.get("pfade") or []
+    paths = "\n".join(str(x).strip()[:200] for x in (paths if isinstance(paths, list) else str(paths).split(","))[:30] if str(x).strip())
+    t = now()
+    cur = one(con, "SELECT * FROM locks WHERE name=?", (name,))
+    before = None
+    if cur:
+        v = lock_view(cur)
+        if v["holder"].lower() != holder.lower():
+            if not v["expired"]:
+                raise ApiError(409, "Belegt von %s seit %d Min. (zuletzt erneuert vor %d Min.)%s" % (
+                    v["holder"], v["age_min"], v["beat_min"], (": " + v["note"]) if v["note"] else ""))
+            before = {"holder": v["holder"], "beat_min": v["beat_min"]}
+        else:
+            con.execute("UPDATE locks SET beat_at=?, ttl=?, note=CASE WHEN ?='' THEN note ELSE ? END, paths=CASE WHEN ?='' THEN paths ELSE ? END WHERE name=?",
+                        (t, ttl, note, note, paths, paths, name))
+            return {"lock": lock_view(one(con, "SELECT * FROM locks WHERE name=?", (name,))), "erneuert": True, "uebernommen": None}
+    con.execute("INSERT OR REPLACE INTO locks (name, holder, user_id, agent_id, note, paths, taken_at, beat_at, ttl) VALUES (?,?,?,?,?,?,?,?,?)",
+                (name, holder, user["id"], ag_me["id"] if ag_me else None, note, paths, t, t, ttl))
+    act(con, user, "sperre", "Sperre «%s» genommen: %s" % (name, holder) + (" (übernommen von %s)" % before["holder"] if before else ""), "#/sperren")
+    return {"lock": lock_view(one(con, "SELECT * FROM locks WHERE name=?", (name,))), "erneuert": False, "uebernommen": before}
+
+
+def lock_release(con, user, ag_me, name, q, admin):
+    lock_schema(con)
+    name = (name or "").lower()
+    cur = one(con, "SELECT * FROM locks WHERE name=?", (name,))
+    if not cur:
+        return {"ok": True, "war_frei": True}
+    v = lock_view(cur)
+    holder = (ag_me["name"] if ag_me else "") or str(q.get("wer") or "").strip() or user["display_name"]
+    if v["holder"].lower() != holder.lower() and not v["expired"] and not admin:
+        raise ApiError(403, "Die Sperre gehört %s. Fremde Sperren lösen nur Admins (oder sie läuft nach %d Min. ohne Erneuern ab)." % (v["holder"], v["ttl"]))
+    con.execute("DELETE FROM locks WHERE name=?", (name,))
+    act(con, user, "sperre", "Sperre «%s» freigegeben (war %s)" % (name, v["holder"]), "#/sperren")
+    return {"ok": True, "war_frei": False}
+
+
+def owners_save(con, data):
+    items = data.get("items")
+    if not isinstance(items, list):
+        raise ApiError(400, "items fehlt.")
+    out = []
+    for it in items[:80]:
+        if not isinstance(it, dict):
+            continue
+        b, w = str(it.get("bereich") or "").strip()[:200], str(it.get("wer") or "").strip()[:80]
+        if b:
+            out.append({"bereich": b, "wer": w, "geteilt": bool(it.get("geteilt"))})
+    con.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('gw_zustaendig', ?)", (json.dumps(out, ensure_ascii=False),))
+    return {"owners": out}
+
+
+def parallel_doc(con, api):
+    """Abschnitt fuer CLAUDE.md / AGENTS.md: mehrere Sitzungen und Agenten gleichzeitig, ohne sich in die Quere zu kommen."""
+    out = ["### Parallele Sitzungen", "",
+           "Oft arbeiten mehrere Sitzungen und Agenten gleichzeitig am selben Projekt. Damit sie sich nicht in die Quere kommen:", "",
+           "- Zu Beginn die Zuständigkeiten unten lesen und die Sperren ansehen: `python gildwerk.py sperre zeigen` (oder `GET %s/locks`)." % api,
+           "- Dateien ausserhalb des eigenen Bereichs nur nach Rückfrage ändern. Geteilte Dateien direkt vor dem Schreiben neu lesen und nur die eigenen Stellen ändern.",
+           "- Vor Editor, Paketbau, Blender oder einer bezahlten 3D-Bestellung die passende Sperre nehmen, danach freigeben: "
+           "`python gildwerk.py sperre nehmen editor --notiz \"…\"`, `… sperre freigeben editor` "
+           "(`POST %s/locks/<name>` mit `{\"notiz\": \"…\"}`, `DELETE %s/locks/<name>`)." % (api, api),
+           "- Ist eine Sperre belegt, meldet das Portal Inhaber und Alter (`409`): warten oder etwas anderes tun, nie fremde Prozesse beenden. "
+           "Wer länger braucht, erneuert die Sperre (gleicher Aufruf); ohne Erneuern läuft sie nach %d Minuten ab." % LOCK_TTL,
+           "- Helfern (Subagenten) die Sperre im Auftrag nennen.",
+           "- Keine Befehle, die fremde, nicht gespeicherte Änderungen verwerfen (`git reset --hard`, `git clean`, `git checkout -- .`, `git restore .`, `git push --force`).", ""]
+    owners = owners_get(con)
+    if owners:
+        out += ["Zuständigkeiten:", "", "| Bereich | Zuständig | Hinweis |", "|---|---|---|"]
+        for o in owners:
+            out.append("| %s | %s | %s |" % (o["bereich"].replace("|", "/"), (o["wer"] or "offen").replace("|", "/"),
+                                             "geteilt: vor dem Schreiben neu lesen, nur eigene Stellen ändern" if o["geteilt"] else ""))
+        out.append("")
+    return out
+
+
+# <gw-braingraph> ------------------------------------------------------------ Wer mit wem, wer gibt wem was
+def braingraph(con, days):
+    t0 = parse_ts(now())
+    since = (t0 - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    recent = (t0 - timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    bots = stats_agents(con)
+    roles = {r["id"]: r for r in rows(con, "SELECT id, name, color FROM team_roles")}
+    nodes, edges = {}, {}
+
+    def edge(a, b, what, n=1):
+        if not a or not b or a == b or a not in nodes or b not in nodes or n <= 0:
+            return
+        k = (a, b, what)
+        edges[k] = edges.get(k, 0) + n
+
+    for u in rows(con, "SELECT id, username, display_name, role, team_role, last_seen FROM users WHERE disabled=0 AND COALESCE(deleted,0)=0"):
+        is_bot = (u["username"] or "").lower() in bots
+        trs = [roles[i]["name"] for i in tr_ids(u["team_role"]) if i in roles]
+        nodes["u%d" % u["id"]] = {"id": "u%d" % u["id"], "kind": "agent" if is_bot else "mensch", "label": u["display_name"],
+                                  "role": "admin" if u["role"] == "admin" else "mitglied", "roles": trs,
+                                  "online": bool(u["last_seen"] and u["last_seen"] > recent)}
+    for a in rows(con, "SELECT id, name, role, active, last_seen, owner_id FROM agents"):
+        nodes["a%d" % a["id"]] = {"id": "a%d" % a["id"], "kind": "agent", "label": a["name"], "role": a["role"], "roles": [a["role"]] if a["role"] else [],
+                                  "online": bool(a["active"] and a["last_seen"] and a["last_seen"] > recent), "paused": not a["active"]}
+        edge("u%s" % a["owner_id"], "a%d" % a["id"], "führt")
+    pname = get_setting(con, "name", NAME)
+    here = "p:" + P.slug
+    nodes[here] = {"id": here, "kind": "projekt", "label": pname, "role": "", "roles": [], "online": True, "here": True}
+
+    # Auftraege: wer gibt sie wem, wer liefert das Ergebnis zurueck
+    for j in rows(con, "SELECT created_by, agent_id, claimed_agent, assignee_user, status FROM jobs WHERE updated_at>=?", (since,)):
+        to = ("a%s" % (j["claimed_agent"] or j["agent_id"])) if (j["claimed_agent"] or j["agent_id"]) else ("u%s" % j["assignee_user"] if j["assignee_user"] else None)
+        src = "u%s" % j["created_by"] if j["created_by"] else here
+        if to:
+            edge(src, to, "Aufträge")
+            if j["status"] in ("pruefen", "erledigt", "fertig"):
+                edge(to, src, "Ergebnisse")
+        else:
+            edge(src, here, "Aufträge")
+    # Bugs und Ideen: Meldende -> Projekt bzw. -> Zustaendige
+    for b in rows(con, "SELECT user_id, assignee_id FROM bugs WHERE created_at>=?", (since,)):
+        edge("u%s" % b["user_id"], "u%s" % b["assignee_id"] if b["assignee_id"] else here, "Bugs")
+    for r in rows(con, "SELECT user_id, COUNT(*) AS n FROM ideas WHERE created_at>=? GROUP BY user_id", (since,)):
+        edge("u%s" % r["user_id"], here, "Ideen", r["n"])
+    # Antworten: wer kommentiert bei wem
+    for r in rows(con, "SELECT c.user_id AS von, COALESCE(b.user_id, i.user_id) AS an, COUNT(*) AS n FROM comments c "
+                       "LEFT JOIN bugs b ON c.kind='bug' AND b.id=c.ref_id LEFT JOIN ideas i ON c.kind='idea' AND i.id=c.ref_id "
+                       "WHERE c.created_at>=? GROUP BY von, an", (since,)):
+        edge("u%s" % r["von"], "u%s" % r["an"] if r["an"] else here, "Antworten", r["n"])
+    for r in rows(con, "SELECT by_id, user_id, COUNT(*) AS n FROM mentions WHERE created_at>=? GROUP BY by_id, user_id", (since,)):
+        edge("u%s" % r["by_id"], "u%s" % r["user_id"], "Erwähnungen", r["n"])
+    for r in rows(con, "SELECT user_id, kind, COUNT(*) AS n FROM notes WHERE created_at>=? AND kind IN ('handover','testbericht','changelog') GROUP BY user_id, kind", (since,)):
+        edge("u%s" % r["user_id"], here, {"handover": "Übergaben", "testbericht": "Testberichte", "changelog": "Changelog"}[r["kind"]], r["n"])
+    # Andere Projekte: wer dort in der Zeit etwas beigetragen hat
+    for slug in sorted(PROJECTS | {"main"}):
+        if slug == P.slug:
+            continue
+        path = DB_PATH if slug == "main" else os.path.join(DATA, "projects", slug, "portal.db")
+        if not os.path.isfile(path):
+            continue
+        try:
+            oc = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(path.replace("\\", "/")), uri=True, timeout=5)
+            try:
+                nm = (oc.execute("SELECT value FROM settings WHERE key='name'").fetchone() or [slug])[0] or slug
+                pid = "p:" + slug
+                nodes[pid] = {"id": pid, "kind": "projekt", "label": nm, "role": "", "roles": [], "online": False}
+                for tbl, col in (("bugs", "user_id"), ("ideas", "user_id"), ("comments", "user_id"), ("notes", "user_id"), ("jobs", "created_by")):
+                    for uid_, n in oc.execute("SELECT %s, COUNT(*) FROM %s WHERE created_at>=? GROUP BY %s" % (col, tbl, col), (since,)):
+                        edge("u%s" % uid_, pid, "arbeitet mit", n)
+            finally:
+                oc.close()
+        except sqlite3.Error:
+            continue
+    # Menschen ohne eigene Spur in der Zeit trotzdem mit dem Projekt verbinden (Mitglied)
+    linked = {a for a, b, w in edges} | {b for a, b, w in edges}
+    for nid, nd in nodes.items():
+        if nd["kind"] != "projekt" and nid not in linked:
+            nd["still"] = True
+    weight = {}
+    for (a, b, w), n in edges.items():
+        weight[a] = weight.get(a, 0) + n
+        weight[b] = weight.get(b, 0) + n
+    for nid, nd in nodes.items():
+        nd["weight"] = weight.get(nid, 0)
+    return {"days": days, "nodes": list(nodes.values()),
+            "edges": [{"from": a, "to": b, "what": w, "n": n} for (a, b, w), n in sorted(edges.items(), key=lambda x: -x[1])],
+            "project": pname, "now": now()}
 
 
 def main():

@@ -32,6 +32,7 @@ You generate the key on the [Agents](agenten) page, on your agent.
 | `python gildwerk.py assets push <folder>` | Upload new and changed assets (a single file to the [asset workshop](asset-werkstatt): `--werkstatt <no.> --label <view>`) |
 | `python gildwerk.py pruefen` | Shows who the key belongs to (person, agent, approval) and which tools work with it |
 | `python gildwerk.py uebergabe` | Report `HANDOFF.md` (and `HANDOFF.prev.md`) as a [handover](changelog-uebergaben#handoff), with folder, branch and commit; `--holen` shows what is waiting for you |
+| `python gildwerk.py sperre zeigen` | Show [locks](sperren) and ownership; `sperre nehmen`, `erneuern`, `freigeben <name>` (with `--notiz`, `--pfade`, `--minuten`) – taken = exit code 1 |
 | `python gildwerk.py storybauer --bot "name=command"` | Work as a bridge for the [Story builder](storybauer) |
 
 ## The runner

@@ -529,6 +529,37 @@ def pruefen_cmd():
         print("Hinweis: Fehlende Rechte vergibt ein Admin unter Team › Rollen & Rechte. Agenten-Schluessel bekommen nie Admin-Rechte.")
 
 
+def sperre_cmd(a):
+    """Belegt: Meldung mit Inhaber und Alter, Fehlercode 1 (call beendet mit Fehler)."""
+    import urllib.parse as up
+    if a.was == "zeigen":
+        d = call("GET", "locks")
+        for l in d["locks"]:
+            if l.get("holder"):
+                state = ("abgelaufen" if l["expired"] else "belegt") + ": %s seit %s Min., erneuert vor %s Min." % (l["holder"], l["age_min"], l["beat_min"])
+                if l.get("note"):
+                    state += " – " + l["note"]
+            else:
+                state = "frei"
+            print("%-10s %s" % (l["name"], state))
+        for o in d.get("owners") or []:
+            print("Zuständig: %s → %s%s" % (o["bereich"], o["wer"] or "offen", " (geteilt)" if o["geteilt"] else ""))
+        return
+    if not a.name:
+        sys.exit("Name der Sperre fehlt, z. B. editor, paket, blender, 3d.")
+    if a.was == "freigeben":
+        call("DELETE", "locks/%s" % up.quote(a.name) + ("?wer=" + up.quote(a.wer) if a.wer else ""))
+        print("Freigegeben: %s" % a.name)
+        return
+    body = {"notiz": a.notiz, "pfade": [x for x in a.pfade.split(",") if x.strip()], "wer": a.wer}
+    if a.minuten:
+        body["minuten"] = a.minuten
+    r = call("POST", "locks/%s" % up.quote(a.name), body)
+    if r.get("uebernommen"):
+        print("Abgelaufene Sperre von %s übernommen." % r["uebernommen"]["holder"])
+    print("%s: %s (%s)" % ("Erneuert" if r.get("erneuert") else "Genommen", a.name, r["lock"]["holder"]))
+
+
 def main():
     ap = argparse.ArgumentParser(prog="gildwerk", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="action", required=True)
@@ -560,6 +591,10 @@ def main():
     pp.add_argument("--werkstatt", default="", help="Nummer des Werkstatt-Assets: die Datei wird eine Fassung davon")
     pp.add_argument("--label", default="", help="Bezeichnung der Fassung, in der Werkstatt die Ansicht (vorne, seitlich, hinten, oben, dreiviertel)")
     pl = asub.add_parser("list"); pl.add_argument("--kategorie", default=""); pl.add_argument("--status", default="")
+    p = sub.add_parser("sperre", help="Sperren fuer geteilte Mittel: zeigen, nehmen, erneuern, freigeben")  # <gw-sperren>
+    p.add_argument("was", choices=["zeigen", "nehmen", "erneuern", "freigeben"]); p.add_argument("name", nargs="?", default="")
+    p.add_argument("--notiz", default=""); p.add_argument("--pfade", default="", help="Komma-Liste der betroffenen Pfade")
+    p.add_argument("--minuten", type=int, default=0, help="Ablauf ohne Erneuern (Vorgabe 120)"); p.add_argument("--wer", default="", help="Name der Sitzung")
     p = sub.add_parser("run"); p.add_argument("--role", default=""); p.add_argument("--cmd", required=True); p.add_argument("--worker", default="")
     p.add_argument("--once", action="store_true"); p.add_argument("--interval", type=int, default=60); p.add_argument("--timeout", type=int, default=3600)
     p.add_argument("--model", default="", help="Modell fuer die Statistik (sonst aus --cmd, GILDWERK_MODEL oder den Agenten-Einstellungen)")
@@ -612,6 +647,8 @@ def main():
         instructions_cmd(a)
     elif a.action == "run":
         run_loop(a)
+    elif a.action == "sperre":  # <gw-sperren>
+        sperre_cmd(a)
     elif a.action == "assets":  # <gw-assets>
         assets_cmd(a)
     elif a.action == "storybauer":  # <gw-rueckmeldungen>

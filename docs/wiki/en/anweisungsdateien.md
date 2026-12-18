@@ -62,6 +62,12 @@ listing those lines; you adjust them yourself. The jobs for [code audits](audits
 > The language of the interface (profile picture › language) is separate: everyone sees the portal in their own language,
 > the agents get the instructions in the language of the project.
 
+## Parallel sessions {#parallel}
+
+Both files contain a section **«Parallele Sitzungen»** (parallel sessions): rules so that several sessions and agents can work at
+the same time without disturbing each other, and the ownership list. You maintain both on the
+[Locks & ownership](sperren) page.
+
 ## How the portal knows it is done
 
 | Way | What the portal stores |

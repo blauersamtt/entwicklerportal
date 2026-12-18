@@ -63,6 +63,12 @@ bleiben, wie sie geschrieben wurden.
 > Die Sprache der Oberfläche (Profilbild › Sprache) ist davon unabhängig: Jeder sieht das Portal in seiner Sprache, die
 > Agenten bekommen die Anweisungen in der Sprache des Projekts.
 
+## Parallele Sitzungen {#parallel}
+
+Beide Dateien enthalten einen Abschnitt **«Parallele Sitzungen»**: Regeln, damit mehrere Sitzungen und Agenten gleichzeitig
+arbeiten können, ohne sich zu stören, und die Liste der Zuständigkeiten. Beides pflegst du auf der Seite
+[Sperren & Zuständigkeiten](sperren).
+
 ## Woran das Portal erkennt, dass es erledigt ist
 
 | Weg | Was das Portal speichert |
