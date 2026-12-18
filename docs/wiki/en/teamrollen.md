@@ -27,7 +27,7 @@ Marketing, Operations**. You can change them, delete them or create your own.
 
 ## Editing a role (admins)
 
-1. Open **Team** and choose the **Roles & rights** tab.
+1. In the sidebar, expand **Team** and choose **Roles & rights** (only admins see this entry). The Team page has the same tab at the top.
 2. Click **Edit** on a role (or **New team role**).
 3. Choose name, description, colour and icon.
 4. In the **matrix**, set each page to **off**, **read** or **edit**. "All edit / read / off" sets everything at once.

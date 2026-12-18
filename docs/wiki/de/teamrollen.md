@@ -27,7 +27,7 @@ Marketing, Betrieb**. Du kannst sie ändern, löschen oder eigene anlegen.
 
 ## Eine Rolle bearbeiten (Admins)
 
-1. **Team** öffnen und den Reiter **Rollen & Rechte** wählen.
+1. In der Seitenleiste **Team** aufklappen und **Rollen & Rechte** wählen (nur Admins sehen den Eintrag). Oben auf der Team-Seite gibt es denselben Reiter.
 2. Bei einer Rolle **Bearbeiten** klicken (oder **Neue Teamrolle**).
 3. Name, Beschreibung, Farbe und Symbol wählen.
 4. In der **Matrix** je Seite **aus**, **lesen** oder **bearbeiten** setzen. «Alle bearbeiten / lesen / aus» setzt alles auf einmal.

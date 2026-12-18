@@ -6583,7 +6583,7 @@
     ['projekte', T('Projekte'), 'globe', T('Projekte anlegen und wechseln')]];
   // Seiten ohne eigenen Eintrag in der Seitenleiste: für den Titel oben, die Hervorhebung und das Blatt «Mehr» am Handy
   const NAV_MORE = [[T('Agenten'), GW_AGENTS.map(([k, l, i]) => [k, l, i])], [T('Konto'), [['konto', T('Konto'), 'user']]],
-    ['', [['code/audits', T('Audits'), 'shield'], ['testrechner', T('Testrechner'), 'cpu']]]];
+    ['', [['code/audits', T('Audits'), 'shield'], ['testrechner', T('Testrechner'), 'cpu'], ['team/rollen', T('Rollen & Rechte'), 'lock']]]];
   const GW_ALIAS = { testrechner: 'test', konto: '', agenten: '', auftraege: '', anbindung: '', projekte: '' };
   const GW_TABS = [
     [['code', 'code/audits'], [['code', T('Code'), 'code'], ['code/audits', T('Audits'), 'shield']]],
@@ -7367,7 +7367,8 @@ void main() {
   const GW_MENU = [  // [Kennung, Name, Symbol, Unterseiten] – Unterseiten aus NAV oder NAV_MORE
     ['builds', T('Builds'), 'box', ['builds', 'changelog']],
     ['code', T('Code'), 'code', ['code', 'code/audits', 'uebergaben']],
-    ['test', T('Testen'), 'flask', ['test', 'kitest', 'testberichte', 'testrechner']]];
+    ['test', T('Testen'), 'flask', ['test', 'kitest', 'testberichte', 'testrechner']],
+    ['team', T('Team'), 'team', ['team', 'team/rollen']]];  // Rollen & Rechte: eigener Eintrag unter Team (nur Admins)
   const GW_MENU_DEV = ['builds', 'changelog', 'code', 'uebergaben', 'assets', 'test', 'kitest', 'testberichte'];
   const GW_MENU_LS = 'gw-menue-offen';
   Object.assign(ICONS, {
