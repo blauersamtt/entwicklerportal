@@ -16,8 +16,8 @@ oder mit einem Klick auf die Partikel-Figur unten links in der Seitenleiste.
 - **Wolken aus Partikeln** sind Menschen, Agenten und Projekte. Die Farbe zeigt die Art:
   grün (Akzentfarbe) = Mensch, blau = Agent, gelb = Projekt. Unter dem Namen steht die Teamrolle (z. B. QA) oder die Agentenrolle.
 - **In der Mitte** lebt das aktuelle Projekt – die **Entität**: dieselbe Partikel-Figur wie unten links in der Seitenleiste, hier
-  gross, umgeben von einer Wolke aus Partikeln. Sie folgt deinem Mauszeiger mit dem Blick, zuckt ab und zu,
-  zittert, wenn ein Strom bei ihr ankommt, und schaut weg, wenn man sie lange in Ruhe lässt – bis du dich wieder bewegst.
+  gross, umgeben von einer ruhigen Wolke aus Partikeln. Sie folgt deinem Mauszeiger mit dem Blick, zuckt ab und zu
+  und schaut weg, wenn man sie lange in Ruhe lässt – bis du dich wieder bewegst.
 - **Ströme** zwischen zwei Wolken zeigen eine Übergabe. Die Partikel fliessen immer **von dem, der gibt, zu dem, der bekommt**;
   ein kleiner Pfeil vor dem Ziel zeigt die Richtung. Je mehr Übergaben, desto dichter der Strom.
 - Ein **Ring** um einen Menschen heisst Admin, eine **Welle** heisst gerade aktiv, **blass** heisst pausiert (Agent).

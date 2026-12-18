@@ -10756,7 +10756,7 @@ void main() {
       S.nodes.forEach((n) => {
         if (!vis(n)) return;
         const col = COL[n.kind], dim = linked(n) ? 1 : 0.22, hov = S.hover === n || S.sel === n;
-        const breath = n.here ? 1 + Math.sin(S.t * 0.6) * 0.02 + S.talk * 0.12 : 1 + Math.sin(S.t * 1.2 + n.seed) * 0.03;
+        const breath = n.here ? 1 + S.talk * 0.12 : 1 + Math.sin(S.t * 1.2 + n.seed) * 0.03;
         const R = n.r * breath * (hov ? 1.08 : 1), halo = R * (n.here ? 2.4 : 1.9), fade = n.paused ? 0.4 : 1;
         const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, halo);
         g.addColorStop(0, rgba(col, (n.here ? 0.18 + S.talk * 0.2 : n.online ? 0.2 : 0.11) * dim * fade));
@@ -10765,7 +10765,7 @@ void main() {
         const spin = S.t * (n.here ? 0.22 : 0.45);
         n.parts.forEach((p) => {
           const th = p.a + spin * p.sp, sq = Math.sqrt(1 - p.z * p.z);
-          const wob = 1 + Math.sin(S.t * 2 + p.ph) * 0.05 + (n.here ? S.talk * Math.sin(p.ph * 3 + S.t * 9) * 0.1 : 0);
+          const wob = n.here ? 1 + S.talk * Math.sin(p.ph * 3 + S.t * 9) * 0.1 : 1 + Math.sin(S.t * 2 + p.ph) * 0.05;
           const x = n.x + Math.cos(th) * sq * R * p.rr * wob, y = n.y + p.z * R * p.rr * 0.92 * wob;
           const depth = (Math.sin(th) * sq + 1) / 2, s = p.s * (0.55 + depth * 0.7) * (n.here ? 1 : 0.9);
           ctx.fillStyle = rgba(col, (0.18 + depth * 0.75) * dim * fade);
@@ -10816,7 +10816,7 @@ void main() {
     function feed() {
       const t = performance.now();
       if (!ent || t - E.fed < 900) return;
-      E.fed = t; ent.f.ripple(0.18);
+      E.fed = t;  // kein Wellen-Pulsieren mehr beim Ankommen
     }
     function entity() {
       if (!ent) return;
@@ -10828,8 +10828,8 @@ void main() {
       ent.c.style.opacity = linked(core) ? '0.9' : '0.3';
       const t = performance.now();
       if (!calm && t > E.nextTwitch) { E.twitchUntil = t + rnd(180, 420); E.nextTwitch = t + rnd(14000, 38000); ent.f.ripple(0.7); }
-      if (t - E.idleSince > 40000) E.away = true;
-      const st = t < E.twitchUntil ? 'error' : S.speaking ? 'reading' : S.hover && S.hover.here ? 'listening' : E.away ? 'thinking' : 'idle';
+      if (t - E.idleSince > 40000 && !E.away) { E.away = true; ent.f.ptr.on = false; }  // schaut weg
+      const st = t < E.twitchUntil ? 'error' : S.speaking ? 'reading' : S.hover && S.hover.here ? 'listening' : 'idle';
       ent.f.setState(st);
     }
     function stop() { if (S.raf) cancelAnimationFrame(S.raf); S.raf = 0; hush(); ro.disconnect(); clearInterval(S.timer); if (ent) { ent.f.ptr.on = false; ent.f.setState('idle'); } if (bgStop === stop) bgStop = null; }

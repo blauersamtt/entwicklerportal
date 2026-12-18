@@ -16,8 +16,8 @@ or by clicking the particle figure at the bottom left of the sidebar.
 - **Clouds of particles** are people, agents and projects. The colour shows the kind:
   green (accent colour) = person, blue = agent, yellow = project. Below the name is the team role (e.g. QA) or the agent role.
 - **In the centre** the current project lives – the **entity**: the same particle figure as at the bottom left of the sidebar,
-  here large, surrounded by a cloud of particles. It follows your mouse pointer with its gaze, twitches now and then,
-  trembles when a stream reaches it, and looks away when left alone for a long time – until you move again.
+  here large, surrounded by a calm cloud of particles. It follows your mouse pointer with its gaze, twitches now and then
+  and looks away when left alone for a long time – until you move again.
 - **Streams** between two clouds show a handover. The particles always flow **from the one who gives to the one who receives**;
   a small arrow in front of the target shows the direction. The more handovers, the denser the stream.
 - A **ring** around a person means admin, a **wave** means active now, **faint** means paused (agent).
