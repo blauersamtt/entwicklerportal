@@ -50,7 +50,7 @@ SHOTS = [
     ("uebersicht", "", 900, None),
     ("cockpit", "cockpit", 900, None),
     ("statistik", "statistik", 1100, None),
-    ("braingraph", "braingraph", 900, "(async()=>{await new Promise(r=>setTimeout(r,4500));return 1})()"),
+    ("braingraph", "braingraph", 900, "(async()=>{await new Promise(r=>setTimeout(r,7000));return 1})()"),
     ("leistungsheft", "leistungsheft", 900, None),
     ("aufgaben", "aufgaben", 1450, TASK % ("/Kamera|camera/i", "")),  # <gw-live:shots> Team-Aufgabe mit Bildern und Bug-Karte
     ("aufgaben-bildbetrachter", "aufgaben", 900, TASK % ("/Kamera|camera/i", "const f=document.querySelector('.tk-pic');if(f)f.click();await new Promise(r=>setTimeout(r,900));")),

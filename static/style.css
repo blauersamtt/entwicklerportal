@@ -3491,3 +3491,4 @@ html[data-theme="light"] .bg-projekt, html[data-theme="light"] .bg-k.projekt { -
     background-color: var(--page); background-image: radial-gradient(var(--dot) 1px, transparent 1.2px); background-size: 18px 18px; background-attachment: fixed; }
   html[data-theme="light"] .layout::before { background-image: none; }
 }
+.bg-entity { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }

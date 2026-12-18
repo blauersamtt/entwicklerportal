@@ -7136,6 +7136,7 @@ void main() {
         if (calm) { names.forEach((n, i) => (w[i] = next === n ? 1 : 0)); const pose = K9A_POSE[next] || K9A_REST; hy = pose.yaw; hp = pose.pitch; hr = pose.roll; draw(); }
       },
       ripple(s) { if (!calm) { rAge = 0; rStr = s; } },
+      wake() { seen = true; start(); },  // Braingraph: nach dem Einhängen sicher loslaufen
       setInk(rgb, tints) { ink = rgb; if (tints) colors = tints; if (calm) draw(); },
       setMood(m) { Object.assign(goal, m); if (calm) { Object.assign(mood, goal); draw(); } },
       setFrame(width, height) {
@@ -10577,7 +10578,7 @@ void main() {
   // Partikeln fliessen in Richtung «gibt → bekommt» (Aufträge, Ergebnisse, Bugs, Antworten, Erwähnungen, Übergaben). In der Mitte
   // das Projekt selbst als atmender Kern – die Entität. Sie kann sprechen (Sprachausgabe des Browsers, nur auf Knopfdruck).
   Object.assign(ICONS, { brain: 'M9.5 3.5A3 3 0 0 0 6.6 6 3 3 0 0 0 4 9.6a3 3 0 0 0 .8 4.9A3 3 0 0 0 7 19a3 3 0 0 0 5 1V5.2a3 3 0 0 0-2.5-1.7zM14.5 3.5A3 3 0 0 1 17.4 6 3 3 0 0 1 20 9.6a3 3 0 0 1-.8 4.9A3 3 0 0 1 17 19a3 3 0 0 1-5 1M12 9h-2.5M12 14H9.5M12 9h2.5M12 14h2.5' });
-  let bgStop = null;
+  let bgStop = null, bgEnt = null;
   const BG_EN = () => !!(window.k9Lang && k9Lang.current === 'en');
   const BG_WHAT = { 'führt': T('führt'), 'Aufträge': T('Aufträge'), 'Ergebnisse': T('Ergebnisse'), 'Bugs': T('Bugs'), 'Ideen': T('Ideen'), 'Antworten': T('Antworten'),
     'Erwähnungen': T('Erwähnungen'), 'Übergaben': T('Übergaben'), 'Testberichte': T('Testberichte'), 'Changelog': T('Changelog'), 'arbeitet mit': T('arbeitet mit') };
@@ -10623,9 +10624,9 @@ void main() {
     const mix = (a, b, u) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * u));
     const vis = (n) => n.here || show[n.kind];
     const what = (w) => BG_WHAT[w] || w;
-    const radius = (n) => n.here ? 54 : n.kind === 'projekt' ? 24 + Math.min(14, Math.sqrt(n.weight || 0) * 1.6) : 11 + Math.min(17, Math.sqrt(n.weight || 0) * 2.4);
+    const radius = (n) => n.here ? 80 : n.kind === 'projekt' ? 24 + Math.min(14, Math.sqrt(n.weight || 0) * 1.6) : 11 + Math.min(17, Math.sqrt(n.weight || 0) * 2.4);
     const partCount = (n) => n.here ? (calm ? 260 : 520) : n.kind === 'projekt' ? 110 : Math.round(28 + Math.min(80, (n.weight || 0) * 3));
-    const parts = (n) => Array.from({ length: partCount(n) }, () => ({ a: rnd(0, 6.283), z: rnd(-1, 1), sp: rnd(0.15, 0.6) * (Math.random() < 0.5 ? -1 : 1), rr: Math.pow(Math.random(), 0.45) * 1.05, s: rnd(0.6, 1.9), ph: rnd(0, 6.283) }));
+    const parts = (n) => Array.from({ length: partCount(n) }, () => ({ a: rnd(0, 6.283), z: rnd(-1, 1), sp: rnd(0.15, 0.6) * (Math.random() < 0.5 ? -1 : 1), rr: n.here ? 0.62 + Math.pow(Math.random(), 0.7) * 0.6 : Math.pow(Math.random(), 0.45) * 1.05, s: rnd(0.6, 1.9), ph: rnd(0, 6.283) }));
     function build(d) {
       const old = S.byId;
       S.byId = new Map();
@@ -10645,7 +10646,7 @@ void main() {
         const a = S.byId.get(e.from), b = S.byId.get(e.to);
         if (!a || !b) return null;
         const k = Math.min(16, 2 + Math.round(Math.log2(e.n + 1) * 3)) * (calm ? 0.5 : 1);
-        return Object.assign({}, e, { what: what(e.what), a, b, flow: Array.from({ length: Math.max(1, Math.round(k)) }, () => ({ u: Math.random(), s: rnd(0.8, 1.25) })), sp: 0.0018 * (1 + Math.log(e.n + 1) * 0.35) });
+        return Object.assign({}, e, { what: what(e.what), a, b, flow: Array.from({ length: Math.max(1, Math.round(k)) }, () => ({ u: Math.random(), s: rnd(0.8, 1.25) })), sp: 0.0008 * (1 + Math.log(e.n + 1) * 0.3) });
       }).filter(Boolean);
       // Mehrere Ströme zwischen denselben zwei Punkten: leicht aufgefächert, eine gestapelte Beschriftung
       const grp = new Map();
@@ -10662,12 +10663,13 @@ void main() {
       S.w = r.width; S.h = r.height;
       canvas.width = Math.round(S.w * S.dpr); canvas.height = Math.round(S.h * S.dpr);
       ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
-      if (!S.dust.length) S.dust = Array.from({ length: calm ? 60 : Math.round(Math.min(220, S.w * S.h / 4200)) }, () => ({ x: rnd(0, S.w), y: rnd(0, S.h), vx: rnd(-0.12, 0.12), vy: rnd(-0.12, 0.12), s: rnd(0.4, 1.4), a: rnd(0.08, 0.35) }));
+      if (!S.dust.length) S.dust = Array.from({ length: calm ? 60 : Math.round(Math.min(220, S.w * S.h / 4200)) }, () => ({ x: rnd(0, S.w), y: rnd(0, S.h), vx: rnd(-0.06, 0.06), vy: rnd(-0.06, 0.06), s: rnd(0.4, 1.4), a: rnd(0.08, 0.35) }));
       if (first && S.data) build(S.data);
     }
     // ---------- Kräfte: abstossen, Kanten ziehen, Kern in der Mitte, andere Projekte aussen
     function physics() {
       const cx = S.w / 2, cy = S.h / 2, ns = S.nodes.filter(vis);
+      const core = ent ? ns.find((n) => n.here) : null;
       for (let i = 0; i < ns.length; i++) {
         const a = ns[i];
         for (let j = i + 1; j < ns.length; j++) {
@@ -10688,10 +10690,15 @@ void main() {
       ns.forEach((n) => {
         if (n === S.drag) return;
         if (n.here) { n.vx += (cx - n.x) * 0.02; n.vy += (cy - n.y) * 0.02; }
+        else if (core) {
+          // Kopf der Entität über dem Kern freihalten
+          const hx = n.x - core.x, hy = n.y - (core.y - core.r * 0.95), hd = Math.hypot(hx, hy) || 1, need = core.r * 0.95 + n.r + 14;
+          if (hd < need) { n.vx += hx / hd * (need - hd) * 0.06; n.vy += hy / hd * (need - hd) * 0.06; }
+        }
         else { const g = n.kind === 'projekt' ? 0.0007 : n.still ? 0.0009 : 0.0022; n.vx += (cx - n.x) * g; n.vy += (cy - n.y) * g; }
         n.vx *= 0.84; n.vy *= 0.84;
         const v = Math.hypot(n.vx, n.vy); if (v > 6) { n.vx *= 6 / v; n.vy *= 6 / v; }
-        n.x = Math.max(n.r + 8, Math.min(S.w - n.r - 8, n.x + n.vx)); n.y = Math.max(n.r + 18, Math.min(S.h - n.r - 40, n.y + n.vy));
+        const mx = Math.max(n.r, 48) + 8; n.x = Math.max(mx, Math.min(S.w - mx, n.x + n.vx)); n.y = Math.max(n.r + 18, Math.min(S.h - n.r - 40, n.y + n.vy));
       });
     }
     const ctrl = (e) => { const mx = (e.a.x + e.b.x) / 2, my = (e.a.y + e.b.y) / 2, dx = e.b.x - e.a.x, dy = e.b.y - e.a.y; const k = e.bend || 0.16; return [mx - dy * k, my + dx * k]; };
@@ -10706,7 +10713,11 @@ void main() {
       S.t += calm ? 0.006 : 0.016;
       S.talk *= 0.9;
       if (S.speaking) S.talk = Math.max(S.talk, 0.35 + 0.25 * Math.sin(S.t * 22) * Math.sin(S.t * 7.3));
+      // Herzschlag: zwei Schläge kurz nacheinander, dann Pause (etwa 44 Schläge pro Minute – ruhig, aber spürbar)
+      const ph = (performance.now() / 1000 / 1.35) % 1, pk = (c) => Math.exp(-((ph - c) ** 2) / 0.0016);
+      S.beat = calm ? 0 : pk(0.05) + pk(0.2) * 0.6;
       physics();
+      entity();
       ctx.clearRect(0, 0, S.w, S.h);
       const glow = light ? 'source-over' : 'lighter';
       ctx.globalCompositeOperation = glow;
@@ -10728,7 +10739,8 @@ void main() {
         ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.quadraticCurveTo(c[0], c[1], e.b.x, e.b.y);
         ctx.strokeStyle = rgba(mix(ca, cb, 0.5), (on ? 0.28 : 0.07) * dim); ctx.lineWidth = on ? 1.4 : 1; ctx.stroke();
         e.flow.forEach((f) => {
-          f.u += e.sp * f.s * (on ? 1.6 : 1) * (calm ? 0.5 : 1);
+          f.u += e.sp * f.s * (on ? 1.3 : 1) * (calm ? 0.5 : 1);
+          if (f.u > 1 && e.b.here) feed();
           if (f.u > 1) f.u -= 1;
           const p = bez(e, c, f.u), fade = Math.sin(f.u * Math.PI);
           ctx.fillStyle = rgba(mix(ca, cb, f.u), (0.35 + 0.6 * fade) * dim * (on ? 1 : 0.75));
@@ -10746,13 +10758,13 @@ void main() {
       S.nodes.forEach((n) => {
         if (!vis(n)) return;
         const col = COL[n.kind], dim = linked(n) ? 1 : 0.22, hov = S.hover === n || S.sel === n;
-        const breath = 1 + Math.sin(S.t * (n.here ? 1.1 : 1.6) + n.seed) * (n.here ? 0.045 : 0.03) + (n.here ? S.talk * 0.12 : 0);
+        const breath = n.here ? 1 + S.beat * 0.07 + S.talk * 0.12 : 1 + Math.sin(S.t * 1.2 + n.seed) * 0.03;
         const R = n.r * breath * (hov ? 1.08 : 1), halo = R * (n.here ? 2.4 : 1.9), fade = n.paused ? 0.4 : 1;
         const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, halo);
-        g.addColorStop(0, rgba(col, (n.here ? 0.22 + S.talk * 0.2 : n.online ? 0.2 : 0.11) * dim * fade));
+        g.addColorStop(0, rgba(col, (n.here ? 0.16 + S.beat * 0.16 + S.talk * 0.2 : n.online ? 0.2 : 0.11) * dim * fade));
         g.addColorStop(1, rgba(col, 0));
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(n.x, n.y, halo, 0, 6.283); ctx.fill();
-        const spin = S.t * (n.here ? 0.5 : 0.9);
+        const spin = S.t * (n.here ? 0.22 : 0.45);
         n.parts.forEach((p) => {
           const th = p.a + spin * p.sp, sq = Math.sqrt(1 - p.z * p.z);
           const wob = 1 + Math.sin(S.t * 2 + p.ph) * 0.05 + (n.here ? S.talk * Math.sin(p.ph * 3 + S.t * 9) * 0.1 : 0);
@@ -10786,7 +10798,43 @@ void main() {
         lines.forEach((l, i) => ctx.fillText(l, m[0], top + 15 + i * 14));
       });
     }
-    function stop() { if (S.raf) cancelAnimationFrame(S.raf); S.raf = 0; hush(); ro.disconnect(); clearInterval(S.timer); if (bgStop === stop) bgStop = null; }
+    // ---------- Die Entität: dieselbe Figur wie unten links, hier gross im Kern. Sie starrt dem Zeiger nach, zuckt manchmal,
+    // schaut weg, wenn man sie lange in Ruhe lässt, und schreckt auf, wenn man wieder kommt. Eintreffende Ströme lassen sie zittern.
+    const ent = (() => {
+      if (!window.WebGLRenderingContext || brand.figure === false) return null;
+      if (!bgEnt) { const c = h('canvas', { class: 'bg-entity', 'aria-hidden': 'true' }); const f = k9aCreate(c); if (!f) return null; bgEnt = { c, f, size: 0 }; }
+      bgEnt.size = 0;
+      return bgEnt;
+    })();
+    if (ent) {
+      stage.append(ent.c);
+      requestAnimationFrame(() => ent.f.wake());
+      const acc = COL.mensch.map((v) => v / 255), pale = light ? [0.07, 0.09, 0.11] : [0.8, 0.86, 0.9];
+      ent.f.setInk(pale.map((b, i) => +(b * 0.7 + acc[i] * 0.3).toFixed(3)),
+        { ki: COL.agent.map((v) => v / 255), load: COL.projekt.map((v) => v / 255), play: acc });
+      ent.f.setState('idle');
+    }
+    const E = { idleSince: performance.now(), nextTwitch: performance.now() + rnd(9000, 20000), twitchUntil: 0, fed: 0, away: false };
+    function feed() {
+      const t = performance.now();
+      if (!ent || t - E.fed < 900) return;
+      E.fed = t; ent.f.ripple(0.18);
+    }
+    function entity() {
+      if (!ent) return;
+      const core = S.nodes.find((n) => n.here);
+      if (!core) { ent.c.style.opacity = '0'; return; }
+      const size = Math.round(Math.min(300, Math.max(170, core.r * 3.3)));
+      if (size !== ent.size) { ent.size = size; ent.c.style.width = ent.c.style.height = size + 'px'; ent.f.setFrame(size, size); ent.f.wake(); }
+      ent.c.style.transform = 'translate(' + Math.round(core.x - size / 2) + 'px,' + Math.round(core.y - size * 0.56) + 'px)';
+      ent.c.style.opacity = ((linked(core) ? 0.86 : 0.3) + S.beat * 0.1).toFixed(3);
+      const t = performance.now();
+      if (!calm && t > E.nextTwitch) { E.twitchUntil = t + rnd(180, 420); E.nextTwitch = t + rnd(14000, 38000); ent.f.ripple(0.7); }
+      if (t - E.idleSince > 40000) E.away = true;
+      const st = t < E.twitchUntil ? 'error' : S.speaking ? 'reading' : S.hover && S.hover.here ? 'listening' : E.away ? 'thinking' : 'idle';
+      ent.f.setState(st);
+    }
+    function stop() { if (S.raf) cancelAnimationFrame(S.raf); S.raf = 0; hush(); ro.disconnect(); clearInterval(S.timer); if (ent) { ent.f.ptr.on = false; ent.f.setState('idle'); } if (bgStop === stop) bgStop = null; }
     bgStop = stop;
     // ---------- Zeiger: zeigen, antippen, ziehen
     const at = (ev) => { const r = canvas.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
@@ -10802,6 +10850,11 @@ void main() {
     canvas.addEventListener('pointerdown', (ev) => { const [x, y] = at(ev); downAt = [x, y]; moved = false; const n = hit(x, y); if (n) { S.drag = n; canvas.setPointerCapture(ev.pointerId); } });
     canvas.addEventListener('pointermove', (ev) => {
       const [x, y] = at(ev); S.mouse = { x, y };
+      if (ent) {
+        ent.f.ptr.x = ev.clientX; ent.f.ptr.y = ev.clientY; ent.f.ptr.on = true;
+        if (E.away) { E.away = false; E.twitchUntil = performance.now() + 260; ent.f.ripple(1); }
+        E.idleSince = performance.now();
+      }
       if (S.drag) { if (downAt && Math.hypot(x - downAt[0], y - downAt[1]) > 4) moved = true; if (moved) { S.drag.x = x; S.drag.y = y; S.drag.vx = S.drag.vy = 0; } return; }
       S.hover = hit(x, y); S.hoverEdge = S.hover ? null : hitEdge(x, y);
       canvas.style.cursor = S.hover ? 'pointer' : 'default';
@@ -10809,7 +10862,7 @@ void main() {
       else if (S.hoverEdge) { tip.textContent = S.hoverEdge.a.label + ' → ' + S.hoverEdge.b.label + ': ' + S.hoverEdge.n + ' ' + S.hoverEdge.what; place(x, y); }
       else tip.classList.remove('on');
     });
-    canvas.addEventListener('pointerleave', () => { S.mouse = { x: -1e4, y: -1e4 }; S.hover = null; S.hoverEdge = null; tip.classList.remove('on'); });
+    canvas.addEventListener('pointerleave', () => { if (ent) ent.f.ptr.on = false; S.mouse = { x: -1e4, y: -1e4 }; S.hover = null; S.hoverEdge = null; tip.classList.remove('on'); });
     canvas.addEventListener('pointerup', (ev) => {
       const [x, y] = at(ev), was = S.drag; S.drag = null;
       if (moved) return;
@@ -10878,9 +10931,9 @@ void main() {
       const en = BG_EN(), vs = speechSynthesis.getVoices();
       u.lang = en ? 'en-GB' : 'de-CH';
       u.voice = vs.find((v) => v.lang === u.lang) || vs.find((v) => v.lang.toLowerCase().startsWith(en ? 'en' : 'de')) || null;
-      u.rate = 0.96; u.pitch = 0.78;
+      u.rate = 0.86; u.pitch = 0.55;
       u.onstart = () => { S.speaking = true; voiceBtn.classList.add('on'); };
-      u.onboundary = () => { S.talk = 1; };
+      u.onboundary = () => { S.talk = 1; if (ent) ent.f.ripple(0.25); };
       u.onend = u.onerror = () => { S.speaking = false; voiceBtn.classList.remove('on'); };
       speechSynthesis.speak(u);
     }

@@ -15,7 +15,9 @@ oder mit einem Klick auf die Partikel-Figur unten links in der Seitenleiste.
 
 - **Wolken aus Partikeln** sind Menschen, Agenten und Projekte. Die Farbe zeigt die Art:
   grün (Akzentfarbe) = Mensch, blau = Agent, gelb = Projekt. Unter dem Namen steht die Teamrolle (z. B. QA) oder die Agentenrolle.
-- **In der Mitte** atmet das aktuelle Projekt – die Entität. Sie wird grösser, je mehr Arbeit durch sie fliesst.
+- **In der Mitte** lebt das aktuelle Projekt – die **Entität**: dieselbe Partikel-Figur wie unten links in der Seitenleiste, hier
+  gross, umgeben von einer Wolke, die im Takt eines Herzschlags pulsiert. Sie folgt deinem Mauszeiger mit dem Blick, zuckt ab und zu,
+  zittert, wenn ein Strom bei ihr ankommt, und schaut weg, wenn man sie lange in Ruhe lässt – bis du dich wieder bewegst.
 - **Ströme** zwischen zwei Wolken zeigen eine Übergabe. Die Partikel fliessen immer **von dem, der gibt, zu dem, der bekommt**;
   ein kleiner Pfeil vor dem Ziel zeigt die Richtung. Je mehr Übergaben, desto dichter der Strom.
 - Ein **Ring** um einen Menschen heisst Admin, eine **Welle** heisst gerade aktiv, **blass** heisst pausiert (Agent).
@@ -45,7 +47,7 @@ oder mit einem Klick auf die Partikel-Figur unten links in der Seitenleiste.
 
 Mit **Stimme** (oder einem Tipp auf den Kern in der Mitte) erzählt die Entität, was gerade los ist: wie viele mit ihr arbeiten,
 welcher Strom am stärksten ist und wer gerade wach ist. Ist eine Wolke ausgewählt, erzählt sie über diese. Während sie spricht,
-pulsiert der Kern. Die Stimme kommt aus der **Sprachausgabe deines Browsers** – es geht nichts ins Netz, und sie spricht nur auf
+bewegt sich die Figur, und ihre Stimme ist tief und langsam. Die Stimme kommt aus der **Sprachausgabe deines Browsers** – es geht nichts ins Netz, und sie spricht nur auf
 Knopfdruck. Hat der Browser keine Sprachausgabe, ist der Knopf ausgegraut.
 
 ## Gut zu wissen
