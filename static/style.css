@@ -3362,3 +3362,19 @@ select option:disabled { color: var(--low); }
 }
 /* Beschreibungen und Kommentare (Bugs, Ideen, Aufgaben): ganze Breite der Karte */
 html .rich, html .tk-body, html[data-theme] .rich, html[data-theme] .tk-body { max-width: none; }
+/* Chat passt genau ins Fenster (Hoehe setzt app.js), die Seite selbst scrollt nicht */
+html .main > .chat { height: var(--chat-h, calc(100dvh - 140px)); }
+html .main:has(> .chat), html[data-theme] .main:has(> .chat) { padding-bottom: 16px; }
+/* Aufklappmenue (⋯): schlichte Zeilen mit gleichmaessigem Abstand, ohne eigene Rahmen */
+html .mt-menu { display: flex; flex-direction: column; gap: 2px; }
+html .mt-menu button.mt-item, html[data-theme] .mt-menu button.mt-item { margin: 0; min-height: 0; border: 0 !important; box-shadow: none; clip-path: none; background: transparent; padding: 8px 10px; border-radius: 8px; text-transform: none; letter-spacing: 0; font: 400 13px/1.3 var(--body); }
+html .mt-menu button.mt-item:hover, html .mt-menu button.mt-item:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
+html .mt-menu button.mt-item.danger:hover, html .mt-menu button.mt-item.danger:focus-visible { background: #ff443822; }
+html .mt-menu .mt-rule { margin: 4px 6px; }
+/* Rechte aus / lesen / bearbeiten: ein Schalter mit einem Rahmen, die Teile ohne eigene Rahmen */
+html .tr-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line2, var(--line)); border-radius: 9px; background: var(--panel2); }
+html .tr-seg button, html[data-theme] .tr-seg button { border: 0 !important; border-radius: 7px; margin: 0; padding: 4px 11px; min-height: 0; box-shadow: none; clip-path: none; background: transparent; color: var(--mid); font: 500 12.5px var(--body); letter-spacing: 0; text-transform: none; }
+html .tr-seg button:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+html .tr-seg button.on[data-v="w"] { background: var(--accent); color: var(--on-accent, #1a0f02); }
+html .tr-seg button.on[data-v="r"] { background: color-mix(in srgb, var(--cyan) 30%, transparent); color: var(--text); }
+html .tr-seg button.on[data-v=""] { background: var(--steel); color: var(--text); font-weight: 600; }

@@ -7190,6 +7190,16 @@ void main() {
     gwPuls();
     return box;
   }
+  // Chat (und Storybauer): genau so hoch wie das Fenster, damit nur die Nachrichten scrollen und nicht zusätzlich die Seite.
+  { const fitChat = () => { document.querySelectorAll('.main > .chat').forEach((c) => {
+      const top = c.getBoundingClientRect().top + (document.scrollingElement.scrollTop || 0);
+      let hgt = Math.max(360, window.innerHeight - top - 16);
+      c.style.setProperty('--chat-h', hgt + 'px');
+      const over = document.scrollingElement.scrollHeight - window.innerHeight;  // Rest (Abstände unten) abziehen
+      if (over > 0 && hgt - over >= 360) c.style.setProperty('--chat-h', (hgt - over) + 'px');
+    }); };
+    window.addEventListener('resize', fitChat);
+    new MutationObserver(() => requestAnimationFrame(fitChat)).observe(document.body, { childList: true, subtree: true }); }
   new MutationObserver(() => { k9AgentInk(); gwBrandColors(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   // ---------- Editor auf- und zuklappen: Pfeil links in der Werkzeugleiste oder Klick auf die Feldbeschriftung.
