@@ -24,7 +24,8 @@ die Zahlen mehrerer Entwickler kommen sich nicht in die Quere.
 
 Im Installer bei «KI-Verbrauch melden einrichten?» `j`. Frage «Nur diese Repo-Ordner zählen»: leer lassen, wenn du auf
 diesem Rechner nur an diesem Projekt arbeitest; sonst den Ordner deines Spiel-Repos angeben (mehrere mit `;`), damit
-Sitzungen anderer Projekte nicht mitgezählt werden.
+Sitzungen anderer Projekte nicht mitgezählt werden. Frage «Diese Ordner NICHT zählen»: Ordner, die schon ein anderes Werkzeug
+meldet. Frage «Welche Protokolle»: `claude`, wenn Codex schon anders gemeldet wird.
 
 ## Starten
 
@@ -43,6 +44,8 @@ Automatisch stündlich (Installer) oder `start-ki-verbrauch`. Erst nur ansehen: 
 | Feld | Bedeutung |
 |---|---|
 | `ki-verbrauch.repo` | nur Sitzungen in diesen Ordnern (Liste mit `;`) |
+| `ki-verbrauch.ohne` | Sitzungen in diesen Ordnern NICHT zählen, z. B. weil ein anderes Werkzeug sie schon meldet (Liste mit `;`) |
+| `ki-verbrauch.quelle` | welche Protokolle: `alle` (Vorgabe), `claude` oder `codex` |
 | `ki-verbrauch.wer` | Name in der Statistik (Vorgabe: dein Name) |
 | `ki-verbrauch.preise` | Datei mit Listenpreisen für den API-Gegenwert in USD |
 
@@ -57,7 +60,7 @@ Statistik von Hand ein.
 |---|---|
 | «0 Protokolle» | Das KI-Werkzeug hat auf diesem Rechner noch nichts gespeichert, oder es speichert woanders (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). |
 | Zu viel gezählt | Mit `ki-verbrauch.repo` auf den Ordner deines Spiels begrenzen. Alte Einträge auf der Seite Statistik löschen. |
-| Doppelt gezählt | Ein anderes Werkzeug meldet dieselben Ordner schon. Je Ordner nur ein Werkzeug laufen lassen (`ki-verbrauch.repo`). |
+| Doppelt gezählt | Ein anderes Werkzeug meldet dieselben Ordner schon. Diese Ordner mit `ki-verbrauch.ohne` weglassen, Codex mit `ki-verbrauch.quelle` = `claude`. |
 | «Fehler 403» | Der Schlüssel ist ein Spielschlüssel, oder das Portal ist älter (dort braucht es noch einen Admin-Schlüssel). |
 | «--seit im Format JJJJ-MM-TT» | Datum so schreiben: `2026-12-01`. |
 

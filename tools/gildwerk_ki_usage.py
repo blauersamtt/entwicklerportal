@@ -18,6 +18,7 @@ Einstellungen wie bei tools/gildwerk.py: GILDWERK_URL, GILDWERK_KEY (der eigene 
   python gildwerk_ki_usage.py --dry-run                 nur rechnen und anzeigen, nichts senden
   python gildwerk_ki_usage.py                           rechnen und ans Portal senden (stuendlich sinnvoll)
   python gildwerk_ki_usage.py --repo C:\\Spiele\\MeinSpiel   nur Sitzungen in diesem Ordner zaehlen (mehrfach moeglich)
+  python gildwerk_ki_usage.py --ohne C:\\Spiele\\Alt      Sitzungen in diesem Ordner nicht zaehlen (mehrfach moeglich)
   python gildwerk_ki_usage.py --seit 2026-12-01 --quelle claude
 """
 import argparse
@@ -51,6 +52,7 @@ Settings as for tools/gildwerk.py: GILDWERK_URL, GILDWERK_KEY (your own key is e
   python gildwerk_ki_usage.py --dry-run                 compute and show only, send nothing
   python gildwerk_ki_usage.py                           compute and send to the portal (hourly makes sense)
   python gildwerk_ki_usage.py --repo C:\\Games\\MyGame     count only sessions in this folder (repeatable)
+  python gildwerk_ki_usage.py --ohne C:\\Games\\Old        do not count sessions in this folder (repeatable)
   python gildwerk_ki_usage.py --seit 2026-12-01 --quelle claude
 """
 PAUSE = 5  # Minuten
@@ -78,20 +80,24 @@ def slug(text):
     return re.sub(r"[^A-Za-z0-9._@-]+", "-", text).strip("-")[:40] or "x"
 
 
-def claude_dirs(repos):
+def folder_key(path):
+    return re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(os.path.expanduser(path))).lower()
+
+
+def claude_dirs(repos, skip=()):
     root = os.path.join(os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join("~", ".claude")), "projects")
     if not os.path.isdir(root):
         return root, []
-    if not repos:
-        return root, [os.path.join(root, d) for d in sorted(os.listdir(root)) if os.path.isdir(os.path.join(root, d))]
     # Claude Code legt je Arbeitsordner einen Ordner an: Pfad mit «-» statt aller Sonderzeichen.
-    want = {re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(r)).lower() for r in repos}
-    return root, [os.path.join(root, d) for d in sorted(os.listdir(root)) if d.lower() in want or any(d.lower().startswith(w + "-") for w in want)]
+    inside = lambda d, keys: any(d == k or d.startswith(k + "-") for k in keys)
+    want, drop = {folder_key(r) for r in repos}, {folder_key(r) for r in skip}
+    return root, [os.path.join(root, d) for d in sorted(os.listdir(root)) if os.path.isdir(os.path.join(root, d))
+                  and (not want or inside(d.lower(), want)) and not inside(d.lower(), drop)]
 
 
-def scan_claude(repos, since, prices):
+def scan_claude(repos, since, prices, skip=()):
     """{(Tag, Modell): {req, in, out, cw, cr, usd}}, {(Sitzung, Tag): [Zeitpunkte]}, Anzahl Dateien, [Zeitpunkte eigener Nachrichten]."""
-    root, dirs = claude_dirs(repos)
+    root, dirs = claude_dirs(repos, skip)
     files = [f for d in dirs for f in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)]
     usage, stamps, seen_ev, seen_msg, typed = {}, {}, set(), set(), []
     for path in files:
@@ -302,7 +308,7 @@ def collect(a):
     prices = load_prices(a.preise)
     out, info = [], []
     if a.quelle in ("alle", "claude"):
-        usage, stamps, n, typed = scan_claude(a.repo, since, prices)
+        usage, stamps, n, typed = scan_claude(a.repo, since, prices, a.ohne)
         out += entries(a.wer, "Claude Code", "claude", usage, "aus den Sitzungsprotokollen von Claude Code auf %s" % a.wer)
         if not a.ohne_zeit:
             out += time_entries(a.wer, stamps)
@@ -323,6 +329,9 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help=t("nur anzeigen, nichts senden", "show only, send nothing"))
     ap.add_argument("--repo", action="append", default=[], help=t("nur Sitzungen in diesem Ordner (mehrfach moeglich)", "only sessions in this folder (repeatable)"))
+    ap.add_argument("--ohne", "--skip", dest="ohne", action="append", default=[],
+                    help=t("Sitzungen in diesem Ordner NICHT zaehlen, z. B. weil ein anderes Werkzeug sie schon meldet (mehrfach moeglich)",
+                           "do NOT count sessions in this folder, e.g. because another tool already reports them (repeatable)"))
     ap.add_argument("--wer", default=None, help=t("Name des Entwicklers/Rechners in der Statistik (Vorgabe: Einstellung «name» oder Benutzer@Rechner)",
                                                    "name of the developer/computer in the statistics (default: setting «name» or user@host)"))
     ap.add_argument("--quelle", "--source", dest="quelle", choices=("alle", "claude", "codex"), default="alle", help=t("welche Protokolle", "which logs"))

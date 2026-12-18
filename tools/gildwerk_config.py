@@ -287,7 +287,10 @@ TOOL_QUESTIONS = {
                     ("cmd", "Spieler-Befehl (spielt einen Durchlauf)", "Player command (plays one run)", "python mein_spieler.py")],
     "memory": [("repo", "Ordner deines Spiel-Repos (CLAUDE.md, AGENTS.md, Claude-Memory)", "Folder of your game repo (CLAUDE.md, AGENTS.md, Claude memory)", "")],
     "ki-verbrauch": [("repo", "Nur diese Repo-Ordner zaehlen, mit ; trennen (leer = alles auf diesem Rechner)",
-                      "Count only these repo folders, separate with ; (empty = everything on this computer)", "")],
+                      "Count only these repo folders, separate with ; (empty = everything on this computer)", ""),
+                     ("ohne", "Diese Ordner NICHT zaehlen (meldet schon ein anderes Werkzeug), mit ; trennen",
+                      "Do NOT count these folders (another tool already reports them), separate with ;", ""),
+                     ("quelle", "Welche Protokolle: alle, claude oder codex", "Which logs: alle, claude or codex", "alle")],
     "gesamtbild": [("ordner", "Arbeitsordner (leer = Benutzerordner)", "Working folder (empty = home)", ""),
                    ("cmd", "KI-Befehl fuer das Lagebild", "AI command for the overview", "claude -p")],
     "testrechner": [("ordner", "Ordner, in dem der Test laeuft", "Folder the test runs in", ""),
@@ -358,7 +361,7 @@ def cmd_einrichten(a):
                 if isinstance(old, list):
                     old = ";".join(old)
                 val = ask(t(de, en), old if old not in (None, "") else default)
-                s[field] = [x.strip() for x in val.split(";") if x.strip()] if field in ("bots", "repo") and name in ("bruecke", "ki-verbrauch") else val
+                s[field] = [x.strip() for x in val.split(";") if x.strip()] if field in ("bots", "repo", "ohne") and name in ("bruecke", "ki-verbrauch") else val
     print(t("Gespeichert: ", "Saved: ") + save(c))
     print(t("Schluessel: ", "Key: ") + mask(c.get("key")))
 

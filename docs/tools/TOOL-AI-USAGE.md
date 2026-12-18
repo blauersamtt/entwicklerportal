@@ -23,7 +23,8 @@ numbers of several developers do not collide.
 
 Answer `y` at «Set up report AI usage?» in the installer. Question «Count only these repo folders»: leave empty if you
 only work on this project on this computer; otherwise give your game repo folder (several with `;`), so sessions of other
-projects are not counted.
+projects are not counted. Question «Do NOT count these folders»: folders another tool already reports. Question
+«Which logs»: `claude` if Codex is already reported some other way.
 
 ## Starting
 
@@ -42,6 +43,8 @@ Automatically every hour (installer) or `start-ki-verbrauch`. Look first only: `
 | Field | Meaning |
 |---|---|
 | `ki-verbrauch.repo` | only sessions in these folders (list with `;`) |
+| `ki-verbrauch.ohne` | do NOT count sessions in these folders, e.g. because another tool already reports them (list with `;`) |
+| `ki-verbrauch.quelle` | which logs: `alle` (default), `claude` or `codex` |
 | `ki-verbrauch.wer` | name in the statistics (default: your name) |
 | `ki-verbrauch.preise` | file with list prices for the API equivalent in USD |
 
@@ -56,7 +59,7 @@ Statistics page.
 |---|---|
 | «0 logs» | The AI tool has not saved anything on this computer yet, or saves elsewhere (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). |
 | Too much counted | Limit it with `ki-verbrauch.repo` to your game folder. Delete old entries on the Statistics page. |
-| Counted twice | Another tool already reports the same folders. Run only one tool per folder (`ki-verbrauch.repo`). |
+| Counted twice | Another tool already reports the same folders. Leave those folders out with `ki-verbrauch.ohne`, or Codex with `ki-verbrauch.quelle` = `claude`. |
 | «Error 403» | The key is a game key, or the portal is older (there it still needs an admin key). |
 | «--seit as YYYY-MM-DD» | Write the date like this: `2026-12-01`. |
 

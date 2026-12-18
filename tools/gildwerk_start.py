@@ -105,6 +105,10 @@ def build(tool):
         argv = py + [w("gildwerk_ki_usage.py"), "--wer", s.get("wer") or name]
         for r in as_list(s.get("repo")):
             argv += ["--repo", r]
+        for r in as_list(s.get("ohne")):
+            argv += ["--ohne", r]
+        if s.get("quelle") in ("claude", "codex"):
+            argv += ["--quelle", s["quelle"]]
         if s.get("preise"):
             argv += ["--preise", s["preise"]]
         return argv, None
