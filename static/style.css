@@ -3346,3 +3346,19 @@ ul.tp .seg button.tp-bad.on { background: var(--bad); border-color: var(--bad); 
 /* Haekchen mit Text: Kaestchen links neben dem Text, nicht als eigene Zeile */
 label.check { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; font-size: 14px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 label.check input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; padding: 0; accent-color: var(--accent); }
+/* Leistungsheft und andere Dokumente: Text fuellt die Spalte ganz aus (Blocksatz bleibt) */
+html[data-theme] .doc { max-width: none; }
+/* Aufklappliste von Auswahlfeldern: Farben des Portals statt Systemblau */
+select option, select optgroup { background: var(--panel); color: var(--text); font: 14.5px var(--body); padding: 6px 10px; }
+select option:checked { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); color: var(--text); }
+select option:hover, select option:focus { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+select option:disabled { color: var(--low); }
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  ::picker(select) { background: var(--panel); border: 1px solid var(--line2, var(--line)); border-radius: 10px; padding: 4px; box-shadow: 0 10px 30px #0006; }
+  select option { border-radius: 6px; padding: 7px 10px; }
+  select option::checkmark { color: var(--accent); }
+  select::picker-icon { color: var(--mid); }
+}
+/* Beschreibungen und Kommentare (Bugs, Ideen, Aufgaben): ganze Breite der Karte */
+html[data-theme] .rich, html[data-theme] .tk-body { max-width: none; }

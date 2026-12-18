@@ -18,7 +18,7 @@ das Werkzeug [Memory-Abgleich](werkzeug-memory) von den Rechnern der Entwickler 
 
 ## Eine Datei bearbeiten
 
-1. Datei im Baum wählen.
+1. Datei im Baum wählen. Beim Öffnen der Seite sind alle Ordner zugeklappt; ein Klick auf den Ordner öffnet ihn.
 2. Text ändern und **Speichern**. Die vorherige Fassung bleibt unter **Frühere Fassungen** erhalten und lässt sich wiederherstellen.
 
 > [!HINWEIS]

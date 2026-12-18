@@ -18,7 +18,7 @@ the [Memory sync](werkzeug-memory) tool fetches from the developers' computers. 
 
 ## Editing a file
 
-1. Choose the file in the tree.
+1. Choose the file in the tree. When the page opens, all folders are collapsed; click a folder to open it.
 2. Change the text and **Save**. The previous version is kept under **Earlier versions** and can be restored.
 
 > [!NOTE]

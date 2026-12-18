@@ -26,7 +26,8 @@ stichworte: team tasks, tasks, to-do, decision, review, question, assign, assign
 
 - At the top a box with the number of **open tasks**, a **progress bar** ("3 of 8 done") and how many answers are still
   **waiting for Claude** (not yet taken over by an agent). Next to it the tabs **Open** and **Done**, below them the areas
-  (e.g. "Story", "Bugs") with their number of open tasks.
+  (e.g. "Story", "Bugs") with their number of open tasks. At most 12 areas are shown
+  (those with the most open tasks first); **More** opens the rest.
 - **On the left** the list, ordered by group. Each row shows the kind, the assignee, linked bugs or ideas and the number of images.
 - **On the right** the selected task: kind, group, **"2 of 8"** and the arrows **‹ ›** to page through, the pencil to edit,
   then title, description, cards and images.

@@ -4192,7 +4192,7 @@
   // ------------------------------------------------------------ Aufgaben des Projektleiters
   // Entscheide, Prüfpunkte und Fragen an einem Ort: Auswahl anklicken oder abhaken, Claude übernimmt es beim nächsten Abgleich.
   const TASK_KIND = { entscheid: [T('Entscheid'), 'hot'], pruefen: [T('Bitte prüfen'), 'cy'], frage: [T('Frage'), 'warn'] };
-  let taskTab = 'offen', taskArea = '';
+  let taskTab = 'offen', taskArea = '', taskAreasAll = false;
   // Bereich einer Aufgabe: der Teil der Gruppe vor dem Gedankenstrich («Story – Konzern» gehört zu «Story»).
   const areaOf = (t) => (t.grp || T('Allgemein')).split(' – ')[0];
   const storyHintText = () => (bell.story === 1 ? T('1 Story-Aufgabe wartet auf dich') : bell.story + T(' Story-Aufgaben warten auf dich'));
@@ -4344,8 +4344,16 @@
         h('div', { class: 'seg' },
           btn(T('Offen (') + open.length + ')', () => { taskTab = 'offen'; tasksView(main); }, taskTab === 'offen' ? 'on' : ''),
           btn(T('Erledigt (') + done.length + ')', () => { taskTab = 'erledigt'; tasksView(main); }, taskTab === 'erledigt' ? 'on' : ''))),
-      areas.length > 1 ? h('div', { class: 'task-areas' }, [['', T('Alle')], ...areas.map((a) => [a, T(a)])].map(([a, label]) =>
-        btn(label + ' (' + openIn(a) + ')', () => { taskArea = a; tasksView(main); }, 'task-area' + (taskArea === a ? ' on' : '')))) : null,
+      areas.length > 1 ? (() => {  // höchstens 12 Gruppen (die mit den meisten offenen zuerst), der Rest hinter «Mehr»
+        const byOpen = areas.slice().sort((x, y) => openIn(y) - openIn(x)), MAXA = 12;
+        const shown = taskAreasAll ? byOpen : byOpen.slice(0, MAXA);
+        if (taskArea && !shown.includes(taskArea)) shown.push(taskArea);
+        const rest = areas.length - shown.length;
+        return h('div', { class: 'task-areas' }, [['', T('Alle')], ...shown.map((a) => [a, T(a)])].map(([a, label]) =>
+          btn(label + ' (' + openIn(a) + ')', () => { taskArea = a; tasksView(main); }, 'task-area' + (taskArea === a ? ' on' : ''))),
+          rest > 0 ? btn(T('Mehr') + ' (' + rest + ')', () => { taskAreasAll = true; tasksView(main); }, 'task-area ghost')
+            : (taskAreasAll && areas.length > MAXA ? btn(T('Weniger'), () => { taskAreasAll = false; tasksView(main); }, 'task-area ghost') : null));
+      })() : null,
       newHolder,
       list.length ? h('div', { class: 'tk' },
         h('aside', { class: 'tk-list' }, groups.map(([g, items]) => [h('div', { class: 'tk-grp' }, h('span', {}, g), h('i', {}, String(items.length))), items.map(row)])),
@@ -5990,7 +5998,8 @@
     const roots = new Map((d.roots || []).map((r) => [r.key, r]));
     const byPath = new Map(d.files.map((f) => [f.path, f]));
     const want = (parts || []).map((x) => { try { return decodeURIComponent(x); } catch (e) { return x; } }).join('/');
-    const path = byPath.has(want) ? want : (d.files.find((f) => f.path.endsWith('/MEMORY.md')) || d.files.find((f) => f.path === 'Gildwerk/Projektwissen.md') || d.files[0]).path;
+    const picked = byPath.has(want);  // Ordner sind zu, ausser der Ordner einer ausdrücklich gewählten Datei
+    const path = picked ? want : (d.files.find((f) => f.path.endsWith('/MEMORY.md')) || d.files.find((f) => f.path === 'Gildwerk/Projektwissen.md') || d.files[0]).path;
     // Baum: oberste Ebene = Ort (Gildwerk, Claude-Memory, Repo …), darunter Ordner und Dateien; MEMORY.md (das Inhaltsverzeichnis) zuerst.
     const tree = Object.create(null);
     for (const f of d.files) {
@@ -6005,12 +6014,12 @@
       h('span', { class: 'mm-name' }, memName(f.path)), f.readonly ? h('small', { class: 'muted' }, T('erzeugt')) : null,
       memPending(f, d.abgleich) ? h('span', { class: 'mm-dot', title: T('Im Portal geändert, wartet auf den Abgleich') }) : null);
     const sub = (node, prefix) => [
-      Object.keys(node.dirs).sort().map((name) => h('details', { class: 'mm-dir', open: path.startsWith(prefix + name + '/') ? true : null },
+      Object.keys(node.dirs).sort().map((name) => h('details', { class: 'mm-dir', open: picked && path.startsWith(prefix + name + '/') ? true : null },
         h('summary', {}, h('span', { class: 'mm-name' }, name), h('small', { class: 'muted' }, count(node.dirs[name]))),
         h('div', { class: 'mm-kids' }, sub(node.dirs[name], prefix + name + '/')))),
       node.files.sort(sortF).map(fileLink)];
     const order = [...new Set([...(d.roots || []).map((r) => r.key), ...Object.keys(tree)])].filter((k) => tree[k]);
-    const treeEls = order.map((k) => h('details', { class: 'mm-dir mm-root', open: path.startsWith(k + '/') ? true : null },
+    const treeEls = order.map((k) => h('details', { class: 'mm-dir mm-root', open: picked && path.startsWith(k + '/') ? true : null },
       h('summary', { title: (roots.get(k) || {}).ort || k }, h('span', { class: 'mm-name' }, T((roots.get(k) || {}).label || k)), h('small', { class: 'muted' }, count(tree[k]))),
       h('div', { class: 'mm-kids' }, sub(tree[k], k + '/'))));
     const body = h('div', { class: 'mm-body' }, h('p', { class: 'loading small' }, T('Lädt …')));

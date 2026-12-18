@@ -26,7 +26,8 @@ stichworte: Team-Aufgaben, Aufgaben, To-do, Entscheid, Prüfen, Frage, zuweisen,
 
 - Oben ein Kasten mit der Zahl der **offenen Aufgaben**, einem **Fortschrittsbalken** («3 von 8 erledigt») und dem Hinweis,
   wie viele Antworten noch **auf Claude warten** (noch nicht von einem Agenten übernommen). Daneben die Reiter **Offen** und **Erledigt**
-  und darunter die Bereiche (z. B. «Story», «Bugs») mit der Zahl offener Aufgaben.
+  und darunter die Bereiche (z. B. «Story», «Bugs») mit der Zahl offener Aufgaben. Es stehen höchstens 12 Bereiche da
+  (die mit den meisten offenen zuerst); die übrigen öffnet **Mehr**.
 - **Links** die Liste, nach Gruppen geordnet. Jede Zeile zeigt Art, Zuständige, verknüpfte Bugs oder Ideen und die Zahl der Bilder.
 - **Rechts** die gewählte Aufgabe: Art, Gruppe, **«2 von 8»** und die Pfeile **‹ ›** zum Blättern, der Stift zum Bearbeiten,
   dann Titel, Beschreibung, Karten und Bilder.
