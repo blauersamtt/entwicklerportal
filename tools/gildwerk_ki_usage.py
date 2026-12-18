@@ -54,6 +54,8 @@ Settings as for tools/gildwerk.py: GILDWERK_URL, GILDWERK_KEY (your own key is e
   python gildwerk_ki_usage.py --seit 2026-12-01 --quelle claude
 """
 PAUSE = 5  # Minuten
+PROMPT_GAP = 10  # Minuten zwischen zwei eigenen Nachrichten, die noch als durchgehendes Prompten gelten
+PROMPT_LEAD = 2  # Minuten Vorlauf je Block (die erste Nachricht will geschrieben sein)
 BATCH = 500
 KINDS_DE = {"in": "Eingabe", "out": "Ausgabe", "cw": "Cache neu", "cr": "Cache gelesen"}
 
@@ -88,10 +90,10 @@ def claude_dirs(repos):
 
 
 def scan_claude(repos, since, prices):
-    """{(Tag, Modell): {req, in, out, cw, cr, usd}}, {(Sitzung, Tag): [Zeitpunkte]}, Anzahl Dateien."""
+    """{(Tag, Modell): {req, in, out, cw, cr, usd}}, {(Sitzung, Tag): [Zeitpunkte]}, Anzahl Dateien, [Zeitpunkte eigener Nachrichten]."""
     root, dirs = claude_dirs(repos)
     files = [f for d in dirs for f in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)]
-    usage, stamps, seen_ev, seen_msg = {}, {}, set(), set()
+    usage, stamps, seen_ev, seen_msg, typed = {}, {}, set(), set(), []
     for path in files:
         try:
             fh = open(path, encoding="utf-8", errors="replace")
@@ -118,6 +120,13 @@ def scan_claude(repos, since, prices):
                 stamps.setdefault((str(o.get("sessionId") or os.path.basename(path))[:36], day), []).append(dt)
                 msg = o.get("message") if isinstance(o.get("message"), dict) else {}
                 if o["type"] != "assistant":
+                    # Was der Mensch selbst getippt hat (keine Werkzeug-Antworten, keine Meldungen des Systems oder anderer Sitzungen)
+                    content = msg.get("content")
+                    if not o.get("isSidechain") and not o.get("isMeta"):
+                        text = content if isinstance(content, str) else " ".join(c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text") \
+                            if isinstance(content, list) else ""
+                        if text.strip() and not text.lstrip().startswith(("<", "[")) and "cross-session-message" not in text and "task-notification" not in text:
+                            typed.append(dt)
                     continue
                 mid = msg.get("id") or o.get("requestId") or key
                 if mid in seen_msg:
@@ -135,7 +144,7 @@ def scan_claude(repos, since, prices):
                     except (TypeError, ValueError):
                         pass
     add_cost(usage, prices)
-    return usage, stamps, len(files)
+    return usage, stamps, len(files), typed
 
 
 def codex_home():
@@ -247,6 +256,26 @@ def time_entries(wer, stamps):
     return out
 
 
+def prompt_entries(wer, typed):
+    """Zeit, in der der Mensch Claude Anweisungen schreibt: Bloecke aus seinen Nachrichten ueber alle Sitzungen (er ist nur einmal da).
+    Im Portal zaehlt das als Zeit dieser Person (Kategorie «prompten») und zeigt, wie viel Arbeit sie an die KI delegiert."""
+    out, w, blocks = [], slug(wer), []
+    for t0 in sorted(typed):
+        if blocks and (t0 - blocks[-1][1]).total_seconds() <= PROMPT_GAP * 60:
+            blocks[-1][1] = t0
+            blocks[-1][2] += 1
+        else:
+            blocks.append([t0, t0, 1])
+    for a, b, count in blocks:
+        start = a - datetime.timedelta(minutes=PROMPT_LEAD)
+        out.append({"kind": "zeit", "actor": "entwickler", "who": wer[:60], "category": "prompten", "day": start.strftime("%Y-%m-%d"),
+                    "minutes": round((b - start).total_seconds() / 60, 1), "source": "ki-log",
+                    "ext_key": ("ki-log:%s:prompt:%s" % (w, a.strftime("%Y-%m-%dT%H:%M:%S")))[:160],
+                    "note": "geschaetzt aus %d Nachrichten an Claude, %s–%s Uhr (Abstaende bis %d Min. zaehlen, %d Min. Vorlauf)"
+                            % (count, start.strftime("%H:%M"), b.strftime("%H:%M"), PROMPT_GAP, PROMPT_LEAD)})
+    return out
+
+
 def quota_entries(wer, limits):
     if not limits:
         return []
@@ -273,10 +302,11 @@ def collect(a):
     prices = load_prices(a.preise)
     out, info = [], []
     if a.quelle in ("alle", "claude"):
-        usage, stamps, n = scan_claude(a.repo, since, prices)
+        usage, stamps, n, typed = scan_claude(a.repo, since, prices)
         out += entries(a.wer, "Claude Code", "claude", usage, "aus den Sitzungsprotokollen von Claude Code auf %s" % a.wer)
         if not a.ohne_zeit:
             out += time_entries(a.wer, stamps)
+            out += prompt_entries(a.wer, typed)
         info.append(("Claude Code", n, usage))
     if a.quelle in ("alle", "codex"):
         usage, limits, n = scan_codex(a.repo, since, prices)
@@ -340,6 +370,8 @@ def main():
         part = (e.get("who") or "").split(" · ")
         e["tool"] = part[0].split(" bis ")[0][:40]
         e["provider"] = "codex" if part[0].lower().startswith("codex") else "claude-code"
+        if e.get("category") == "prompten":
+            e["tool"] = "Claude Code"
         if e["kind"] == "verbrauch" and len(part) >= 3 and e.get("category") != "kontingent":
             e["model"] = part[1][:80]
         if a.abrechnung:

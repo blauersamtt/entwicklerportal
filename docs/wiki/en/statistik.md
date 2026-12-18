@@ -34,6 +34,9 @@ The **Statistics** show how much effort a project has taken: time from people an
 - **Number bands** for effort, test builds and AI costs, plus a year grid (each day a small square).
 - **Expenses** and **AI usage** with the tabs "Usage" and "Subscriptions"; quotas show the remaining amount in large figures.
 - **AI usage per developer and agent (30 days)** – admins see all rows, everyone else only their own and their agents'.
+- **Delegated to AI**: per person, how long AIs worked for them, and below, how long they spent writing to the AI
+  («prompted yourself»). The **×** says how much more work the AI did. The numbers come from the tool
+  [AI usage](werkzeug-ki-verbrauch) or from agent logs; the [Braingraph](braingraph) shows the same streams.
 - **Evidence**: all entries with filter, paging and **CSV export**.
 
 Test rig runs are on their own page [Test rig](testrechner). For expenses of the

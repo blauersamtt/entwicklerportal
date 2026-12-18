@@ -6576,6 +6576,58 @@ def union_minutes(spans):
     return total / 60
 
 
+def delegations(con, ent):
+    """Wer hat wie viel Arbeit an eine KI gegeben? Aus den Zeit-Eintraegen der Statistik:
+    - «prompten» = Zeit, in der ein Mensch einer KI Anweisungen schreibt (gildwerk_ki_usage.py, Dominion-Werkzeug),
+    - KI-Zeit (Akteur agent/ki) = Zeit, in der die KI daran arbeitet.
+    Die KI-Zeit gehoert dem Menschen, der sie ausgeloest hat: dem Konto des Eintrags, wenn es ein Mensch ist; sonst dem Menschen,
+    der am selben Tag aus derselben Quelle und vom selben Absender gepromptet hat; sonst dem Absender, wenn er ein Mensch ist."""
+    bots = stats_agents(con)
+    users = {u["id"]: u for u in rows(con, "SELECT id, username, display_name FROM users")}
+    human = lambda uid: uid in users and (users[uid]["username"] or "").lower() not in bots
+    agents = {a["id"]: a["name"] for a in rows(con, "SELECT id, name FROM agents")}
+    prompts, people = {}, {}
+    for e in ent:
+        if e["kind"] == "zeit" and e["category"] == "prompten" and human(e["user_id"]):
+            k = (e["source"], e["created_by"], e["day"])
+            prompts.setdefault(k, {})
+            prompts[k][e["user_id"]] = prompts[k].get(e["user_id"], 0) + e["minutes"]
+            p = people.setdefault(e["user_id"], {"user_id": e["user_id"], "name": users[e["user_id"]]["display_name"], "prompt_min": 0, "ki_min": 0, "kis": {}})
+            p["prompt_min"] += e["minutes"]
+    for e in ent:
+        if e["kind"] != "zeit" or e["category"] == "prompten" or e["actor"] not in ("agent", "ki", "claude"):
+            continue
+        uid = e["user_id"]
+        if human(uid):
+            boss = uid
+        else:
+            pr = prompts.get((e["source"], e["created_by"], e["day"]))
+            boss = max(pr, key=pr.get) if pr else (e["created_by"] if human(e["created_by"]) else None)
+        if not boss:
+            continue
+        if e.get("agent_id") in agents:
+            kid, label = "a%d" % e["agent_id"], agents[e["agent_id"]]
+        elif uid in users and not human(uid):
+            kid, label = "u%d" % uid, users[uid]["display_name"]
+        else:
+            label = (e["who"] or "KI").split(" · ")[0].strip() or "KI"
+            twin = next((i for i, u in users.items() if not human(i) and (u["display_name"] or "").lower() == label.split()[0].lower()), None)
+            kid, label = ("u%d" % twin, users[twin]["display_name"]) if twin else ("k:" + label.lower(), label)  # «Claude Code» = Konto «Claude»
+        p = people.setdefault(boss, {"user_id": boss, "name": users[boss]["display_name"], "prompt_min": 0, "ki_min": 0, "kis": {}})
+        p["ki_min"] += e["minutes"]
+        k = p["kis"].setdefault(kid, {"id": kid, "label": label, "minutes": 0})
+        k["minutes"] += e["minutes"]
+    out = []
+    for p in people.values():
+        if p["ki_min"] < 1 and p["prompt_min"] < 1:
+            continue
+        p["prompt_min"], p["ki_min"] = round(p["prompt_min"], 1), round(p["ki_min"], 1)
+        p["factor"] = round(p["ki_min"] / p["prompt_min"], 1) if p["prompt_min"] >= 1 else None
+        p["kis"] = sorted(({**k, "minutes": round(k["minutes"], 1)} for k in p["kis"].values()), key=lambda k: -k["minutes"])
+        out.append(p)
+    return sorted(out, key=lambda p: -p["ki_min"])
+
+
 def stats_data(con, user, admin, q):
     """Auswertung der Seite «Statistik» fuer einen Zeitraum (from/to als JJJJ-MM-TT, beide einschliesslich), im laufenden Projekt."""
     lo, hi = (q.get("from") or "0000-00-00")[:10], (q.get("to") or "9999-99-99")[:10]
@@ -6656,6 +6708,7 @@ def stats_data(con, user, admin, q):
     if admin:
         out["settings"] = {k: get_setting(con, k, CLAUDE_USER if k == "stats_agents" else "CHF") for k in STATS_SETTINGS}
     out["team_agents"] = team_usage(con, lo, hi)  # <gw-teamagenten:stats>
+    out["delegation"] = delegations(con, ent)  # wer gibt wie viel Arbeit an welche KI
     return out
 
 
@@ -7252,7 +7305,11 @@ def st2_ki_rows(con, user, ag, it):
         return ("u%d:%s:%s" % (user["id"], ext, suffix))[:160] if ext else ""
     out = []
     if it.get("kind") in ("verbrauch", "zeit"):
-        if it["kind"] == "zeit":
+        if it["kind"] == "zeit" and it.get("category") == "prompten":  # Zeit des Menschen, der der KI schreibt (zaehlt als seine Zeit)
+            out.append(dict(base, kind="zeit", actor=ledger_actor(con, user), who=user["display_name"], user_id=user["id"], category="prompten",
+                            minutes=num("minutes", 1440), ext_key=key_of("legacy")))
+            meta["person"] = True
+        elif it["kind"] == "zeit":
             out.append(dict(base, kind="zeit", actor="agent", minutes=num("minutes", 1440), ext_key=key_of("legacy")))
         else:
             unit = S(it, "unit", 20, 1, "Einheit")
@@ -10721,6 +10778,18 @@ def braingraph(con, days):
             into("bugs" if r["kind"] == "bug" else "ideen", "u%s" % r["von"], "Antworten", r["n"])
     for r in q("SELECT by_id, user_id, COUNT(*) AS n FROM mentions WHERE created_at>=? GROUP BY by_id, user_id", (since,)):
         edge("u%s" % r["by_id"], "u%s" % r["user_id"], "Erwähnungen", r["n"])
+    # An KI delegiert (Statistik): Mensch -> KI, KI -> Projekt; Gewicht = KI-Stunden
+    try:
+        led = rows(con, "SELECT * FROM ledger WHERE deleted_at IS NULL AND kind='zeit' AND day>=?", (since[:10],))
+    except sqlite3.Error:
+        led = []
+    for p in delegations(con, led):
+        for k in p["kis"]:
+            if k["id"] not in nodes:
+                nodes[k["id"]] = {"id": k["id"], "kind": "agent", "label": k["label"], "role": "KI", "roles": ["KI"], "online": False}
+            hours = max(1, int(round(k["minutes"] / 60)))
+            edge("u%d" % p["user_id"], k["id"], "delegiert", hours)
+            edge(k["id"], here, "entwickelt", hours)
     # Jeder Bereich fliesst ins Projekt
     for aid, n in area_n.items():
         edge(aid, here, "fliesst ein", max(1, n))

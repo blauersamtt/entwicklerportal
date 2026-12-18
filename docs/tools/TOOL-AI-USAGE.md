@@ -1,7 +1,7 @@
 # Tool: report AI usage
 
 **What for:** reads the logs of your AI tools on this computer and reports the numbers to the **Statistics** page: requests
-and tokens per day and model, the working time of the Claude Code sessions and the state of the Codex quota. Only numbers
+and tokens per day and model, the working time of the Claude Code sessions, your own time spent prompting and the state of the Codex quota. Only numbers
 leave the computer, never the content of your conversations.
 
 **Who needs it:** every developer with an AI subscription, so the statistics show what the AIs used in the project.
@@ -13,7 +13,7 @@ itself is reported separately by the runner and the agent. With `--abrechnung ab
 
 | Source | Location | What |
 |---|---|---|
-| Claude Code | `~/.claude/projects/` | requests, tokens (input, output, cache write, cache read) per day and model; working time per session (gaps over 5 minutes do not count) |
+| Claude Code | `~/.claude/projects/` | requests, tokens (input, output, cache write, cache read) per day and model; working time per session (gaps over 5 minutes do not count); your time spent prompting (blocks of your messages, gaps up to 10 minutes, 2 minutes lead time) |
 | Codex | `~/.codex/sessions/` | requests and tokens per day and model; quota (5-hour window and week) in percent |
 
 Every entry carries your name (setting «name»). A second run replaces the numbers instead of doubling them, and the
@@ -33,7 +33,9 @@ Automatically every hour (installer) or `start-ki-verbrauch`. Look first only: `
 
 1. `start-ki-verbrauch -- --dry-run --lang en` shows e.g. «Claude Code 12 logs, 5 days, 380 requests, 4'100'000 tokens».
 2. The real run reports «Reported: 40 new, 0 updated», the next one «0 new, 40 updated».
-3. **Statistics** page: tokens and quota appear under AI, the AI agents' working time under time.
+3. **Statistics** page: tokens and quota appear under AI, the AI agents' working time and your time «prompting» under time.
+   The card **Delegated to AI** shows how long Claude worked for you; in the [Braingraph](braingraph) a stream flows from you
+   to Claude.
 
 ## Settings
 
@@ -54,6 +56,7 @@ Statistics page.
 |---|---|
 | «0 logs» | The AI tool has not saved anything on this computer yet, or saves elsewhere (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). |
 | Too much counted | Limit it with `ki-verbrauch.repo` to your game folder. Delete old entries on the Statistics page. |
+| Counted twice | Another tool already reports the same folders. Run only one tool per folder (`ki-verbrauch.repo`). |
 | «Error 403» | The key is a game key, or the portal is older (there it still needs an admin key). |
 | «--seit as YYYY-MM-DD» | Write the date like this: `2026-12-01`. |
 

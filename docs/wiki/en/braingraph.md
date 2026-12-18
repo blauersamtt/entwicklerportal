@@ -37,6 +37,7 @@ or by clicking the particle figure at the bottom left of the sidebar.
 | flows into | section → project |
 | Replies | commenter → author of the item |
 | Mentions | whoever mentions someone with @ → the mentioned person |
+| delegates, develops | person → AI (e.g. Claude) that worked for them → project; strength = AI hours (card «Delegated to AI» in the [Statistics](statistik)) |
 | leads | owner → their agent |
 | works with | person → another project they work on |
 

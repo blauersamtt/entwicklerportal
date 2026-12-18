@@ -37,6 +37,7 @@ oder mit einem Klick auf die Partikel-Figur unten links in der Seitenleiste.
 | fliesst ein | Bereich → Projekt |
 | Antworten | wer kommentiert → wer den Eintrag geschrieben hat |
 | Erwähnungen | wer jemanden mit @ erwähnt → die erwähnte Person |
+| delegiert, entwickelt | Person → KI (z. B. Claude), die für sie gearbeitet hat → Projekt; Stärke = KI-Stunden (Karte «An KI delegiert» der [Statistik](statistik)) |
 | führt | Besitzer → sein Agent |
 | arbeitet mit | Mensch → anderes Projekt, in dem er mitarbeitet |
 

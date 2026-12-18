@@ -5407,7 +5407,7 @@
   const ST_SOURCE = { manuell: T('von Hand'), stoppuhr: T('Stoppuhr'), spiel: T('vom Spiel gemeldet'), meldung: T('beim Melden'), 'ki-log': T('KI-Protokoll'), 'claude-log': T('KI-Protokoll'), import: T('Import'), portal: T('Portal, automatisch') };
   const ST_KICO = { zeit: 'gauge', verbrauch: 'spark', ausgabe: 'box' };
   const ST_CATS = ['entwickeln', 'testen', 'spielen', 'melden', 'besprechen', 'assets', 'story', 'sonstiges'];
-  const ST_CAT_LABEL = { entwickeln: T('entwickeln'), testen: T('testen'), spielen: T('spielen'), melden: T('melden'), besprechen: T('besprechen'), assets: T('assets'), story: T('story'), sonstiges: T('sonstiges'), portal: T('portal'), abo: T('abo'), ki: T('KI'), einmalkauf: T('einmalkauf'), lizenz: T('lizenz') };
+  const ST_CAT_LABEL = { entwickeln: T('entwickeln'), prompten: T('prompten'), testen: T('testen'), spielen: T('spielen'), melden: T('melden'), besprechen: T('besprechen'), assets: T('assets'), story: T('story'), sonstiges: T('sonstiges'), portal: T('portal'), abo: T('abo'), ki: T('KI'), einmalkauf: T('einmalkauf'), lizenz: T('lizenz') };
   const stCat = (c) => (c ? ST_CAT_LABEL[c] || c : T('ohne Kategorie'));
   const stIco = (name) => { const s = icon(name); s.classList.add('st-ico'); return s; };
   const stDur = (min) => { const m = Math.round(min); return m < 60 ? m + T(' Min.') : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
@@ -5664,6 +5664,20 @@
       [T('Rechenwert der Tokens'), T('Verbrauchs-Einträge mit einer Währung als Einheit: was die Tokens zum Listenpreis gekostet hätten. Im Abo nicht unbedingt bezahlt.')],
       [T('Bezahlt für KI'), T('Summe der Ausgaben-Einträge der Kategorie «ki»: Abo-Preise, Zusatzverbrauch, API-Rechnungen. Abos müssen von Hand oder per Import erfasst werden.')],
       [T('Kontingent'), T('Wie viel vom Abo im laufenden Fenster noch übrig ist (gross) und wie viel verbraucht ist (klein). Erfasst als Verbrauch mit Einheit «% Kontingent» und Name «Anbieter · Fenster bis JJJJ-MM-TT». Kein Live-Wert.')]];
+    // An KI delegiert: wer wie lange KIs Anweisungen geschrieben hat und wie lange die KIs daraufhin gearbeitet haben
+    function delegCard(list) {
+      const fac = (p) => p.factor ? ' · ×' + String(p.factor).replace('.', ',') : '';
+      const body = h('div', {},
+        h('h3', { class: 'mini' }, T('Je Person')),
+        hbars(list.map((p) => ({ label: p.name, sub: T('selbst gepromptet ') + stDur(p.prompt_min) + fac(p), n: p.ki_min })), stDur,
+          T('Noch nichts delegiert. Claude-Arbeit kommt mit dem Werkzeug «gildwerk_ki_usage.py» in die Statistik (siehe Wiki «KI-Nutzung»).')),
+        list.length ? h('h3', { class: 'mini' }, T('Je KI')) : '',
+        list.length ? hbars([].concat(...list.map((p) => p.kis.map((k) => ({ label: k.label, sub: T('von ') + p.name, n: k.minutes })))), stDur, '') : '');
+      return h('div', { class: 'st-gap' }, chartCard(T('An KI delegiert'),
+        T('Wie lange die KI für jemanden gearbeitet hat; darunter, wie lange die Person dafür selbst geschrieben hat (×: so viel mehr Arbeit hat die KI gemacht)'), body,
+        { head: [T('Wer'), T('KI'), T('KI-Arbeit'), T('Selbst gepromptet')],
+          rows: [].concat(...list.map((p) => p.kis.map((k, i) => [p.name, k.label, stDur(k.minutes), i ? '' : stDur(p.prompt_min)]))) }));
+    }
     clear(main).append(header(T('Statistik'), T('Wer wie viel Zeit investiert hat, wie lange gespielt wurde, was die KIs verbraucht haben und was das Projekt gekostet hat.'), rangeBar),
       infoHead(T('Aufwand in Zahlen'), INFO_TIME),
       statsBand(band),
@@ -5672,6 +5686,7 @@
       statsBand(gameBand),
       infoHead(T('KI und Kosten'), INFO_KI),
       statsBand(kiBand),
+      delegCard(d.delegation || []),
       h('h2', { class: 'dv-h' }, T('Erfassen')),
       h('div', { class: 'grid gh' }, timerCard, h('div', { class: 'card' }, h('h2', {}, T('Eigener Eintrag')),
         h('p', { class: 'muted small csub' }, d.admin ? T('Zeit, KI-Verbrauch (Tokens, Credits, Kontingent) oder eine Ausgabe von Hand nachtragen – für dich, einen Mitarbeiter oder eine KI.') : T('Zeit von Hand nachtragen, wenn die automatische Messung nicht lief.')),

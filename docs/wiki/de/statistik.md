@@ -34,6 +34,9 @@ Die **Statistik** zeigt, wie viel Aufwand ein Projekt gekostet hat: Zeit von Men
 - **Zahlenbänder** für Aufwand, Test-Builds und KI-Kosten, dazu ein Jahresfeld (jeder Tag ein Kästchen).
 - **Ausgaben** und **KI-Verbrauch** mit den Reitern «Verbrauch» und «Abos»; Kontingente zeigen gross den Rest.
 - **KI-Verbrauch je Entwickler und Agent (30 Tage)** – Admins sehen alle Zeilen, alle anderen nur ihre eigenen und die ihrer Agenten.
+- **An KI delegiert**: je Person, wie lange KIs für sie gearbeitet haben, und darunter, wie lange sie dafür selbst geschrieben
+  hat («selbst gepromptet»). Das **×** sagt, wie viel mehr Arbeit die KI gemacht hat. Die Zahlen kommen vom Werkzeug
+  [KI-Verbrauch](werkzeug-ki-verbrauch) oder aus Protokollen der Agenten; dieselben Ströme zeigt der [Braingraph](braingraph).
 - **Nachweis**: alle Einträge mit Filter, Seitenwechsel und **CSV-Export**.
 
 Läufe eines Testrechners stehen auf der eigenen Seite [Testrechner](testrechner). Bei den Ausgaben der

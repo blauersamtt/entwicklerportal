@@ -1,7 +1,8 @@
 # Werkzeug: KI-Verbrauch melden
 
 **Wofür:** Liest die Protokolle deiner KI-Werkzeuge auf diesem Rechner und meldet die Zahlen an die Seite **Statistik**:
-Anfragen und Tokens je Tag und Modell, die Arbeitszeit der Claude-Code-Sitzungen und den Stand des Codex-Kontingents.
+Anfragen und Tokens je Tag und Modell, die Arbeitszeit der Claude-Code-Sitzungen, deine eigene Zeit beim Prompten und den Stand
+des Codex-Kontingents.
 Nur Zahlen verlassen den Rechner, keine Inhalte deiner Gespräche.
 
 **Wer braucht es:** jeder Entwickler mit KI-Abo, damit die Statistik zeigt, was die KIs im Projekt verbraucht haben.
@@ -13,7 +14,7 @@ Agent selbst verbraucht, melden Runner und Agent getrennt. Mit `--abrechnung abo
 
 | Quelle | Ort | Was |
 |---|---|---|
-| Claude Code | `~/.claude/projects/` | Anfragen, Tokens (Eingabe, Ausgabe, Cache neu, Cache gelesen) je Tag und Modell; Arbeitszeit je Sitzung (Lücken über 5 Minuten zählen nicht) |
+| Claude Code | `~/.claude/projects/` | Anfragen, Tokens (Eingabe, Ausgabe, Cache neu, Cache gelesen) je Tag und Modell; Arbeitszeit je Sitzung (Lücken über 5 Minuten zählen nicht); deine Zeit beim Prompten (Blöcke aus deinen Nachrichten, Abstände bis 10 Minuten, 2 Minuten Vorlauf) |
 | Codex | `~/.codex/sessions/` | Anfragen und Tokens je Tag und Modell; Kontingent (5-Stunden-Fenster und Woche) in Prozent |
 
 Jeder Eintrag trägt deinen Namen (Einstellung «name»). Ein zweiter Lauf ersetzt die Zahlen, statt sie zu verdoppeln, und
@@ -33,7 +34,9 @@ Automatisch stündlich (Installer) oder `start-ki-verbrauch`. Erst nur ansehen: 
 
 1. `start-ki-verbrauch -- --dry-run` zeigt z. B. «Claude Code 12 Protokolle, 5 Tage, 380 Anfragen, 4'100'000 Tokens».
 2. Der echte Lauf meldet «Gemeldet: 40 neu, 0 aktualisiert», der nächste «0 neu, 40 aktualisiert».
-3. Seite **Statistik**: unter KI erscheinen Tokens und Kontingent, unter Zeit die Arbeitszeit der KI-Agenten.
+3. Seite **Statistik**: unter KI erscheinen Tokens und Kontingent, unter Zeit die Arbeitszeit der KI-Agenten und deine Zeit
+   «prompten». Die Karte **An KI delegiert** zeigt, wie lange Claude für dich gearbeitet hat; im [Braingraph](braingraph)
+   fliesst ein Strom von dir zu Claude.
 
 ## Einstellungen
 
@@ -54,6 +57,7 @@ Statistik von Hand ein.
 |---|---|
 | «0 Protokolle» | Das KI-Werkzeug hat auf diesem Rechner noch nichts gespeichert, oder es speichert woanders (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). |
 | Zu viel gezählt | Mit `ki-verbrauch.repo` auf den Ordner deines Spiels begrenzen. Alte Einträge auf der Seite Statistik löschen. |
+| Doppelt gezählt | Ein anderes Werkzeug meldet dieselben Ordner schon. Je Ordner nur ein Werkzeug laufen lassen (`ki-verbrauch.repo`). |
 | «Fehler 403» | Der Schlüssel ist ein Spielschlüssel, oder das Portal ist älter (dort braucht es noch einen Admin-Schlüssel). |
 | «--seit im Format JJJJ-MM-TT» | Datum so schreiben: `2026-12-01`. |
 

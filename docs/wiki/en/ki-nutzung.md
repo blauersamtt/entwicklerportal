@@ -12,6 +12,8 @@ The **AI usage** tab of the [Statistics](statistik) counts what the AIs did in t
 
 - **Tokens** (input, output, cache) and **calls** (requests to the AI).
 - **AI working time**: how long agents and AI tools worked.
+- **Prompting time**: how long a person spent writing instructions to the AI (category «prompten»). Together with the
+  AI working time this gives the card **Delegated to AI** in the [Statistics](statistik).
 - **List value**: what the tokens would have cost at list price. With a subscription you do not pay this.
 - **Paid for AI** (only with the «Finance» right): costs with billing **API** and AI expenses entered by hand.
 - **Subscription quotas**: how much of the 5-hour and weekly window is left (Codex reports this itself).
