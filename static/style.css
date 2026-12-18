@@ -3358,7 +3358,10 @@ select option:disabled { color: var(--low); }
   ::picker(select) { background: var(--panel); border: 1px solid var(--line2, var(--line)); border-radius: 10px; padding: 4px; box-shadow: 0 10px 30px #0006; }
   select option { border-radius: 6px; padding: 7px 10px; }
   select option::checkmark { color: var(--accent); }
-  select::picker-icon { color: var(--mid); }
+  select::picker-icon { color: var(--mid); flex: none; }
+  /* Gewählter Text bleibt im Feld (sonst läuft z. B. der Projektname auf dem Handy über die Knöpfe daneben) */
+  select { overflow: hidden; white-space: nowrap; min-width: 0; }
+  select selectedcontent { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 /* Beschreibungen und Kommentare (Bugs, Ideen, Aufgaben): ganze Breite der Karte */
 html .rich, html .tk-body, html[data-theme] .rich, html[data-theme] .tk-body { max-width: none; }
@@ -3384,3 +3387,27 @@ html .tr-seg button.on[data-v=""] { background: var(--steel); color: var(--text)
 .gw-upd-txt { flex: 1; min-width: 220px; }
 .gw-upd-hint { display: block; margin-top: 2px; }
 .gw-upd button { margin: 0; }
+/* Statistik-Reiter: umbrechen statt unsichtbar seitlich scrollen (sonst wird z. B. «Testrechner» abgeschnitten) */
+html .main .gw-tabs.st2-tabs { flex-wrap: wrap; overflow: visible; row-gap: 2px; }
+
+/* Kennzahlen: grosse Zahl darf umbrechen statt ins Nachbarfeld zu laufen (z. B. «181.8 Tsd. Tokens» auf dem Handy) */
+html .sb-num { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+html .sb-num .sb-live { white-space: nowrap; }
+html .sb-stat { min-width: 0; }
+/* Checkboxen überall: etwas grösser, in der Akzentfarbe, mit leichtem Leuchten */
+html input[type=checkbox], html[data-theme] input[type=checkbox] {
+  -webkit-appearance: none; appearance: none; flex: none; width: 20px; height: 20px; min-height: 0; margin: 0 2px 0 0; padding: 0;
+  display: inline-grid; place-content: center; vertical-align: -4px; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line)); border-radius: 6px; background: var(--panel2, var(--panel));
+  box-shadow: none; transition: background .15s, border-color .15s, box-shadow .15s; }
+html input[type=checkbox]::before { content: ""; width: 11px; height: 11px; transform: scale(0); transition: transform .12s ease-out;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); background: var(--on-accent, #10140f); }
+html input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent); }
+html input[type=checkbox]:checked::before { transform: scale(1); }
+html input[type=checkbox]:hover { border-color: var(--accent); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent); }
+html input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html input[type=checkbox]:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+html label.check input[type=checkbox] { width: 20px; height: 20px; }
+/* Kalender-Feld (Statistik, Cockpit): mittig im freien Platz statt links; schmal (Handy) bleibt es seitlich scrollbar */
+html .sf-frame { display: block; width: max-content; margin: 0 auto; }
+html .sf-main { display: flex; flex-direction: column; justify-content: center; }

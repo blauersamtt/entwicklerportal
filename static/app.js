@@ -8927,7 +8927,7 @@ void main() {
   const st2 = { role: '', user: '', provider: '', build: '', platform: '', test: false };
   const gwFin = () => isAdmin() || !!(state.user && (state.user.perms || []).includes('finanzen'));
   const ST2_TABS = [['', T('Übersicht'), 'bars'], ['team', T('Team & Rollen'), 'team'], ['ki', T('KI-Nutzung'), 'spark'], ['spiel', T('Spiel'), 'flask'],
-    ['ausgaben', T('Ausgaben'), 'box'], ['agenten', T('Agenten'), 'bot']];
+    ['ausgaben', T('Ausgaben'), 'box'], ['agenten', T('Agenten'), 'bot'], ['testrechner', T('Testrechner'), 'cpu']];
   const ST2_ROLE = { admin: T('Admin'), ohne: T('Ohne Teamrolle'), agent: T('KI-Agenten') };
   const ST2_STATE = { laeuft: [T('läuft'), 'cy'], beendet: [T('beendet'), 'good'], absturz: [T('Absturz'), 'bad'] };
   const ST2_CAT = { lizenzen: T('Lizenzen'), assets: T('Assets'), server: T('Server/Hosting'), werkzeuge: T('Werkzeuge'), marketing: T('Marketing'),
@@ -8943,7 +8943,7 @@ void main() {
   const st2Cat = (c) => ST2_CAT[c] || c || T('ohne Kategorie');
   const st2Q = (extra) => { const b = stBounds(), p = new URLSearchParams(); if (b.from) { p.set('from', b.from); p.set('to', b.to); } Object.entries(extra || {}).forEach(([k, v]) => { if (v) p.set(k, v); }); const s = p.toString(); return s ? '?' + s : ''; };
   function st2Tabs(cur) {
-    const items = ST2_TABS.filter(([k]) => k !== 'ausgaben' || gwFin());
+    const items = ST2_TABS.filter(([k]) => (k !== 'ausgaben' || gwFin()) && (k !== 'testrechner' || can('testrechner')));
     return h('nav', { class: 'gw-tabs st2-tabs', 'aria-label': T('Bereiche der Statistik') }, items.map(([k, label, ic]) =>
       h('a', { href: '#/statistik' + (k ? '/' + k : ''), class: 'gw-tab' + (cur === k ? ' on' : ''), 'aria-current': cur === k ? 'page' : null }, icon(ic), h('span', {}, label))));
   }
@@ -9189,7 +9189,24 @@ void main() {
         st2Note(T('Agenten melden ihre Nutzung mit POST agents/usage (Minuten, Tokens, Aufrufe, Modell). Der Runner meldet die Arbeitszeit je Auftrag selbst.')))));
   }
 
-  const ST2_VIEWS = { team: st2Team, ki: st2Ki, spiel: st2Game, ausgaben: st2Finance, agenten: st2Agents };
+  // Reiter «Testrechner»: derselbe Live-Stand wie auf der Seite Testen › Testrechner, ohne Zeitraum-Filter
+  async function st2Rig(main) {
+    const route = location.hash;
+    if (!can('testrechner')) { clear(main).append(header(T('Statistik')), st2Tabs('testrechner'), h('div', { class: 'empty' }, T('Die Seite «Testrechner» ist für dein Konto nicht freigegeben.'))); return; }
+    const card = h('section', { class: 'card tr-card' }, h('p', { class: 'muted small' }, T('Lädt …')));
+    clear(main).append(header(T('Statistik'), T('Was auf dem Testrechner gerade läuft: Lauf, Dauer, Bilder pro Sekunde, Einheiten und Fehler.'), h('a', { class: 'btn', href: '#/testrechner' }, T('Zur Seite Testrechner'))),
+      st2Tabs('testrechner'), card);
+    clearInterval(trTimer);
+    const tick = async () => {
+      if (location.hash !== route || !document.body.contains(card)) { clearInterval(trTimer); return; }
+      if (document.visibilityState !== 'visible') return;
+      try { trRender(card, await api('GET', 'testrechner')); }
+      catch (e) { cxPut(card, h('p', { class: 'muted small' }, T('Testrechner: keine Daten') + ' (' + (e.message || e) + ')')); }
+    };
+    tick();
+    trTimer = setInterval(tick, 10000);
+  }
+  const ST2_VIEWS = { team: st2Team, ki: st2Ki, spiel: st2Game, ausgaben: st2Finance, agenten: st2Agents, testrechner: st2Rig };
   { const old = VIEWS.statistik; VIEWS.statistik = async (main, parts) => {
     const k = (parts || [])[0] || '';
     if (ST2_VIEWS[k]) return ST2_VIEWS[k](main, (parts || []).slice(1));

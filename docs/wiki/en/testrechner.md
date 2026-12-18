@@ -6,7 +6,8 @@ kurz: Follow automatic test runs live – frames per second, errors, progress an
 stichworte: test rig, test run, FPS, frames per second, performance, automatic, live
 ---
 A **test rig** is a computer that starts the game automatically and measures along the way: frames per second, units,
-hangs and errors. The page shows the run **live** (refreshed every 10 seconds).
+hangs and errors. The page shows the run **live** (refreshed every 10 seconds). You find the same view in
+[Statistics](statistik) on the **Test rig** tab next to «Agents».
 
 ![A test run live](bild:testrechner)
 

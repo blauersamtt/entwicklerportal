@@ -335,6 +335,10 @@ Name, subtitle, logo, accent colour and login text are set without code under **
 
 ## Contributing
 
+**Found a bug in Gildwerk or have an idea for the portal?** Report it under
+**[Bugs & ideas](https://wikigw.zerokool.ch/feedback/?lang=en)** in the wiki – with a screenshot, status and reply, so you
+can follow what becomes of it. Code changes are welcome as an issue or pull request here on GitHub.
+
 Contributions are welcome. The server stays one file using the Python standard library, the interface needs no build step,
 every visible text is bilingual, and every change to the portal updates the wiki in German and English.
 Details in **[CONTRIBUTING.md](CONTRIBUTING.md)** (German).

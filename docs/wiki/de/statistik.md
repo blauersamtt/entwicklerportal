@@ -49,7 +49,12 @@ Admins sehen zusätzlich die Unteransicht **Live**: wer gerade im Portal oder im
 
 Oben auf der Seite wechselst du zwischen **Übersicht** (alles oben Beschriebene), [Team & Rollen](statistik-team),
 [KI-Nutzung](ki-nutzung), **Spiel** (siehe [Spielzeit messen](spielzeit-messen)), [Ausgaben](ausgaben-budget) (nur Admins und
-Zusatzrecht «Finanzen») und **Agenten** (siehe [KI-Nutzung](ki-nutzung#agenten)). Jeder Reiter hat Zeitraum, Filter und **CSV**.
+Zusatzrecht «Finanzen»), **Agenten** (siehe [KI-Nutzung](ki-nutzung#agenten)) und **Testrechner** (der laufende Testlauf live, wie
+auf der Seite [Testrechner](testrechner); nur wenn du diese Seite sehen darfst). Jeder Reiter ausser Testrechner hat Zeitraum,
+Filter und **CSV**. Auf schmalen Bildschirmen brechen die Reiter in eine zweite Zeile um.
+
+Der Kalender **Erfasste Zeit** (hier und im [Cockpit](cockpit) als «Arbeit am Projekt») steht mittig in seiner Karte; auf dem
+Handy schiebst du ihn seitlich.
 
 Admins und Konten, die die Statistik bearbeiten dürfen, sehen alle Personen. Wer die Seite nur lesen darf, sieht seine eigenen
 Zahlen und die seiner Agenten. Beträge sehen nur Admins und Konten mit dem Zusatzrecht **Finanzen**.

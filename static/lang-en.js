@@ -3911,4 +3911,6 @@ window.K9_EN = {
   "Dieser Ordner ist ein Git-Arbeitsordner: mit «git pull» aktualisieren und das Portal neu starten.": "This folder is a Git working copy: update with «git pull» and restart the portal.",
   "Installieren im Portal ist abgeschaltet (K9_UPDATE_INSTALL=0).": "Installing from the portal is switched off (K9_UPDATE_INSTALL=0).",
   "Das Portal darf seinen Programmordner nicht ändern. Update von Hand einspielen.": "The portal may not change its program folder. Install the update by hand.",
+  "Zur Seite Testrechner": "Go to Test rig page",
+  "Die Seite «Testrechner» ist für dein Konto nicht freigegeben.": "The «Test rig» page is not enabled for your account.",
 };

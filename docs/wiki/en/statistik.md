@@ -49,7 +49,12 @@ Admins also see the **Live** sub-view: who is in the portal or in the game right
 
 At the top of the page you switch between **Overview** (everything described above), [Team & roles](statistik-team),
 [AI usage](ki-nutzung), **Game** (see [Measuring play time](spielzeit-messen)), [Expenses](ausgaben-budget) (admins and the extra
-right «Finance» only) and **Agents** (see [AI usage](ki-nutzung#agenten)). Each tab has period, filters and **CSV**.
+right «Finance» only), **Agents** (see [AI usage](ki-nutzung#agenten)) and **Test rig** (the running test live, as on the
+[Test rig](testrechner) page; only if you may see that page). Every tab except Test rig has period, filters and **CSV**. On
+narrow screens the tabs wrap onto a second line.
+
+The **Recorded time** calendar (here and in the [Cockpit](cockpit) as «Work on the project») sits centred in its card; on a
+phone you swipe it sideways.
 
 Admins and accounts that may edit the Statistics see all people. Whoever may only read the page sees their own numbers and
 those of their agents. Amounts are visible only to admins and accounts with the extra right **Finance**.

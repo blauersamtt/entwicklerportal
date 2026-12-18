@@ -6,7 +6,8 @@ kurz: Automatische Testläufe live verfolgen – Bilder pro Sekunde, Fehler, For
 stichworte: Testrechner, Testlauf, FPS, Bilder pro Sekunde, Leistung, Performance, automatisch, live
 ---
 Ein **Testrechner** ist ein Computer, der das Spiel automatisch startet und dabei misst: Bilder pro Sekunde, Einheiten,
-Hänger und Fehler. Die Seite zeigt den Lauf **live** (alle 10 Sekunden neu).
+Hänger und Fehler. Die Seite zeigt den Lauf **live** (alle 10 Sekunden neu). Denselben Stand findest du auch in der
+[Statistik](statistik) im Reiter **Testrechner** neben «Agenten».
 
 ![Ein Testlauf live](bild:testrechner)
 

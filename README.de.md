@@ -337,6 +337,10 @@ Name, Untertitel, Logo, Akzentfarbe und Anmeldetext stellst du ohne Code unter *
 
 ## Mitmachen
 
+**Fehler in Gildwerk gefunden oder eine Idee fürs Portal?** Melde sie unter
+**[Bugs & Ideen](https://wikigw.zerokool.ch/feedback/)** im Wiki – mit Bildschirmfoto, Status und Antwort, so siehst du, was
+daraus wird. Code-Änderungen gern als Issue oder Pull Request hier auf GitHub.
+
 Beiträge sind willkommen. Der Server bleibt eine Datei mit der Python-Standardbibliothek, die Oberfläche braucht keinen
 Build-Schritt, jeder sichtbare Text ist zweisprachig, und jede Änderung am Portal führt das Wiki DE und EN nach.
 Alles Weitere steht in **[CONTRIBUTING.md](CONTRIBUTING.md)**.

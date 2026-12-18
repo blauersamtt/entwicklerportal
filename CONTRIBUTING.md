@@ -1,6 +1,9 @@
 # Contributing to Gildwerk
 
-Thanks for helping! The essentials in short:
+Thanks for helping! **Bugs and ideas without code?** Report them under [Bugs & ideas](https://wikigw.zerokool.ch/feedback/?lang=en)
+in the wiki ([Deutsch](https://wikigw.zerokool.ch/feedback/)).
+
+For code, the essentials in short:
 
 1. **Keep changes small and clear.** The server stays a single file using only the Python standard library; the interface
    needs no build step.
