@@ -14,18 +14,18 @@ Dein **Konto** erreichst du über dein Bild oben rechts: Ein Klick öffnet ein k
 
 | Karte | Inhalt |
 |---|---|
-| **Profilbild** | Bild hochladen oder entfernen |
+| **Oben: du** | Profilbild (Klick aufs Bild oder **Bild wählen** lädt ein neues hoch, **Entfernen** löscht es), Anzeigename, `@Benutzername` und Rolle |
+| **Anmeldung** | Benutzername, **Passwort** (Knopf **Ändern**) und **Abmelden** für diesen Browser |
 | **Profil** | Anzeigename («So sehen dich andere»), Vor- und Nachname, Funktion, Zeitzone, Über mich |
 | **Kontakt** | E-Mail, Telefon, weitere Kontakte – je Feld sichtbar für **Team** oder **nur Admins** |
 | **Deine Teamrolle** | Welche Rolle du hast und was sie darf |
-| **Passwort** | Altes und neues Passwort eingeben |
 | **Darstellung und Sitzung** | Sprache (Deutsch/English), Design (hell/dunkel), Hilfe, Abmelden |
 
 ## Passwort ändern
 
 1. Oben rechts auf dein Bild klicken.
-2. In der Karte **Passwort** das alte und zweimal das neue Passwort eingeben.
-3. **Speichern**.
+2. In der Karte **Anmeldung** bei **Passwort** auf **Ändern** klicken.
+3. Das bisherige und zweimal das neue Passwort (mindestens 8 Zeichen) eingeben und **Passwort ändern** drücken.
 
 > [!TIPP]
 > Passwort vergessen? Ein Admin erzeugt dir unter [Team](team) einen neuen Passwort-Link.

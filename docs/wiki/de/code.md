@@ -3,7 +3,7 @@ titel: Code
 thema: entwicklung
 reihenfolge: 2
 kurz: Code-Stände als ZIP hochladen und im Browser ansehen – mit Dateibaum und Zeilennummern.
-stichworte: Code, Quelltext, Stand, Snapshot, ZIP, Commit, Dateien ansehen
+stichworte: Code, Quelltext, Stand, Snapshot, ZIP, Commit, Dateien ansehen, Syntaxfarben, Dateisymbole
 ---
 Unter **Code** liegen **Code-Stände** des Spiels: ein ZIP des Quelltexts zu einem Commit. Im Browser siehst du den
 Dateibaum und jede Datei mit Zeilennummern – ohne Programmierwerkzeug.
@@ -14,7 +14,9 @@ Dateibaum und jede Datei mit Zeilennummern – ohne Programmierwerkzeug.
 
 1. **Code** öffnen und oben einen Stand wählen.
 2. Links im **Dateibaum** eine Datei anklicken.
-3. Die Datei erscheint rechts mit Zeilennummern. Mit **ZIP** lädst du den ganzen Stand herunter.
+3. Die Datei erscheint rechts als Reiter mit Zeilennummern und **Syntaxfarben** (C++, C#, Python, PowerShell, JavaScript,
+   GDScript, JSON, INI u. a.). Jede Datei im Baum hat ein Symbol in der Farbe ihrer Art. Die Leiste unten zeigt Commit,
+   Zeilen, Grösse und Sprache. Mit **ZIP** lädst du den ganzen Stand herunter.
 
 ## Einen Code-Stand hochladen (Admins)
 

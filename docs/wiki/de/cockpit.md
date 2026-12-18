@@ -23,6 +23,11 @@ So legst du einen Meilenstein an (nur Admins):
 > [!HINWEIS]
 > Fortschritt und Gewichte sind Schätzungen. Passe sie an, wenn sich der Plan ändert.
 
+## Testrechner
+
+Gibt es Läufe eines [Testrechners](testrechner), steht oben die Karte **Testrechner** mit dem aktuellen Lauf (Bilder pro Sekunde,
+Fortschritt, Fehler). Sie aktualisiert sich alle 10 Sekunden.
+
 ## Projekt in Zahlen
 
 Offene Bugs, Ideen, Wörter in Story und Weltdossier und das neuste Paket – jeweils mit kleinem Verlauf.

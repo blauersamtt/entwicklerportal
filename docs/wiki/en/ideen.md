@@ -3,7 +3,7 @@ titel: Game ideas
 thema: rueckmeldungen
 reihenfolge: 2
 kurz: Suggest ideas, vote, discuss, plan them – and convert them into a bug if needed.
-stichworte: idea, suggestion, vote, wish, feature, planned, done
+stichworte: idea, suggestion, vote, wish, feature, planned, done, time spent, details, images, image viewer
 ---
 Under **Game ideas** the team collects suggestions for the game. If you like an idea, give it your vote.
 
@@ -14,7 +14,15 @@ Under **Game ideas** the team collects suggestions for the game. If you like an 
 1. Open **Game ideas** and choose **New idea**.
 2. Enter a title, description and category.
 3. Optionally attach images (**Attach image**).
-4. **Send**. Your own vote is included automatically.
+4. **Time spent in minutes**: leave empty and the portal measures how long the form was open – or enter it yourself.
+5. **Send**. Your own vote is included automatically.
+
+## The detail page
+
+On the left are description, **images**, links, cross-references and comments. On the right the **Details** column shows
+votes, status, category, note and who submitted the idea; admins change status and note right there. A click on the
+number (e.g. **#7**) copies "Idea #7". Images open in the **image viewer** (‹ › and arrow keys, [[Esc]] closes it).
+When two ideas are merged, the images move along.
 
 ## Status of an idea
 

@@ -20,5 +20,7 @@ the project's world bible, story, spec and asset catalog. Several models can ans
 ## Requirements
 
 - A **bridge** must be running: the [Story builder bridge](werkzeug-bruecke) tool on a computer with your AI subscription.
-  Without a bridge, questions stay in the queue.
+  Without a bridge, questions stay in the queue. On a server with SSH, `server.py --bruecke` works as well
+  (see [Bridge over SSH](werkzeug-bruecke#ssh)). The bridge appears as a [built-in connection](agenten-uebersicht#eingebaut);
+  while it is writing, the figure in the sidebar shows "The story builder is writing".
 - The **Story builder** permission (admins always; otherwise as an extra permission in the [team role](teamrollen)).

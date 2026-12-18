@@ -178,7 +178,62 @@
   const isAdmin = () => state.user && state.user.role === 'admin';
   const badge = (text, cls) => h('span', { class: 'badge ' + (cls || '') }, text);
   // Vermerk der Bearbeitung an Bugs und Ideen: gelesen und wo eingeplant.
-  const planTag = (x) => (x && x.plan ? h('span', { class: 'badge cy', title: T('Von Claude gelesen und eingeplant') }, T('✓ Gelesen · ') + x.plan) : null);
+  // Der Vermerk führt zur passenden Stelle im Leistungsheft (Schritt, Paket oder Grundsatz), wenn die Seite freigegeben ist.
+  const planTag = (x) => (!(x && x.plan) ? null : can('leistungsheft')
+    ? h('a', { class: 'badge cy planlink', href: '#/leistungsheft/ref/' + encodeURIComponent(x.plan), title: T('Von Claude gelesen und eingeplant – öffnet die Stelle im Leistungsheft') }, T('✓ Gelesen · ') + x.plan + ' →')
+    : h('span', { class: 'badge cy', title: T('Von Claude gelesen und eingeplant') }, T('✓ Gelesen · ') + x.plan));
+  // Auswahl eines Builds: nur die drei neuesten, weiter zurück weiss niemand mehr Bescheid. Ein schon gewählter älterer bleibt wählbar.
+  const lastBuilds = (list, keep) => { const s = [...list].sort((x, y) => y.id - x.id); return s.filter((b, i) => i < 3 || String(b.id) === String(keep)); };
+  // Bildbetrachter für alle Anhänge und Aufgabenbilder: öffnet im Portal, ‹ › und Pfeiltasten blättern, Esc schliesst.
+  function showPics(pics, at) {
+    let i = at;
+    const img = h('img', { alt: '' }), cap = h('figcaption', {});
+    const show = (n) => { i = (n + pics.length) % pics.length; img.src = pics[i].src; cap.textContent = (pics.length > 1 ? (i + 1) + ' / ' + pics.length + (pics[i].cap ? ' · ' : '') : '') + (pics[i].cap || ''); };
+    const close = () => { box.remove(); document.removeEventListener('keydown', key, true); };
+    const key = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'ArrowRight') { e.preventDefault(); show(i + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); show(i - 1); }
+    };
+    const nav = (label, step) => (pics.length > 1 ? h('button', { type: 'button', class: 'tk-zoomnav', title: label, 'aria-label': label, onclick: (e) => { e.stopPropagation(); show(i + step); } }, icon(step < 0 ? 'chevL' : 'chevR')) : null);
+    const box = h('div', { class: 'azoom tk-zoom', role: 'dialog', 'aria-label': T('Bildbetrachter'), onclick: close },
+      nav(T('Vorheriges Bild'), -1), h('figure', { onclick: (e) => e.stopPropagation() }, img, cap), nav(T('Nächstes Bild'), 1),
+      h('button', { type: 'button', class: 'tk-zoomx', title: T('Schliessen (Esc)'), 'aria-label': T('Schliessen (Esc)'), onclick: (e) => { e.stopPropagation(); close(); } }, '×'));
+    document.addEventListener('keydown', key, true);
+    document.body.append(box);
+    show(at);
+  }
+  // Klick auf ein Vorschaubild eines Anhangs (api/files/…): im Portal zeigen statt in einem neuen Fenster, mit der ganzen Reihe.
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const link = e.target.closest ? e.target.closest('a[href^="api/files/"], a[href^="api/media/"]') : null;
+    if (!link || !link.querySelector('img')) return;
+    e.preventDefault();
+    const all = [...(link.parentNode || document).querySelectorAll('a[href^="api/files/"], a[href^="api/media/"]')].filter((x) => x.querySelector('img'));
+    showPics(all.map((x) => ({ src: x.getAttribute('href'), cap: (x.getAttribute('title') || '').split(' · ')[0] })), Math.max(0, all.indexOf(link)));
+  });
+  // Zeit fürs Melden: Das Portal misst, wie lange ein Meldeformular offen war; das Feld «Zeitaufwand» korrigiert den Wert.
+  let reportOpened = Date.now(), reportInput = null;
+  const reportMinutes = () => Math.max(1, Math.round((Date.now() - reportOpened) / 60000));
+  function reportTimeField() {
+    reportOpened = Date.now();
+    reportInput = h('input', { type: 'number', min: '0', step: '1', placeholder: T('wird gemessen'), style: 'width:140px' });
+    return h('label', { class: 'f' }, h('span', {}, T('Zeitaufwand in Minuten')), reportInput,
+      h('small', {}, T('Leer lassen: Das Portal trägt die Zeit ein, die dieses Formular offen war. Oder selbst eintragen, wenn es mehr oder weniger war.')));
+  }
+  async function logReportTime(ref, note) {
+    if (!reportInput) return;
+    const typed = reportInput.value !== '' ? Number(reportInput.value) : null;
+    const measured = reportMinutes(), minutes = typed != null && typed >= 0 ? typed : measured;
+    reportInput = null;
+    try { await api('POST', 'stats/entries', { kind: 'zeit', category: 'melden', minutes, ref, source: 'meldung', note: note + (typed != null ? ' (' + T('gemessen ') + measured + T(' Min., angegeben ') + typed + ')' : ' (' + T('gemessen') + ')') }); } catch (e) { /* Statistik darf das Melden nie aufhalten */ }
+  }
+  // Nummer zum Bezugnehmen: ein Klick kopiert «Bug #12» bzw. «Idee #7».
+  const idChip = (kind, id) => h('button', { type: 'button', class: 'idchip', title: T('Nummer kopieren – zum Bezugnehmen'),
+    onclick: async (e) => { e.stopPropagation(); try { await navigator.clipboard.writeText(kind + ' #' + id); toast(kind + ' #' + id + T(' kopiert.')); } catch (x) { toast(kind + ' #' + id); } } }, '#' + id);
+  const iconBtn = (ic, label, onclick, cls) => h('button', { type: 'button', class: 'ibtn ' + (cls || ''), title: label, onclick }, icon(ic), h('span', {}, label));
+  const iconLink = (ic, label, href, cls) => h('a', { class: 'btn ibtn ' + (cls || ''), href, title: label }, icon(ic), h('span', {}, label));
+  const gallery = (files) => h('div', { class: 'thumbs gal' }, files.map((f) => (f.mime || '').startsWith('image/')
+    ? h('a', { href: 'api/files/' + f.id, title: f.name + (f.author ? ' · ' + f.author : '') }, h('img', { src: 'api/files/' + f.id, alt: f.name, loading: 'lazy' }))
+    : h('a', { class: 'dfile', href: 'api/files/' + f.id }, icon('file'), h('span', {}, f.name), h('small', { class: 'muted' }, fmtSize(f.size)))));
   const field = (label, input, hint) => h('label', { class: 'f' }, h('span', {}, label), input, hint ? h('small', {}, hint) : null);
   // Zeile «Bezeichnung: Wert» in einer Seitenspalte (z. B. Umfragen); ohne Wert keine Zeile.
   const sideRow = (ic, label, val) => (val == null ? null : h('div', { class: 'ds-row' }, h('span', { class: 'ds-l' }, icon(ic), label), h('div', { class: 'ds-v' }, val)));
@@ -186,6 +241,50 @@
     return h('select', attrs || {}, options.map(([v, label]) => h('option', { value: v, selected: String(v) === String(value) }, label)));
   }
   const btn = (label, onclick, cls) => h('button', { type: 'button', class: cls || '', onclick }, label);
+  // Aufklappmenü an einem Knopf. items: Liste oder Funktion, die die Liste liefert; Einträge {label, hint, danger, checked, sep, disabled, run}.
+  function popMenu(trigger, items, align) {
+    let el = null;
+    const close = (focus) => {
+      if (!el) return;
+      el.remove(); el = null; trigger.setAttribute('aria-expanded', 'false'); trigger.classList.remove('open');
+      document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('resize', onMove); window.removeEventListener('scroll', onMove, true);
+      if (focus) trigger.focus();
+    };
+    const onDown = (e) => { if (el && !el.contains(e.target) && !trigger.contains(e.target)) close(false); };
+    const onMove = (e) => { if (!el || !e.target || !el.contains(e.target)) close(false); };
+    const onKey = (e) => {
+      if (!el) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); return; }
+      if (e.key === 'Tab') { close(false); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+      e.preventDefault();
+      const list = [...el.querySelectorAll('button:not(:disabled)')], i = list.indexOf(document.activeElement);
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : e.key === 'ArrowDown' ? (i + 1) % list.length : (i - 1 + list.length) % list.length;
+      if (list[next]) list[next].focus();
+    };
+    const open = () => {
+      const list = (typeof items === 'function' ? items() : items).filter(Boolean);
+      el = h('div', { class: 'mt-menu', role: 'menu' }, list.map((it, i) => [
+        it.sep || (it.danger && i > 0 && !list[i - 1].danger) ? h('div', { class: 'mt-rule' }) : null,
+        h('button', { type: 'button', role: 'menuitem', class: 'mt-item' + (it.danger ? ' danger' : ''), disabled: !!it.disabled,
+          onclick: (e) => { e.stopPropagation(); close(true); it.run(); } },
+          h('span', { class: 'mt-itxt' }, h('b', {}, it.label), it.hint ? h('small', {}, it.hint) : null),
+          it.checked ? h('span', { class: 'mt-check' }, '✓') : null)]));
+      document.body.append(el);
+      const r = trigger.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight;
+      const left = Math.min(Math.max(8, align === 'start' ? r.left : r.right - w), window.innerWidth - w - 8);
+      const up = window.innerHeight - r.bottom - 14 < hh && r.top - 14 > hh;
+      el.style.left = left + 'px'; el.style.top = (up ? r.top - 6 - hh : r.bottom + 6) + 'px';
+      trigger.setAttribute('aria-expanded', 'true'); trigger.classList.add('open');
+      document.addEventListener('pointerdown', onDown, true); document.addEventListener('keydown', onKey, true);
+      window.addEventListener('resize', onMove); window.addEventListener('scroll', onMove, true);
+      const first = el.querySelector('button:not(:disabled)'); if (first) first.focus();
+    };
+    trigger.setAttribute('aria-haspopup', 'menu'); trigger.setAttribute('aria-expanded', 'false');
+    trigger.addEventListener('click', (e) => { e.stopPropagation(); if (el) close(true); else open(); });
+    return trigger;
+  }
   function header(title, sub, ...actions) {
     return h('div', { class: 'head' }, h('div', {}, h('h1', {}, title), sub ? h('p', {}, sub) : null), h('div', { class: 'row right' }, actions));
   }
@@ -1100,7 +1199,17 @@
     brain: 'M9 4.5a3 3 0 0 0-3 3 3 3 0 0 0-2 5.2A3.2 3.2 0 0 0 9 18v1.5M15 4.5a3 3 0 0 1 3 3 3 3 0 0 1 2 5.2A3.2 3.2 0 0 1 15 18v1.5M9 4.5a3 3 0 0 1 3 1.5 3 3 0 0 1 3-1.5M12 6v13',
     flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
   };
-  const icon = (name) => { const s = sv('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }); s.append(sv('path', { d: ICONS[name] })); return s; };
+  // Weitere Symbole aus dem Dominion-Portal (Detailseiten, Kontenliste, Bildbetrachter).
+  Object.entries({
+    chevL: 'M15 5l-7 7 7 7', chevD: 'M5 9l7 7 7-7', pen: 'M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10zM14 7l3 3',
+    send: 'M4 12l16-8-6 16-2.5-6.5z', swap: 'M4 8h13l-3-3M20 16H7l3 3', hash: 'M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16',
+    camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', key: 'M14.5 10a4.5 4.5 0 1 1-1.3-3.2M13 10.5L21 18.5M18 15.5l2-2M15.5 13l1.8-1.8',
+    out: 'M10 5H5v14h5M15 8l4 4-4 4M19 12H9', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2', tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
+    disk: 'M4 5h16v14H4zM4 15h16M8 18h.01', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
+    alert: 'M12 3l10 18H2zM12 10v5M12 18h.01', copy: 'M8 8h12v12H8zM4 16V4h12', dots: 'M5 12h.01M12 12h.01M19 12h.01',
+    file: 'M6 3h8l4 4v14H6zM14 3v4h4', dl: 'M12 4v11M7 10l5 5 5-5M5 20h14', trash: 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13', chevR: 'M9 6l6 6-6 6',
+  }).forEach(([k, v]) => { if (!ICONS[k]) ICONS[k] = v; });
+  const icon = (name) => { const s = sv('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }); s.append(sv('path', { d: ICONS[name] || '' })); return s; };
   const NAV = [  // <gw-oberflaeche:nav> Agenten, Konto, Audits und Testrechner: siehe NAV_MORE
     [T('Projekt'), [['', T('Übersicht'), 'home'], ['cockpit', T('Cockpit'), 'gauge'], ['statistik', T('Statistik'), 'bars'], ['leistungsheft', T('Leistungsheft'), 'book'], ['aufgaben', T('Team-Aufgaben'), 'check']]],
     [T('Rückmeldungen'), [['bugs', T('Bugs'), 'bug'], ['ideen', T('Spielideen'), 'bulb'], ['gesamtbild', T('Gesamtbild'), 'layers']]],
@@ -1300,14 +1409,15 @@
     const mine = isAdmin() || current.created_by === state.user.id;
     const list = h('div', { class: 'chat-list' });
     const log = h('div', { class: 'chat-log' });
-    const input = h('textarea', { rows: 1, maxlength: 4000, placeholder: T('Nachricht an #') + current.name + T(' …  (Enter sendet, Umschalt+Enter neue Zeile)') });
+    const input = h('textarea', { rows: 1, maxlength: 4000, placeholder: T('Nachricht an #') + current.name + ' …', title: T('Enter sendet, Umschalt+Enter neue Zeile') });
+    input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; });
     if (!canWrite('chat')) { input.disabled = true; input.placeholder = T('Du darfst im Chat nur lesen.'); }
     else mentionAttach(input, 'chat:' + current.id);  // <gw-erwaehnungen>
     let lastId = 0, firstId = 0, lastDay = '', lastAuthor = 0, lastTime = 0;
     const drawList = () => add(clear(list), [
       channels.map((c) => h('a', { href: '#/chat/' + c.id, class: 'chat-ch' + (c.id === current.id ? ' on' : '') },
-        h('span', {}, (c.private ? '🔒 ' : '# ') + c.name), c.mentions && c.id !== current.id ? h('em', { class: 'at', title: T('Du wurdest erwähnt') }, '@') : null, c.unread && c.id !== current.id ? h('em', {}, c.unread) : null)),
-      canWrite('chat') ? h('a', { href: '#/chat/neu', class: 'chat-ch chat-new' }, T('+ Neuer Kanal')) : null]);
+        h('span', { class: 'chat-ch-n' }, icon(c.private ? 'lock' : 'hash'), c.name), c.mentions && c.id !== current.id ? h('em', { class: 'at', title: T('Du wurdest erwähnt') }, '@') : null, c.unread && c.id !== current.id ? h('em', {}, c.unread) : null)),
+      canWrite('chat') ? h('a', { href: '#/chat/neu', class: 'chat-ch chat-new' }, h('span', { class: 'chat-ch-n' }, T('+ Neuer Kanal'))) : null]);
     const row = (m) => {
       const day = m.created_at.slice(0, 10), when = Date.parse(m.created_at);
       const out = [];
@@ -1349,10 +1459,15 @@
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
     clear(main).append(
-      header(T('Chat'), (current.topic && T(current.topic)) || (current.private ? T('Privater Kanal') : T('Offener Kanal für alle')),
-        mine ? h('a', { class: 'btn', href: '#/chat/' + current.id + '/bearbeiten' }, T('Kanal bearbeiten')) : null),
-      h('div', { class: 'chat' }, list,
-        h('div', { class: 'chat-main card flat' }, log, h('div', { class: 'chat-send' }, input, btn(T('Senden'), send, 'primary')))));
+      h('div', { class: 'chat' },
+        h('div', { class: 'chat-side' }, h('div', { class: 'chat-side-h' }, T('Kanäle')), list),
+        h('div', { class: 'chat-main' },
+          h('div', { class: 'chat-top' }, h('span', { class: 'chat-top-ic' }, icon(current.private ? 'lock' : 'hash')),
+            h('div', { class: 'chat-top-t' }, h('b', {}, current.name), h('small', {}, (current.topic && T(current.topic)) || (current.private ? T('Privater Kanal') : T('Offener Kanal für alle')))),
+            mine ? h('a', { class: 'btn ibtn ghost only', href: '#/chat/' + current.id + '/bearbeiten', title: T('Kanal bearbeiten'), 'aria-label': T('Kanal bearbeiten') }, icon('pen')) : null),
+          log,
+          h('div', { class: 'chat-send' }, h('div', { class: 'chat-box' }, input,
+            h('button', { type: 'button', class: 'chat-go', title: T('Senden (Enter)'), 'aria-label': T('Senden'), disabled: !canWrite('chat'), onclick: send }, icon('send')))))));
     drawList();
     const first = await api('GET', 'chat/channels/' + current.id + '/messages');
     if (first.messages.length) firstId = first.messages[0].id;
@@ -1712,15 +1827,21 @@
           b ? h('div', { class: 'stack' }, h('b', { style: 'font-size:17px' }, b.label),
             b.notes ? clip(rich(b.notes), 170) : null,
             h('div', { class: 'row' },
-              b.downloadable ? h('a', { class: 'btn primary small', href: 'api/builds/' + b.id + '/download' }, T('Herunterladen')) : badge(T('Kein Download')),
+              d.starter_url ? h('a', { class: 'btn primary small', href: d.starter_url, title: T('Lädt den Starter; er holt den neusten Build selbst') }, T('Herunterladen'))  // Übersicht lädt den Starter, wenn es einen gibt
+                : b.downloadable ? h('a', { class: 'btn primary small', href: 'api/builds/' + b.id + '/download' }, T('Herunterladen')) : badge(T('Kein Download')),
+              d.starter_url && b.downloadable ? h('a', { class: 'btn small', href: 'api/builds/' + b.id + '/download' }, T('Nur den Build (Zip)')) : null,
               h('a', { class: 'btn small', href: '#/test' }, T('Testplan')), h('a', { class: 'btn small', href: '#/builds' }, T('Alle Builds'))))
             : h('p', { class: 'muted' }, T('Es ist noch kein Build eingetragen.'))))));
   }
 
   // ------------------------------------------------------------ Kommentare
 
+  // «Dort ergänzen» im Formular «Bug melden»: das schon Geschriebene (und gewählte Dateien) wandert in den Kommentar des bestehenden Bugs.
+  let carryDraft = null;
   function commentsBlock(path, list, reload) {
-    const text = mentionAttach(richArea('', 90, T('Kommentar schreiben … (@ erwähnt jemanden)')), mentionPlaceOf(path));  // <gw-erwaehnungen>
+    const carry = carryDraft && path === 'bugs/' + carryDraft.id ? carryDraft : null;
+    if (carry) carryDraft = null;
+    const text = mentionAttach(richArea(carry ? carry.body : '', carry ? 160 : 90, T('Kommentar schreiben … (@ erwähnt jemanden)')), mentionPlaceOf(path));  // <gw-erwaehnungen>
     const items = h('div', {});
     let all = list.length <= 8 || /\/c\d+$/.test(location.hash);
     const drawItems = () => add(clear(items), [all ? null : h('div', { class: 'more-row' }, btn((list.length - 5) + T(' ältere Kommentare anzeigen'), () => { all = true; drawItems(); }, 'ghost')),
@@ -1730,12 +1851,19 @@
         clip(mentionize(rich(c.body)), 300)))]);
     setTimeout(() => mentionFocus(items, location.hash.split('/').pop()), 80);
     drawItems();
-    return h('div', { class: 'card' }, h('h2', {}, T('Kommentare (') + list.length + ')'), items,
-      !canWrite(path.startsWith('jobs') ? 'auftraege' : path.startsWith('bugs') ? 'bugs' : location.hash.startsWith('#/story') ? 'story/ideen' : 'ideen') ? h('p', { class: 'muted small' }, T('Du darfst hier nur lesen.')) : h('div', { class: 'form' }, text,
+    const cardNode = h('div', { class: 'card' }, h('h2', {}, T('Kommentare (') + list.length + ')'), items,
+      !canWrite(path.startsWith('jobs') ? 'auftraege' : path.startsWith('bugs') ? 'bugs' : location.hash.startsWith('#/story') ? 'story/ideen' : 'ideen') ? h('p', { class: 'muted small' }, T('Du darfst hier nur lesen.')) : h('div', { class: 'form' },
+        carry ? h('p', { class: 'small carry-note' }, T('Aus deiner angefangenen Meldung übernommen') + (carry.files.length ? T(', samt ') + carry.files.length + (carry.files.length === 1 ? T(' Datei') : T(' Dateien')) : '') + T('. Noch nicht gesendet: prüfen, anpassen und «Kommentar senden» drücken.')) : null,
+        text,
         h('div', {}, btn(T('Kommentar senden'), async () => {
           if (!text.value.trim()) return;
-          if (await run(() => api('POST', path + '/comments', { body: mentionEncode(text, text.value) }))) reload();
+          if (await run(() => api('POST', path + '/comments', { body: mentionEncode(text, text.value) }))) {
+            if (carry && carry.files.length) { try { await uploadFiles(carry.id, carry.files); } catch (ex) { toast(T('Kommentar gespeichert, aber eine Datei wurde abgelehnt: ') + ex.message, true); } }
+            reload();
+          }
         }, 'primary'))));
+    if (carry) setTimeout(() => cardNode.scrollIntoView({ block: 'center' }), 60);
+    return cardNode;
   }
 
   // ------------------------------------------------------------ Bugs
@@ -1846,7 +1974,7 @@
     // <gw-runde4:f3> Ohne Build trotzdem melden: das Portal legt beim Absenden den Build «unbekannt» an.
     const v = bug || { title: '', description: '', steps: '', expected: '', build_id: builds.length ? builds[0].id : '', severity: 'mittel', area: '' };
     const title = h('input', { type: 'text', value: v.title, maxlength: 160, required: true, placeholder: T('Kurz: Was geht schief?') });
-    const build = builds.length ? select(builds.map((b) => [b.id, b.label + ' (' + fmtDate(b.created_at, true) + ')']), v.build_id, { required: true })
+    const build = builds.length ? select(lastBuilds(builds, v.build_id).map((b) => [b.id, b.label + ' (' + fmtDate(b.created_at, true) + ')']), v.build_id, { required: true })
       : select([['', T('unbekannt (noch kein Build eingetragen)')]], '');
     const sev = select(Object.entries(SEVERITY), v.severity);
     const area = select([['', T('– wählen –')], ...AREAS.map((a) => [a, T(a)])], v.area);
@@ -1883,7 +2011,7 @@
       const body = { title: title.value, build_id: Number(build.value), severity: sev.value, area: area.value, description: head + desc.value, steps: steps.value, expected: expected.value };
       try {
         let id = bug && bug.id;
-        if (bug) await api('PATCH', 'bugs/' + id, body); else id = (await api('POST', 'bugs', body)).id;
+        if (bug) await api('PATCH', 'bugs/' + id, body); else { id = (await api('POST', 'bugs', body)).id; await logReportTime('#/bugs/' + id, 'Bug gemeldet'); }
         try { await uploadFiles(id, pending); } catch (ex) { toast(T('Meldung gespeichert, aber eine Datei wurde abgelehnt: ') + ex.message, true); }
         toast(bug ? T('Gespeichert.') : T('Danke, Bug #') + id + ' ist gemeldet.');
         go('#/bugs/' + id);
@@ -1894,7 +2022,7 @@
       bug ? null : h('div', { class: 'cols' }, field(T('Art'), kind, T('Fehler, Wunsch oder eine Regel für alles Ähnliche?')), field(T('Wie oft'), often, T('Tritt es immer auf?'))),
       bug ? null : h('p', { class: 'small muted' }, T('Bitte ein Thema pro Meldung. Auf Bildern einkreisen, worum es geht.')),
       fieldBox(T('Beschreibung'), desc), fieldBox(T('Schritte zum Nachstellen'), steps), fieldBox(T('Erwartetes Verhalten'), expected),
-      field(T('Bildschirmfotos / Protokoll'), fileIn, T('PNG, JPG, WEBP, GIF, .txt, .log – je höchstens 12 MB')), pendBox, err,
+      field(T('Bildschirmfotos / Protokoll'), fileIn, T('PNG, JPG, WEBP, GIF, .txt, .log – je höchstens 12 MB')), pendBox, bug ? null : reportTimeField(), err,
       h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary' }, bug ? T('Speichern') : T('Bug melden')), h('a', { class: 'btn', href: bug ? '#/bugs/' + bug.id : '#/bugs' }, T('Abbrechen'))));
     reportCheck('bug', () => ({ title: title.value, text: desc.value, steps: steps.value, expected: expected.value, files: pending.length }), !bug).attach(form, err);  // <gw-rueckmeldungen>
     // Rechte Spalte: beim Tippen ähnliche Bugs zeigen, damit nichts doppelt gemeldet wird.
@@ -1908,7 +2036,14 @@
         found.map(({ it, score }) => h('div', { class: 'sim' },
           h('div', { class: 'row' }, h('span', { class: 'simscore', title: T('Ähnlichkeit') }, Math.round(score * 100) + ' %'),
             h('div', { class: 'grow' }, h('a', { href: '#/bugs/' + it.id, target: '_blank' }, h('b', {}, '#' + it.id + ' ' + it.title)), ' ', badge(BUG_STATUS[it.status] || it.status, BUG_BADGE[it.status])),
-            bug ? null : h('a', { class: 'btn ghost', href: '#/bugs/' + it.id }, T('Dort ergänzen'))),
+            bug ? null : h('a', { class: 'btn ghost', href: '#/bugs/' + it.id, onclick: () => {
+              const nl = String.fromCharCode(10), val = (x) => (x.value || '').trim();
+              const body = [val(title) ? '**' + val(title) + '**' : '', val(desc),
+                val(steps) ? '**' + T('Schritte zum Nachstellen') + '**' + nl + nl + val(steps) : '', val(expected) ? '**' + T('Erwartet') + '**' + nl + nl + val(expected) : ''].filter(Boolean).join(nl + nl);
+              if (!body && !pending.length) return;
+              const opt = build.selectedOptions && build.selectedOptions[0];
+              carryDraft = { id: it.id, files: pending.slice(), body: body + (body ? nl + nl : '') + (opt && build.value ? T('Build: ') + opt.textContent.trim() + ' · ' : '') + T('Art: ') + T(kind.value) + T(' · Wie oft: ') + T(often.value) };
+            } }, T('Dort ergänzen'))),
           it.description ? h('div', { class: 'small muted sim-snip' }, it.description.length > 200 ? it.description.slice(0, 200) + ' …' : it.description) : null))]
         : h('p', { class: 'muted small' }, title.value.trim().length < 4 ? T('Schreib einen Titel – dann zeigt das Portal hier ähnliche Meldungen.') : T('Nichts Ähnliches gefunden. Danke für die neue Meldung!'))]);
     };
@@ -1924,57 +2059,55 @@
     const { bug } = await api('GET', 'bugs/' + encodeURIComponent(id));
     if (edit) return bugForm(main, bug);
     const reload = () => bugDetail(main, id);
-    const mine = bug.user_id === state.user.id;
-    const text = (label, value) => (value ? h('div', {}, h('h2', {}, label), rich(value)) : null);
-    let adminBox = null;
-    if (isAdmin()) {
-      const { builds } = await api('GET', 'builds');
-      const patch = (body, ok) => run(() => api('PATCH', 'bugs/' + bug.id, body), ok).then((done) => done && reload());
-      adminBox = h('div', { class: 'card' }, h('h2', {}, T('Bearbeitung (Admin)')),
-        h('div', { class: 'cols' },
-          field(T('Status'), select(Object.entries(BUG_STATUS), bug.status, { onchange: (e) => patch({ status: e.target.value }, T('Status geändert.')) })),
-          field(T('Schweregrad'), select(Object.entries(SEVERITY), bug.severity, { onchange: (e) => patch({ severity: e.target.value }, T('Gespeichert.')) }), T('Wie schlimm ist der Fehler?')),
-          field(T('Priorität'), select(Object.entries(PRIO), bug.priority || 'normal', { onchange: (e) => patch({ priority: e.target.value }, T('Gespeichert.')) }), T('Wie bald kommt er dran?')),
-          field(T('Zuständig'), select([['', T('– niemand –')], ...[...people.byId.values()].map((u) => [u.id, u.display_name])], bug.assignee_id || '', { onchange: (e) => patch({ assignee_id: e.target.value ? Number(e.target.value) : null }, T('Gespeichert.')) })),
-          field(T('Vermerk (gelesen, geplant in …)'), h('input', { type: 'text', value: bug.plan || '', maxlength: 200, onchange: (e) => patch({ plan: e.target.value }, T('Gespeichert.')) })),
-          field(T('Behoben in Build'), select([['', '–'], ...builds.map((b) => [b.id, b.label])], bug.fixed_build_id || '', { onchange: (e) => patch({ fixed_build_id: e.target.value ? Number(e.target.value) : null }, T('Gespeichert.')) }))),
-        h('div', { style: 'margin-top:12px' }, btn(T('Bug löschen'), async () => { if (confirm(T('Bug #') + bug.id + T(' endgültig löschen?')) && await run(() => api('DELETE', 'bugs/' + bug.id), T('Gelöscht.'))) go('#/bugs'); }, 'danger')));
-    }
+    const mine = bug.user_id === state.user.id, admin = isAdmin();
+    const builds = admin ? (await api('GET', 'builds')).builds : [];
+    const patch = (body, ok) => run(() => api('PATCH', 'bugs/' + bug.id, body), ok || T('Gespeichert.')).then((done) => done && reload());
+    const pick = (opts, val, key, ok) => select(opts, val, { class: 'ds-sel', onchange: (e) => patch({ [key]: e.target.value === '' ? null : (/_id$/.test(key) ? Number(e.target.value) : e.target.value) }, ok) });
+    const text = (label, value) => (value ? h('section', { class: 'dsec' }, h('h3', {}, label), rich(value)) : null);
     const fileIn = h('input', { type: 'file', multiple: true, style: 'display:none', accept: 'image/png,image/jpeg,image/webp,image/gif,.txt,.log', onchange: async () => { if (await run(() => uploadFiles(bug.id, [...fileIn.files]), T('Hochgeladen.'))) reload(); } });
-    clear(main).append(
-      header('#' + bug.id + ' ' + bug.title, null,
-        !mine && canWrite('bugs') ? btn((bug.metoo_mine ? '✓ ' : '') + T('Ich auch') + (bug.metoo ? ' · ' + bug.metoo : ''), async () => {
-          const note = bug.metoo_mine ? '' : (prompt(T('Hast du denselben Fehler? Optional ein Satz dazu (Build, Umstände):')) || '');
-          if (await run(() => api('POST', 'bugs/' + bug.id + '/metoo', { note }), bug.metoo_mine ? T('Zurückgenommen.') : T('Danke, gezählt. Du erfährst, wenn sich hier etwas tut.'))) reload();
-        }, bug.metoo_mine ? 'primary' : '') : null,
-        r4JobFrom('bug', bug.id), (mine || isAdmin()) ? h('a', { class: 'btn', href: '#/bugs/' + bug.id + '/bearbeiten' }, T('Bearbeiten')) : null, h('a', { class: 'btn', href: '#/bugs' }, T('Zur Liste'))),
-      h('div', { class: 'stack' },
-        dupBanner(bug),
-        h('div', { class: 'card' },
-          h('div', { class: 'meta' },
-            h('div', {}, h('span', {}, T('Status')), badge(BUG_STATUS[bug.status] || bug.status, BUG_BADGE[bug.status])),
-            h('div', {}, h('span', {}, T('Schweregrad')), h('span', { class: 'sev ' + bug.severity }), SEVERITY[bug.severity]),
-            h('div', {}, h('span', {}, T('Build')), bug.build_label || '–'),
-            h('div', {}, h('span', {}, T('Bereich')), bug.area ? T(bug.area) : '–'),
-            h('div', {}, h('span', {}, T('Priorität')), badge(PRIO[bug.priority] || T('Normal'), PRIO_BADGE[bug.priority])),
-            h('div', {}, h('span', {}, T('Zuständig')), bug.assignee ? byline(bug.assignee, 20) : h('span', { class: 'muted' }, T('Niemand'))),
-            bug.source ? h('div', {}, h('span', {}, T('Herkunft')), badge(SOURCE[bug.source] || bug.source, 'cy')) : null,
-            bug.metoo ? h('div', {}, h('span', {}, T('Ich auch')), h('span', { title: bug.metoo_names.join(', ') }, bug.metoo + ' · ' + bug.metoo_names.slice(0, 4).join(', '))) : null,
-            h('div', {}, h('span', {}, T('Gemeldet von')), byline(bug.reporter, 20), ' ' + fmtDate(bug.created_at)),
-            bug.fixed_label ? h('div', {}, h('span', {}, T('Behoben in')), bug.fixed_label) : null,
-            h('div', {}, h('span', {}, T('Bearbeitung')), bug.plan ? planTag(bug) : h('span', { class: 'muted' }, T('Noch nicht gelesen'))),
-            bug.merged ? h('div', {}, h('span', {}, T('Zusammengeführt')), mergedTag(bug)) : null)),
-        h('div', { class: 'card stack' },
-          text(T('Beschreibung'), bug.description), text(T('Schritte zum Nachstellen'), bug.steps), text(T('Erwartetes Verhalten'), bug.expected),
-          !(bug.description || bug.steps || bug.expected) ? h('p', { class: 'muted' }, T('Keine weitere Beschreibung.')) : null,
-          h('div', {}, h('h2', {}, T('Anhänge')),
-            bug.files.length ? h('div', { class: 'thumbs' }, bug.files.map((f) => f.mime.startsWith('image/')
-              ? h('a', { href: 'api/files/' + f.id, target: '_blank', rel: 'noopener', title: f.name + ' · ' + f.author }, h('img', { src: 'api/files/' + f.id, alt: f.name, loading: 'lazy' }))
-              : h('a', { class: 'file', href: 'api/files/' + f.id }, '📄 ' + f.name + ' (' + fmtSize(f.size) + ')'))) : h('p', { class: 'muted small' }, T('Keine Anhänge.')),
-            h('div', { style: 'margin-top:10px' }, fileIn, btn(T('Datei anhängen'), () => fileIn.click())))),
-        adminBox,
-        linksCard('bug', bug.id, bug),
-        commentsBlock('bugs/' + bug.id, bug.comment_list, reload)));
+    const side = h('aside', { class: 'card flat dside' },
+      h('h3', { class: 'ds-h' }, T('Details')),
+      sideRow('flag', T('Status'), admin ? pick(Object.entries(BUG_STATUS), bug.status, 'status', T('Status geändert.')) : badge(BUG_STATUS[bug.status] || bug.status, BUG_BADGE[bug.status])),
+      sideRow('alert', T('Schwere'), admin ? pick(Object.entries(SEVERITY), bug.severity, 'severity') : h('span', { class: 'ds-sev' }, h('span', { class: 'sev ' + bug.severity }), SEVERITY[bug.severity])),
+      sideRow('star', T('Priorität'), admin ? pick(Object.entries(PRIO), bug.priority || 'normal', 'priority') : badge(PRIO[bug.priority] || T('Normal'), PRIO_BADGE[bug.priority])),
+      sideRow('user', T('Zuständig'), admin ? pick([['', T('– niemand –')], ...[...people.byId.values()].map((u) => [u.id, u.display_name])], bug.assignee_id || '', 'assignee_id')
+        : bug.assignee ? byline(bug.assignee, 20) : h('span', { class: 'muted' }, T('Niemand'))),
+      sideRow('box', T('Build'), bug.build_label || '–'),
+      sideRow('check', T('Behoben in'), admin ? pick([['', '–'], ...builds.map((b) => [b.id, b.label])], bug.fixed_build_id || '', 'fixed_build_id') : (bug.fixed_label || null)),
+      sideRow('layers', T('Bereich'), bug.area ? T(bug.area) : '–'),
+      sideRow('book', T('Vermerk'), admin ? h('input', { type: 'text', class: 'ds-in', value: bug.plan || '', maxlength: 200, placeholder: T('gelesen, geplant in …'), onchange: (e) => patch({ plan: e.target.value }) })
+        : bug.plan ? null : h('span', { class: 'muted' }, T('Noch nicht gelesen'))),
+      bug.plan ? h('div', { class: 'ds-plan' }, planTag(bug)) : null,
+      sideRow('user', T('Gemeldet'), h('span', { class: 'ds-who' }, byline(bug.reporter, 20), h('small', { class: 'muted' }, fmtDate(bug.created_at)))),
+      bug.metoo ? sideRow('team', T('Ich auch'), h('span', { title: (bug.metoo_names || []).join(', ') }, bug.metoo + ' · ' + (bug.metoo_names || []).slice(0, 3).join(', '))) : null,
+      bug.source ? sideRow('flask', T('Herkunft'), badge(SOURCE[bug.source] || bug.source, 'cy')) : null,
+      bug.merged ? sideRow('swap', T('Zusammengeführt'), mergedTag(bug)) : null,
+      admin ? h('div', { class: 'ds-danger' }, iconBtn('trash', T('Bug löschen'), async () => { if (confirm(T('Bug #') + bug.id + T(' endgültig löschen?')) && await run(() => api('DELETE', 'bugs/' + bug.id), T('Gelöscht.'))) go('#/bugs'); }, 'danger ghost small')) : null);
+    add(clear(main), [
+      h('div', { class: 'dhead' },
+        h('div', { class: 'dhead-t' },
+          h('div', { class: 'dhead-k' }, iconLink('chevL', T('Bugs'), '#/bugs', 'ghost back'), idChip(T('Bug'), bug.id), badge(BUG_STATUS[bug.status] || bug.status, BUG_BADGE[bug.status])),
+          h('h1', {}, bug.title)),
+        h('div', { class: 'dhead-a row' },
+          !mine && canWrite('bugs') ? h('button', { type: 'button', class: 'ibtn' + (bug.metoo_mine ? ' primary' : ''), onclick: async () => {
+            const note = bug.metoo_mine ? '' : (prompt(T('Hast du denselben Fehler? Optional ein Satz dazu (Build, Umstände):')) || '');
+            if (await run(() => api('POST', 'bugs/' + bug.id + '/metoo', { note }), bug.metoo_mine ? T('Zurückgenommen.') : T('Danke, gezählt. Du erfährst, wenn sich hier etwas tut.'))) reload();
+          } }, icon('team'), h('span', {}, (bug.metoo_mine ? T('Du auch') : T('Ich auch')) + (bug.metoo ? ' · ' + bug.metoo : ''))) : null,
+          r4JobFrom('bug', bug.id),
+          (mine || admin) ? iconLink('pen', T('Bearbeiten'), '#/bugs/' + bug.id + '/bearbeiten') : null)),
+      dupBanner(bug),
+      h('div', { class: 'dgrid' },
+        h('div', { class: 'dmain' },
+          h('div', { class: 'card flat dtext' },
+            text(T('Beschreibung'), bug.description), text(T('Schritte zum Nachstellen'), bug.steps), text(T('Erwartetes Verhalten'), bug.expected),
+            !(bug.description || bug.steps || bug.expected) ? h('p', { class: 'muted' }, T('Keine weitere Beschreibung.')) : null),
+          h('div', { class: 'card flat' },
+            h('div', { class: 'dsec-h' }, h('h3', {}, T('Anhänge'), bug.files.length ? h('span', { class: 'dcount' }, bug.files.length) : null), fileIn,
+              canWrite('bugs') ? iconBtn('clip', T('Datei anhängen'), () => fileIn.click(), 'small') : null),
+            bug.files.length ? gallery(bug.files) : h('p', { class: 'muted small' }, T('Keine Anhänge. Bildschirmfotos helfen beim Nachstellen.'))),
+          linksCard('bug', bug.id, bug),
+          commentsBlock('bugs/' + bug.id, bug.comment_list, reload)),
+        side)]);
     bugExtras(main, bug);  // <gw-rueckmeldungen>
   }
 
@@ -2020,11 +2153,11 @@
           try {
             const data = { title: title.value, category: cat.value, body: body.value };
             let id = idea && idea.id;
-            if (idea) await api('PATCH', 'ideas/' + id, data); else id = (await api('POST', 'ideas', data)).id;
+            if (idea) await api('PATCH', 'ideas/' + id, data); else { id = (await api('POST', 'ideas', data)).id; await logReportTime(ctx.base + id, ctx.story ? 'Story-Idee eingereicht' : 'Idee eingereicht'); }
             for (const m of sim.picked()) await api('POST', 'ideas/' + id + '/xrefs', { kind: m.kind, target_id: m.target_id, block_index: m.block_index });
             toast(T('Gespeichert.')); go(ctx.base + id);
           } catch (ex) { err.append(h('div', { class: 'error' }, ex.message)); }
-        } }, field(T('Titel'), title), ctx.story && !idea ? null : field(T('Kategorie'), cat), fieldBox(T('Beschreibung'), body), err,
+        } }, field(T('Titel'), title), ctx.story && !idea ? null : field(T('Kategorie'), cat), fieldBox(T('Beschreibung'), body), idea ? null : reportTimeField(), err,
           h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary' }, idea ? T('Speichern') : (ctx.story ? T('Story-Idee einreichen') : T('Idee einreichen'))), h('a', { class: 'btn', href: idea ? ctx.base + idea.id : ctx.list }, T('Abbrechen')))),
         sim.el));
     reportCheck(ctx.story ? 'story' : 'idea', () => ({ title: title.value, text: body.value }), !idea).attach(main.querySelector('form'), err);  // <gw-rueckmeldungen>
@@ -2034,23 +2167,42 @@
     const { idea } = await api('GET', 'ideas/' + encodeURIComponent(id));
     if (edit) return ideaForm(main, idea, ctx);
     const reload = () => ideaDetail(main, id, false, ctx);
-    const mine = idea.user_id === state.user.id;
-    clear(main).append(
-      header(idea.title, idea.author + ' · ' + fmtDate(idea.created_at), ctx.list === '#/ideen' ? r4JobFrom('idea', idea.id) : null, (mine || isAdmin()) ? h('a', { class: 'btn', href: ctx.base + idea.id + '/bearbeiten' }, T('Bearbeiten')) : null, h('a', { class: 'btn', href: ctx.list }, T('Zur Liste'))),
-      h('div', { class: 'stack' },
-        dupBanner(idea),
-        h('div', { class: 'card idea' }, voteButton(idea, reload),
-          h('div', { class: 'grow stack' },
-            h('div', { class: 'row' }, badge(IDEA_STATUS[idea.status] || idea.status, IDEA_BADGE[idea.status]), idea.category ? badge(T(idea.category)) : null, idea.plan ? planTag(idea) : h('span', { class: 'small muted' }, T('Noch nicht gelesen')), mergedTag(idea)),
-            rich(idea.body || T('Keine Beschreibung.')),
-            (idea.files || []).length ? h('div', { class: 'thumbs' }, idea.files.map((f) => h('a', { href: 'api/files/' + f.id, target: '_blank', rel: 'noopener', title: f.name + ' · ' + f.author }, h('img', { src: 'api/files/' + f.id, alt: f.name, loading: 'lazy' })))) : null)),
-        isAdmin() ? h('div', { class: 'card' }, h('h2', {}, T('Bearbeitung (Admin)')), h('div', { class: 'row' },
-          h('div', { class: 'grow', style: 'min-width:220px' }, field(T('Vermerk (gelesen, geplant in …)'), h('input', { type: 'text', value: idea.plan || '', maxlength: 200, onchange: async (e) => { if (await run(() => api('PATCH', 'ideas/' + idea.id, { plan: e.target.value }), T('Gespeichert.'))) reload(); } }))),
-          h('div', { style: 'min-width:220px' }, field(T('Status'), select(Object.entries(IDEA_STATUS), idea.status, { onchange: async (e) => { if (await run(() => api('PATCH', 'ideas/' + idea.id, { status: e.target.value }), T('Status geändert.'))) reload(); } }))),
-          btn(T('Idee löschen'), async () => { if (confirm(T('Diese Idee endgültig löschen?')) && await run(() => api('DELETE', 'ideas/' + idea.id), T('Gelöscht.'))) go(ctx.list); }, 'danger right'))) : null,
-        linksCard('idea', idea.id, idea),
-        xrefCard(idea, reload),
-        commentsBlock('ideas/' + idea.id, idea.comment_list, reload)));
+    const mine = idea.user_id === state.user.id, admin = isAdmin();
+    const files = idea.files || [];
+    const mayAdd = (mine || admin) && canWrite(ctx.story ? 'story/ideen' : 'ideen');
+    const kind = ctx.story ? T('Story-Idee') : T('Idee');
+    const fileIn = h('input', { type: 'file', multiple: true, style: 'display:none', accept: 'image/png,image/jpeg,image/webp,image/gif', onchange: async () => { if (await run(() => uploadIdeaFiles(idea.id, [...fileIn.files]), T('Hochgeladen.'))) reload(); } });
+    const patch = (body, ok) => run(() => api('PATCH', 'ideas/' + idea.id, body), ok || T('Gespeichert.')).then((done) => done && reload());
+    const side = h('aside', { class: 'card flat dside' },
+      h('h3', { class: 'ds-h' }, T('Details')),
+      sideRow('star', T('Stimmen'), voteButton(idea, reload)),
+      sideRow('flag', T('Status'), admin ? select(Object.entries(IDEA_STATUS), idea.status, { class: 'ds-sel', onchange: (e) => patch({ status: e.target.value }, T('Status geändert.')) }) : badge(IDEA_STATUS[idea.status] || idea.status, IDEA_BADGE[idea.status])),
+      idea.category ? sideRow('tag', T('Kategorie'), h('span', { class: 'tag' }, T(idea.category))) : null,
+      sideRow('book', T('Vermerk'), admin ? h('input', { type: 'text', class: 'ds-in', value: idea.plan || '', maxlength: 200, placeholder: T('gelesen, geplant in …'), onchange: (e) => patch({ plan: e.target.value }) })
+        : idea.plan ? null : h('span', { class: 'muted' }, T('Noch nicht gelesen'))),
+      idea.plan ? h('div', { class: 'ds-plan' }, planTag(idea)) : null,
+      sideRow('user', T('Eingereicht'), h('span', { class: 'ds-who' }, byline(idea.author, 20), h('small', { class: 'muted' }, fmtDate(idea.created_at)))),
+      idea.merged ? sideRow('swap', T('Zusammengeführt'), mergedTag(idea)) : null,
+      admin ? h('div', { class: 'ds-danger' }, iconBtn('trash', ctx.story ? T('Story-Idee löschen') : T('Idee löschen'), async () => { if (confirm(T('Diese Idee endgültig löschen?')) && await run(() => api('DELETE', 'ideas/' + idea.id), T('Gelöscht.'))) go(ctx.list); }, 'danger ghost small')) : null);
+    add(clear(main), [
+      h('div', { class: 'dhead' },
+        h('div', { class: 'dhead-t' },
+          h('div', { class: 'dhead-k' }, iconLink('chevL', ctx.story ? T('Story-Ideen') : T('Spielideen'), ctx.list, 'ghost back'), idChip(kind, idea.id), badge(IDEA_STATUS[idea.status] || idea.status, IDEA_BADGE[idea.status])),
+          h('h1', {}, idea.title)),
+        h('div', { class: 'dhead-a row' },
+          ctx.list === '#/ideen' ? r4JobFrom('idea', idea.id) : null,
+          (mine || admin) ? iconLink('pen', T('Bearbeiten'), ctx.base + idea.id + '/bearbeiten') : null)),
+      dupBanner(idea),
+      h('div', { class: 'dgrid' },
+        h('div', { class: 'dmain' },
+          h('div', { class: 'card flat dtext' }, h('section', { class: 'dsec' }, h('h3', {}, T('Beschreibung')), rich(idea.body || T('Keine Beschreibung.')))),
+          files.length || mayAdd ? h('div', { class: 'card flat' },
+            h('div', { class: 'dsec-h' }, h('h3', {}, T('Bilder'), files.length ? h('span', { class: 'dcount' }, files.length) : null), mayAdd ? [fileIn, iconBtn('camera', T('Bild anhängen'), () => fileIn.click(), 'small')] : null),
+            files.length ? gallery(files) : h('p', { class: 'muted small' }, T('Noch keine Bilder. Beim Bearbeiten lassen sich Bildschirmfotos auch mit Strg+V einfügen.'))) : null,
+          linksCard('idea', idea.id, idea),
+          xrefCard(idea, reload),
+          commentsBlock('ideas/' + idea.id, idea.comment_list, reload)),
+        side)]);
     ideaExtras(main, idea, ctx, reload);  // <gw-rueckmeldungen>
   }
 
@@ -2380,18 +2532,39 @@
       main.insertBefore(box, main.children[1]);
       label.focus();
     };
-    clear(main).append(
-      header(T('Builds'), T('Die letzten ') + keep + T(' Builds stehen zum Herunterladen bereit.'), starterButton(starter, reload), (isAdmin() || trPerm('builds')) ? btn(T('Build eintragen'), () => editBuild(null)) : null),
-      h('div', { class: 'note', style: 'margin-bottom:16px' }, h('b', {}, T('So startest du das Spiel: ')), T('Zip herunterladen, ganz entpacken und das Spiel mit der Startdatei im entpackten Ordner starten. Hinweise zum Spiel stehen in der Beschreibung des Builds.')),
-      builds.length ? moreList(builds.map((b, i) => [b, i]), ([b, i]) => h('div', { class: 'card' + (i ? ' flat' : '') },
-        h('div', { class: 'row' },
-          h('div', { class: 'grow' }, h('h3', { style: 'font-size:20px' }, b.label, i === 0 ? [' ', badge(T('Aktuell'), 'hot')] : null),
-            h('div', { class: 'muted small' }, fmtDate(b.created_at) + (b.commit_hash ? T(' · Stand ') + b.commit_hash : '') + (b.size ? ' · ' + fmtSize(b.size) : ''))),
-          b.downloadable ? h('a', { class: 'btn ' + (i === 0 ? 'primary' : ''), href: 'api/builds/' + b.id + '/download' }, T('Herunterladen')) : badge(b.file ? T('Nicht mehr verfügbar') : T('Ohne Datei')),
-          h('a', { class: 'btn', href: '#/bugs/neu' }, T('Bug melden')),
-          (isAdmin() || trPerm('builds')) ? btn(T('Bearbeiten'), () => editBuild(b)) : null),
-        b.notes ? h('div', { style: 'margin-top:12px' }, clip(rich(b.notes), i ? 130 : 420)) : null), 5, 'stack', T('Ältere Builds anzeigen'))
-        : h('div', { class: 'empty' }, T('Es ist noch kein Build eingetragen.')));
+    const mayEdit = isAdmin() || trPerm('builds');
+    const [top, ...rest] = builds;
+    const meta = (b) => [
+      h('span', { class: 'bchip' }, icon('clock'), fmtDate(b.created_at)),
+      b.commit_hash ? h('span', { class: 'bchip mono', title: T('Stand (Commit)') }, icon('git'), b.commit_hash.slice(0, 10)) : null,
+      b.size ? h('span', { class: 'bchip' }, icon('disk'), fmtSize(b.size)) : null];
+    const dl = (b, primary) => (b.downloadable ? h('a', { class: 'btn ibtn ' + (primary ? 'primary' : ''), href: 'api/builds/' + b.id + '/download' }, icon('dl'), h('span', {}, T('Herunterladen')))
+      : h('span', { class: 'bgone' }, b.file ? T('Nicht mehr verfügbar') : T('Ohne Datei')));
+    const st = starter && starter.exe ? starter : null;
+    const setup = isAdmin() ? starterButton(starter, reload) : null;
+    add(clear(main), [
+      header(T('Builds'), T('Spielbare Pakete von ') + brand.name + T('. Die letzten ') + keep + T(' Builds stehen zum Herunterladen bereit.'),
+        setup ? setup[1] : null, mayEdit ? iconBtn('box', T('Build eintragen'), () => editBuild(null)) : null),
+      top ? h('div', { class: 'bhero' },
+        h('div', { class: 'bhero-main' },
+          h('div', { class: 'bhero-k' }, h('span', { class: 'bpill' }, T('Aktueller Build')), meta(top)),
+          h('h2', {}, top.label),
+          top.notes ? h('div', { class: 'bhero-notes' }, clip(rich(top.notes), 240)) : h('p', { class: 'muted' }, T('Keine Hinweise zu diesem Build.')),
+          h('div', { class: 'bhero-a' },
+            st ? h('a', { class: 'btn ibtn primary', href: st.page_url, download: st.file, title: st.file + (st.version ? ' · ' + T('Version ') + st.version : '') }, icon('dl'), h('span', {}, T('Starter herunterladen'))) : null,
+            dl(top, !st), can('test') ? iconLink('flask', T('Testplan'), '#/test/' + top.id) : null, can('bugs') ? iconLink('bug', T('Bug melden'), '#/bugs/neu') : null,
+            mayEdit ? iconBtn('pen', T('Bearbeiten'), () => editBuild(top), 'ghost') : null),
+          st ? h('p', { class: 'muted small', style: 'margin-top:10px' }, T('Der Starter wird einmal installiert und hält das Spiel danach selbst aktuell. Bei einem neuen Build lädt er nur, was sich geändert hat, statt jedes Mal das ganze Zip.')) : null),
+        h('ol', { class: 'bsteps' },
+          h('li', {}, h('b', {}, T('Herunterladen')), h('span', {}, st ? T('Den Starter oder das Zip des aktuellen Builds laden.') : T('Das Zip des aktuellen Builds laden.'))),
+          h('li', {}, h('b', {}, T('Ganz entpacken')), h('span', {}, T('Dann das Spiel mit der Startdatei im entpackten Ordner starten. Hinweise stehen in der Beschreibung des Builds.'))),
+          h('li', {}, h('b', {}, T('Firewall erlauben')), h('span', {}, T('Beim ersten Start Zugriff erlauben, sonst klappt der Mehrspieler nicht.'))))) : h('div', { class: 'empty' }, T('Es ist noch kein Build eingetragen.')),
+      rest.length ? h('h3', { class: 'bsub' }, T('Frühere Builds')) : null,
+      rest.length ? moreList(rest, (b) => h('div', { class: 'brow' + (b.downloadable ? '' : ' gone') },
+        h('span', { class: 'brow-ic' }, icon('box')),
+        h('div', { class: 'brow-t' }, h('b', {}, b.label), h('div', { class: 'brow-m' }, meta(b)), b.notes ? h('details', { class: 'brow-n' }, h('summary', {}, T('Hinweise')), clip(rich(b.notes), 130)) : null),
+        h('div', { class: 'brow-a' }, dl(b, false),
+          mayEdit ? h('button', { type: 'button', class: 'ibtn ghost only', title: T('Bearbeiten'), 'aria-label': T('Bearbeiten'), onclick: () => editBuild(b) }, icon('pen')) : null)), 6, 'blist', T('Ältere Builds anzeigen')) : null]);
   }
 
   // ------------------------------------------------------------ Changelog und Übergaben (schreibt meist Claude)
@@ -2430,7 +2603,7 @@
     };
     if (parts[0] === 'neu') { if (isAdmin()) edit(null); else back(); return; }
     // Leistungsheft: Kapitel links zum Durchklicken wie im Weltdossier, rechts nur das gewählte Kapitel.
-    if (page === 'leistungsheft' && (!parts[0] || parts[0] === 'k')) {
+    if (page === 'leistungsheft' && (!parts[0] || parts[0] === 'k' || parts[0] === 'ref')) {
       const { notes } = await api('GET', 'notes?kind=' + cfg.kind);
       const n = notes[0];
       if (!n) { clear(main).append(header(cfg.title, cfg.sub, isAdmin() ? btn(cfg.add, () => go('#/' + page + '/neu'), 'primary') : null), h('div', { class: 'empty' }, cfg.empty)); return; }
@@ -2441,7 +2614,28 @@
         if (t != null || !chapters.length) chapters.push({ title: t != null ? t : T('Einleitung'), blocks: [] });
         chapters[chapters.length - 1].blocks.push(b);
       }
-      const cur = Math.max(0, Math.min(chapters.length - 1, Number(parts[1]) || 0));
+      let cur = Math.max(0, Math.min(chapters.length - 1, Number(parts[1]) || 0));
+      // Sprung aus einem Vermerk («Schritt 4 – …», «Paket 62», «G7»): Kapitel und Abschnitt dazu suchen.
+      let jump = -1, refText = '';
+      if (parts[0] === 'ref') {
+        try { refText = decodeURIComponent(parts.slice(1).join('/')); } catch (e) { refText = parts.slice(1).join('/'); }
+        const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const tests = [];
+        const st = /(?:Schritt|Step)\s+(\d+)/i.exec(refText);
+        if (st) tests.push(new RegExp('^#{2,4}\\s+(?:Schritt|Step)\\s+' + st[1] + '(?!\\d)', 'i'));
+        for (const m of refText.matchAll(/(?:Paket|Package)\s+(\d+)/gi)) tests.push(new RegExp('^#{2,4}\\s.*(?:Paket|Package)\\s+' + m[1] + '(?!\\d)', 'i'));
+        const g = /\b(G\d+)\b/.exec(refText);
+        if (g) tests.push(new RegExp('^#{2,4}\\s.*\\b' + g[1] + '\\b'), new RegExp('^\\s*[-*]?\\s*\\**' + g[1] + '\\b'));
+        if (g || /Grundsatz|Grundsätze|Principle/i.test(refText)) tests.push(/^#{2,3}\s.*(Grundsatz|Grundsätze|Principle)/i);
+        const words = refText.replace(/^[^A-Za-zÀ-ÿ0-9]+/, '').split(/\s+[–-]\s+|·/)[0].trim();
+        if (words.length >= 4) tests.push(new RegExp('^#{2,4}\\s.*' + esc(words), 'i'));
+        cur = -1;
+        for (const re of tests) {
+          chapters.some((c, ci) => c.blocks.some((b, bi) => (re.test(b.split('\n')[0]) ? ((cur = ci), (jump = bi), true) : false)));
+          if (cur >= 0) break;
+        }
+        if (cur < 0) cur = 0;
+      }
       const ch = chapters[cur];
       const doc = docOf(ch.blocks);
       // Unterpunkte des Kapitels (### …) als Sprungmarken in der Leiste.
@@ -2460,6 +2654,11 @@
           isAdmin() ? btn(T('Bearbeiten'), () => go('#/' + page + '/' + n.id + '/bearbeiten')) : null),
         h('div', { class: 'story' }, side, h('div', { class: 'grow' }, h('div', { class: 'card flat' }, doc),
           h('div', { class: 'row chstep' }, step(cur - 1, '← ' + (chapters[cur - 1] || {}).title), step(cur + 1, (chapters[cur + 1] || {}).title + ' →')))));
+      if (parts[0] === 'ref') {
+        const node = jump >= 0 ? doc.children[jump] : null;
+        if (node) { node.classList.add('ref-hit'); setTimeout(() => node.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }
+        else toast(T('Zu «') + refText + T('» gibt es keinen eigenen Abschnitt – hier ist der Anfang des Leistungshefts.'));
+      }
       return;
     }
     if (parts[0]) {
@@ -3242,30 +3441,130 @@
       await run(async () => {
         const r = await api('POST', 'users/' + u.id + '/password', { password: pw });
         clear(result).append(credBox(T('Neues Passwort für ') + u.display_name + T(' ist gesetzt; bestehende Anmeldungen sind beendet.'), T('Benutzer: ') + u.username + T('\nPasswort: ') + (r.password || pw)));
-        window.scrollTo(0, 0);
+        result.scrollIntoView({ block: 'center', behavior: 'smooth' });
       }, T('Passwort gesetzt.'));
     };
+    // ---- Kontenliste: Suche und Filter oben, je Zeile ein Menü, Mehrfachauswahl mit Rückfrage vor dem Ausführen.
+    const tbl = { q: '', role: 'all', status: 'all', sel: new Set(), pending: null, list: users };
+    const isMe = (u) => u.id === state.user.id;
+    const nKonten = (n) => n + ' ' + (n === 1 ? T('Konto') : T('Konten'));
+    const showResult = (node) => { clear(result).append(node); result.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+    const resetLink = async (u) => {
+      await run(async () => {
+        const r = await api('POST', 'users/' + u.id + '/reset', {});
+        showResult(linkBox(r.token, T('Link zum Zurücksetzen des Passworts von ') + u.display_name + T(' (3 Tage gültig, einmalig):')));
+      });
+    };
+    const change = async (u, body, ok) => { if (await run(() => api('PATCH', 'users/' + u.id, body), ok)) refreshUsers(); };
+    const removeUser = async (u) => {
+      if (!confirm(u.display_name + T(': Konto endgültig löschen? Beiträge bleiben unter dem Namen stehen, Anmeldung und Schlüssel verschwinden.'))) return;
+      if (await run(() => api('DELETE', 'users/' + u.id), T('Konto gelöscht.'))) { tbl.sel.delete(u.id); await loadPeople(); refreshUsers(); }
+    };
+    const rowMenu = (u) => () => [
+      u.bot ? null : { label: T('Rolle & Rechte …'), hint: T('Admin, Teamrollen, Seiten, Profil'), run: () => trUserEditor(u, result, refreshUsers) },
+      { label: T('Profil ansehen'), run: () => pfShow(u) },
+      { label: T('Passwort setzen …'), sep: true, run: setPassword(u) },
+      { label: T('Passwort-Link erzeugen'), hint: T('Die Person wählt selbst ein neues'), run: () => resetLink(u) },
+      { label: u.disabled ? T('Entsperren') : T('Sperren'), hint: u.disabled ? T('Anmelden wieder erlauben') : T('Anmelden verbieten, Konto bleibt'), sep: true,
+        run: () => change(u, { disabled: !u.disabled }, u.disabled ? T('Entsperrt.') : T('Gesperrt.')) },
+      u.bot ? null : { label: T('Konto löschen …'), danger: true, run: () => removeUser(u) }];
+    // Was eine Sammelaktion wirklich täte: wen sie trifft und wen sie auslässt – mit Grund, bevor sie läuft.
+    function plan(kind, picked, value) {
+      const applies = [], skips = new Map();
+      const skip = (u, why) => { if (!skips.has(why)) skips.set(why, []); skips.get(why).push(u); };
+      for (const u of picked) {
+        if (isMe(u)) skip(u, T('das eigene Konto lässt sich hier nicht ändern'));
+        else if (kind === 'delete' && u.bot) skip(u, T('gehört zum Portal'));
+        else if (kind === 'role' && u.role === value) skip(u, T('ist schon ') + ROLES[value]);
+        else if (kind === 'disabled' && !!u.disabled === value) skip(u, value ? T('ist schon gesperrt') : T('ist nicht gesperrt'));
+        else applies.push(u);
+      }
+      return { kind, value, applies, skips };
+    }
+    const planTitle = (p) => p.kind === 'delete' ? nKonten(p.applies.length) + T(' löschen')
+      : p.kind === 'role' ? nKonten(p.applies.length) + T(' zu ') + ROLES[p.value] + T(' machen')
+      : nKonten(p.applies.length) + (p.value ? T(' sperren') : T(' entsperren'));
+    async function runPlan(p) {
+      let done = 0, failed = '';
+      for (const u of p.applies) {
+        try {
+          if (p.kind === 'delete') await api('DELETE', 'users/' + u.id);
+          else await api('PATCH', 'users/' + u.id, p.kind === 'role' ? { role: p.value } : { disabled: p.value });
+          done++;
+        } catch (e) { failed = u.display_name + ': ' + e.message; break; }
+      }
+      if (failed) toast(done + T(' erledigt, dann Abbruch bei ') + failed, true); else toast(nKonten(done) + (p.kind === 'delete' ? T(' gelöscht.') : T(' geändert.')));
+      tbl.sel.clear(); tbl.pending = null;
+      if (p.kind === 'delete') await loadPeople();
+      refreshUsers();
+    }
     function accountsTable(list) {
       list = trFiltered(list);  // <gw-teamrollen:filter>
-      return h('table', { class: 'list' }, h('tr', {}, h('th', {}, T('Name')), h('th', {}, T('Benutzer')), h('th', {}, T('Rolle im Team')), h('th', {}, T('Zuletzt da')), h('th', {}, '')),
-        list.map((u) => h('tr', {},
-          h('td', {}, h('span', { class: 'byline' }, ava(people.byId.get(u.id) || u, 26), h('button', { type: 'button', class: 'pf-name', onclick: () => pfShow(u) }, h('b', {}, u.display_name))), u.disabled ? [' ', badge(T('Gesperrt'), 'bad')] : null),
-          h('td', { class: 'muted' }, u.username),
-          h('td', {}, r3RoleCell(u)),  // <gw-runde3:col> Admin-Abzeichen und Teamrollen in einer Spalte
-          h('td', { class: 'small' }, seenTag(people.byId.get(u.id) || u)),
-          h('td', {}, u.id === state.user.id ? h('span', { class: 'muted small' }, T('Das bist du')) : h('div', { class: 'row' },
-            btn(u.disabled ? T('Entsperren') : T('Sperren'), patch(u, { disabled: !u.disabled }, u.disabled ? T('Entsperrt.') : T('Gesperrt.')), u.disabled ? '' : 'danger'),
-            u.bot ? null : btn(T('Rolle & Rechte'), () => trUserEditor(u, result, reload), 'primary'),  // <gw-runde3:edit> auch für Admins (Admin abwählen)
-            // <gw-teamrollen:sbgone> Storybauer steht jetzt im Rechte-Dialog
-            u.bot ? null : btn(T('Konto löschen'), async () => { if (confirm(u.display_name + T(': Konto endgültig löschen? Beiträge bleiben unter dem Namen stehen, Anmeldung und Schlüssel verschwinden.')) && await run(() => api('DELETE', 'users/' + u.id), T('Konto gelöscht.'))) reload(); }, 'danger'),
-            btn(T('Passwort setzen'), setPassword(u)),
-            btn(T('Passwort-Link'), async () => {
-              await run(async () => {
-                const r = await api('POST', 'users/' + u.id + '/reset', {});
-                clear(result).append(linkBox(r.token, T('Link zum Zurücksetzen des Passworts von ') + u.display_name + T(' (3 Tage gültig, einmalig):')));
-                window.scrollTo(0, 0);
-              });
-            }, 'ghost'))))));
+      tbl.list = list;
+      for (const id of [...tbl.sel]) if (!list.some((u) => u.id === id)) tbl.sel.delete(id);
+      const search = h('input', { type: 'search', class: 'mt-search', placeholder: T('Name oder Benutzername suchen'), value: tbl.q, 'aria-label': T('Konten durchsuchen') });
+      const roleBtn = h('button', { type: 'button', class: 'mt-filter' });
+      const statusBtn = h('button', { type: 'button', class: 'mt-filter' });
+      const ROLE_F = [['all', T('Jede Rolle')], ['admin', ROLES.admin], ['member', ROLES.member]];
+      const STATUS_F = [['all', T('Jeder Status')], ['active', T('Aktiv')], ['disabled', T('Gesperrt')], ['never', T('Noch nie angemeldet')]];
+      const bulk = h('div', {}), rowsBox = h('div', { class: 'mt-rows' }), all = h('input', { type: 'checkbox', 'aria-label': T('Alle angezeigten auswählen') });
+      const count = h('span', { class: 'mt-count' });
+      const visible = () => {
+        const q = tbl.q.trim().toLowerCase();
+        return tbl.list.filter((u) => (tbl.role === 'all' || u.role === tbl.role)
+          && (tbl.status === 'all' || (tbl.status === 'disabled' ? !!u.disabled : tbl.status === 'never' ? !u.last_seen : !u.disabled))
+          && (!q || (u.display_name || '').toLowerCase().includes(q) || (u.username || '').toLowerCase().includes(q)));
+      };
+      const filterItems = (opts, key) => () => opts.map(([v, label]) => ({ label, checked: tbl[key] === v, run: () => { tbl[key] = v; tbl.pending = null; draw(); } }));
+      popMenu(roleBtn, filterItems(ROLE_F, 'role'), 'start'); popMenu(statusBtn, filterItems(STATUS_F, 'status'), 'start');
+      function draw() {
+        const vis = visible(), picked = vis.filter((u) => tbl.sel.has(u.id));
+        add(clear(roleBtn), [tbl.role === 'all' ? T('Rolle') : ROLES[tbl.role], h('span', { class: 'mt-caret' }, '▾')]); roleBtn.classList.toggle('on', tbl.role !== 'all');
+        add(clear(statusBtn), [tbl.status === 'all' ? T('Status') : STATUS_F.find((x) => x[0] === tbl.status)[1], h('span', { class: 'mt-caret' }, '▾')]); statusBtn.classList.toggle('on', tbl.status !== 'all');
+        count.textContent = vis.length === tbl.list.length ? nKonten(vis.length) : vis.length + T(' von ') + tbl.list.length;
+        all.checked = vis.length > 0 && picked.length === vis.length; all.indeterminate = picked.length > 0 && picked.length < vis.length; all.disabled = !vis.length;
+        clear(bulk);
+        if (picked.length) {
+          const roleMenu = popMenu(h('button', { type: 'button', class: 'mt-bbtn' }, T('Rolle ändern') + ' ', h('span', { class: 'mt-caret' }, '▾')),
+            () => ['admin', 'member'].map((r) => ({ label: T('Zu ') + ROLES[r] + T(' machen'), run: () => { tbl.pending = plan('role', visible().filter((u) => tbl.sel.has(u.id)), r); draw(); } })), 'start');
+          const p = tbl.pending;
+          bulk.append(h('div', { class: 'mt-bulk' },
+            h('div', { class: 'mt-bulkrow' }, h('b', {}, picked.length + T(' ausgewählt')), roleMenu,
+              h('button', { type: 'button', class: 'mt-bbtn', onclick: () => { tbl.pending = plan('disabled', picked, true); draw(); } }, T('Sperren')),
+              h('button', { type: 'button', class: 'mt-bbtn', onclick: () => { tbl.pending = plan('disabled', picked, false); draw(); } }, T('Entsperren')),
+              h('button', { type: 'button', class: 'mt-bbtn danger', onclick: () => { tbl.pending = plan('delete', picked); draw(); } }, T('Löschen')),
+              h('button', { type: 'button', class: 'mt-bbtn quiet', onclick: () => { tbl.sel.clear(); tbl.pending = null; draw(); } }, T('× Auswahl aufheben'))),
+            p ? h('div', { class: 'mt-confirm' },
+              h('div', { class: 'mt-ctext' }, h('b', {}, planTitle(p)),
+                p.kind === 'delete' && p.applies.length ? h('small', {}, T('Die Beiträge der Personen bleiben unter ihrem Namen stehen. Das lässt sich nicht rückgängig machen.')) : null,
+                p.skips.size ? h('small', {}, T('Ausgelassen: ') + [...p.skips].map(([why, who]) => (who.length === 1 ? who[0].display_name : nKonten(who.length)) + ' – ' + why).join('; ')) : null),
+              h('div', { class: 'mt-cbtns' }, h('button', { type: 'button', class: 'mt-bbtn quiet', onclick: () => { tbl.pending = null; draw(); } }, T('Abbrechen')),
+                h('button', { type: 'button', class: 'mt-go' + (p.kind === 'delete' ? ' danger' : ''), disabled: !p.applies.length, onclick: () => runPlan(p) },
+                  !p.applies.length ? T('Nichts zu tun') : (p.kind === 'delete' ? T('Löschen: ') : T('Anwenden auf ')) + p.applies.length))) : null));
+        }
+        add(clear(rowsBox), vis.length ? vis.map((u) => {
+          const box = h('input', { type: 'checkbox', checked: tbl.sel.has(u.id), 'aria-label': u.display_name + T(' auswählen'),
+            onchange: (e) => { if (e.target.checked) tbl.sel.add(u.id); else tbl.sel.delete(u.id); tbl.pending = null; draw(); } });
+          const who = people.byId.get(u.id) || u;
+          return h('div', { class: 'mt-row' + (tbl.sel.has(u.id) ? ' sel' : '') + (u.disabled ? ' off' : '') }, h('span', { class: 'mt-c-check' }, box),
+            h('div', { class: 'mt-c-who' }, ava(who, 32),
+              h('div', { class: 'mt-names' },
+                h('span', { class: 'mt-name' }, h('button', { type: 'button', class: 'pf-name', onclick: () => pfShow(u) }, h('b', {}, u.display_name)), isMe(u) ? h('span', { class: 'mt-tag' }, T('du')) : null, u.bot ? h('span', { class: 'mt-tag' }, T('KI')) : null),
+                h('span', { class: 'mt-sub' }, u.username))),
+            h('span', { class: 'mt-c-role' }, r3RoleCell(u)),  // <gw-runde3:col> Admin-Abzeichen und Teamrollen in einer Spalte
+            h('span', { class: 'mt-c-status' + (u.disabled ? ' bad' : '') }, u.disabled ? T('Gesperrt') : T('Aktiv')),
+            h('span', { class: 'mt-c-seen' }, u.disabled ? '–' : seenTag(who)),
+            h('span', { class: 'mt-c-menu' }, isMe(u) ? null : popMenu(h('button', { type: 'button', class: 'mt-dots', 'aria-label': T('Aktionen für ') + u.display_name, title: T('Aktionen') }, '⋯'), rowMenu(u))));
+        }) : [h('div', { class: 'mt-none' }, T('Niemand passt dazu. Suche oder Filter zurücksetzen, um alle zu sehen.'))]);
+      }
+      search.addEventListener('input', () => { tbl.q = search.value; tbl.pending = null; draw(); });
+      all.addEventListener('change', () => { const vis = visible(); if (all.checked) vis.forEach((u) => tbl.sel.add(u.id)); else vis.forEach((u) => tbl.sel.delete(u.id)); tbl.pending = null; draw(); });
+      draw();
+      return h('div', { class: 'mt' },
+        h('div', { class: 'mt-bar' }, search, roleBtn, statusBtn, count), bulk,
+        h('div', { class: 'mt-head' }, h('span', { class: 'mt-c-check' }, all), h('span', { class: 'mt-c-who' }, T('Person')), h('span', { class: 'mt-c-role' }, T('Rolle im Team')),
+          h('span', { class: 'mt-c-status' }, T('Status')), h('span', { class: 'mt-c-seen' }, T('Zuletzt da')), h('span', { class: 'mt-c-menu' })),
+        rowsBox);
     }
     usersCard.append(accountsTable(users));
     // Welche Seiten darf ein Mitarbeiter sehen? Öffnet die Auswahl oberhalb der Kontenliste.
@@ -3312,7 +3611,7 @@
               btn(T('Einladung per Mail senden'), () => invite(true), 'primary'),
               btn(T('Nur Link erzeugen'), () => invite(false))))),
         result,
-        h('div', { class: 'card flat' }, h('div', { class: 'tr-konhead' }, h('h2', {}, T('Konten')), trFilterSel(() => refreshUsers())), usersCard),  // <gw-teamrollen:filtersel>
+        h('div', { class: 'card flat mt-card' }, h('div', { class: 'tr-konhead' }, h('h2', {}, T('Konten')), trFilterSel(() => refreshUsers())), usersCard),  // <gw-teamrollen:filtersel>
         kzTeamHint(),  // <gw-kizugang:team> KI-Zugänge liegen jetzt unter Agenten › Anbindung
         h('div', { class: 'card flat' }, h('h2', {}, T('Einladungen')),
           invites.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, T('Erstellt')), h('th', {}, T('Rolle im Team')), h('th', {}, T('Für')), h('th', {}, T('Stand')), h('th', {}, '')),
@@ -3346,17 +3645,29 @@
         state.user = r.user; await loadPeople(); render();
       }, T('Bild gespeichert.'));
     });
-    clear(main).append(header(T('Konto'), T('Angemeldet als ') + state.user.username + ' (' + (ROLES[state.user.role] || state.user.role) + ')', btn(T('Abmelden'), logout)),
-      h('div', { class: 'card avatar-card' }, ava(state.user, 72),
-        h('div', { class: 'stack' }, h('h2', {}, T('Profilbild')), h('p', { class: 'muted small' }, T('Erscheint bei deinen Bugs, Ideen, Kommentaren und im Team. Das Bild wird quadratisch zugeschnitten.')),
-          h('div', { class: 'row' }, fileIn, btn(state.user.avatar ? T('Anderes Bild wählen') : T('Bild wählen'), () => fileIn.click(), 'primary'),
-            state.user.avatar ? btn(T('Entfernen'), async () => { await run(async () => { const r = await api('DELETE', 'me/avatar'); state.user = r.user; await loadPeople(); render(); }, T('Bild entfernt.')); }, 'ghost') : null))),
-      pfAccountCards(), h('div', { class: 'grid g2 pf-sec', style: 'margin-top:16px' },  // <gw-teamrollen:konto>
-        h('div', { class: 'card form' }, h('h2', {}, T('Passwort ändern')), field(T('Bisheriges Passwort'), old), field(T('Neues Passwort'), pw, T('Mindestens 8 Zeichen')), field(T('Neues Passwort wiederholen'), pw2),
-          h('div', {}, btn(T('Passwort ändern'), async () => {
-            if (pw.value !== pw2.value) { toast(T('Die beiden neuen Passwörter sind nicht gleich.'), true); return; }
-            if (await run(() => api('POST', 'password', { old: old.value, new: pw.value }), T('Passwort geändert.'))) { old.value = pw.value = pw2.value = ''; }
-          }, 'primary')))));
+    const u = state.user;
+    const pwBox = h('div', { class: 'acc-pw', hidden: true }, field(T('Bisheriges Passwort'), old), h('div', { class: 'acc-2' }, field(T('Neues Passwort'), pw, T('Mindestens 8 Zeichen')), field(T('Neues Passwort wiederholen'), pw2)),
+      h('div', { class: 'row' }, btn(T('Passwort ändern'), async () => {
+        if (pw.value !== pw2.value) { toast(T('Die beiden neuen Passwörter sind nicht gleich.'), true); return; }
+        if (await run(() => api('POST', 'password', { old: old.value, new: pw.value }), T('Passwort geändert.'))) { old.value = pw.value = pw2.value = ''; pwBox.hidden = true; }
+      }, 'primary'), btn(T('Abbrechen'), () => { pwBox.hidden = true; }, 'ghost')));
+    const row = (ic, title, sub2, ctl) => h('div', { class: 'acc-row' }, h('span', { class: 'acc-ic' }, icon(ic)), h('div', { class: 'acc-t' }, h('b', {}, title), sub2 ? h('small', {}, sub2) : null), h('div', { class: 'acc-c' }, ctl));
+    clear(main).append(
+      header(T('Konto'), T('Dein Profil und deine Zugangsdaten.')),
+      h('div', { class: 'acc' },
+        h('div', { class: 'card flat acc-hero' }, fileIn,
+          h('button', { type: 'button', class: 'acc-ava', title: T('Profilbild ändern'), 'aria-label': T('Profilbild ändern'), onclick: () => fileIn.click() }, ava(u, 88), h('span', { class: 'acc-cam' }, icon('camera'))),
+          h('div', { class: 'acc-who' }, h('h2', {}, u.display_name), h('div', { class: 'acc-sub' }, h('span', { class: 'mono' }, '@' + u.username), badge(ROLES[u.role] || u.role, u.role === 'admin' ? 'hot' : 'cy')),
+            h('small', { class: 'muted' }, T('Erscheint bei deinen Bugs, Ideen, Kommentaren und im Team. Das Bild wird quadratisch zugeschnitten.'))),
+          h('div', { class: 'acc-hero-a' }, iconBtn('camera', u.avatar ? T('Anderes Bild wählen') : T('Bild wählen'), () => fileIn.click()),
+            u.avatar ? iconBtn('trash', T('Entfernen'), async () => { await run(async () => { const r = await api('DELETE', 'me/avatar'); state.user = r.user; await loadPeople(); render(); }, T('Bild entfernt.')); }, 'ghost') : null)),
+        h('div', { class: 'card flat acc-list' },
+          h('h3', { class: 'acc-h' }, T('Anmeldung')),
+          row('hash', T('Benutzername'), T('Damit meldest du dich an.'), h('span', { class: 'mono muted' }, u.username)),
+          row('key', T('Passwort'), T('Mindestens 8 Zeichen'), btn(T('Ändern'), () => { pwBox.hidden = !pwBox.hidden; if (!pwBox.hidden) old.focus(); })),
+          pwBox,
+          row('out', T('Abmelden'), T('Beendet die Sitzung in diesem Browser.'), iconBtn('out', T('Abmelden'), logout, 'danger')))),
+      pfAccountCards());  // <gw-teamrollen:konto> Profil (Anzeigename, Angaben) und Kontakt
   }
 
   // ------------------------------------------------------------ Cockpit: Projektstand auf einen Blick
@@ -3398,7 +3709,7 @@
     const max = Math.max(1, ...items.map((i) => i.n));
     const f = fmt || nf;
     return h('div', { class: 'hbars' }, items.map((i) => tip(h('div', { class: 'hb' },
-      h('span', { class: 'hb-k' }, i.label || i.k, i.sub ? h('small', {}, i.sub) : null),
+      h('span', { class: 'hb-k' }, i.icon ? h('span', { class: 'kiname' }, i.icon, i.label || i.k) : i.label || i.k, i.sub ? h('small', {}, i.sub) : null),
       h('span', { class: 'hb-track' }, h('span', { class: 'hb-fill', style: 'width:' + Math.max(1.5, (i.n / max) * 100) + '%' })),
       h('span', { class: 'hb-v' }, f(i.n))), (i.label || i.k) + ': ' + f(i.n) + (i.sub ? ' · ' + i.sub : ''))));
   }
@@ -3816,16 +4127,18 @@
     const newKind = select([['skala', T('Skala 1–5')], ['text', T('Freitext')]], 'skala');
     clear(main).append(
       header(T('Testplan'), T('Prüfliste und kurze Umfrage zu einem Build. Jeder hakt für sich ab.'),
-        select(d.builds.map((b) => [b.id, b.label]), bid, { onchange: (e) => go('#/test/' + e.target.value) })),
+        h('div', { class: 'seg buildseg', role: 'group', 'aria-label': T('Build') }, lastBuilds(d.builds, bid).map((b) => h('a', { href: '#/test/' + b.id, class: 'segbtn' + (b.id === bid ? ' on' : ''), 'aria-current': b.id === bid ? 'page' : null }, icon('box'), b.label))),
+        d.builds.length > 3 ? select(d.builds.map((b) => [b.id, b.label]), bid, { onchange: (e) => go('#/test/' + e.target.value), 'aria-label': T('Ältere Builds') }) : null),
       h('div', { class: 'stack' },
         h('div', { class: 'card' }, h('h2', {}, T('Prüfliste – ') + d.build.label),
           h('p', { class: 'muted small' }, total ? T('Du hast ') + done + T(' von ') + total + T(' Punkten geprüft · ') + d.testers + (d.testers === 1 ? T(' Person hat') : T(' Personen haben')) + T(' diesen Build getestet.') : T('Noch keine Prüfpunkte.') + (isAdmin() ? T(' Lege unten welche an.') : '')),
           total ? h('div', { class: 'proj-bar', style: 'margin:8px 0 14px' }, h('i', { style: 'width:' + (total ? (done / total) * 100 : 0) + '%' })) : null,
           h('ul', { class: 'tp' }, d.items.map((it) => h('li', { class: (it.active ? '' : 'off ') + (it.mine ? it.mine.result : '') },
+            h('span', { class: 'tp-dot' }, icon(it.mine && it.mine.result === 'fehler' ? 'alert' : 'check')),
             h('div', { class: 'tp-t' }, h('b', {}, T(it.title)), it.body ? h('small', {}, it.body) : null,
               it.notes.length ? h('div', { class: 'tp-n' }, it.notes.map((n) => h('span', {}, h('b', {}, n.name + ': '), n.note || T('Fehler'), ' '))) : null),
-            h('span', { class: 'tp-c' }, h('span', { class: 'ok' }, '✓ ' + it.ok), h('span', { class: 'bad' }, '✗ ' + it.fail)),
-            write && it.active ? h('span', { class: 'seg' }, btn(T('In Ordnung'), () => setRes(it, 'ok'), it.mine && it.mine.result === 'ok' ? 'on' : ''), btn(T('Fehler'), () => setRes(it, 'fehler'), it.mine && it.mine.result === 'fehler' ? 'on' : '')) : null,
+            h('span', { class: 'tp-c' }, h('span', { class: 'ok', title: T('In Ordnung') }, icon('check'), it.ok), h('span', { class: 'bad', title: T('Fehler') }, icon('alert'), it.fail)),
+            write && it.active ? h('span', { class: 'seg' }, btn([icon('check'), T('In Ordnung')], () => setRes(it, 'ok'), 'tp-ok' + (it.mine && it.mine.result === 'ok' ? ' on' : '')), btn([icon('alert'), T('Fehler')], () => setRes(it, 'fehler'), 'tp-bad' + (it.mine && it.mine.result === 'fehler' ? ' on' : ''))) : null,
             it.mine && it.mine.result === 'fehler' ? h('a', { class: 'btn small', href: '#/bugs/neu' }, T('Bug melden')) : null,
             isAdmin() ? btn(it.active ? T('Ausblenden') : T('Einblenden'), async () => { if (await run(() => api('PATCH', 'playtest/items/' + it.id, { active: !it.active }))) reload(); }, 'ghost small') : null))),
           isAdmin() ? h('form', { class: 'row', style: 'margin-top:12px', onsubmit: async (e) => { e.preventDefault(); if (await run(() => api('POST', 'playtest/items', { title: newTitle.value, body: newBody.value }), T('Prüfpunkt angelegt.'))) reload(); } },
@@ -3845,16 +4158,22 @@
   }
 
   // Das Spiel öffnet diese Seite mit einem Einmal-Code; nach der Bestätigung holt es sich seinen Schlüssel ab.
+  // Das Spiel (oder der Starter: #/verbinden/<code>/starter) öffnet diese Seite mit einem Einmal-Code; nach der Bestätigung holt es sich seinen Schlüssel ab.
   async function linkGameView(main, parts) {
     const code = parts[0] || '';
+    const st = parts[1] === 'starter';  // der Starter bekommt einen eigenen, beschränkten Schlüssel
     const box = h('div', { class: 'card stack', style: 'max-width:560px' },
-      h('h2', {}, T('Spiel mit dem Portal verbinden')),
-      h('p', {}, brand.name + T(' möchte Meldungen in deinem Namen ('), h('b', {}, state.user.display_name), T(') ans Portal schicken: Bugs mit Bildschirmfoto und Protokoll per F8, Abstürze und anonyme Partiezahlen.')),
-      h('p', { class: 'muted small' }, T('Bestätige nur, wenn du gerade selbst im Spiel auf «Mit Portal verbinden» gedrückt hast.')),
+      h('h2', {}, st ? T('Starter mit dem Portal verbinden') : T('Spiel mit dem Portal verbinden')),
+      st ? h('p', {}, T('Der Starter von ') + brand.name + T(' möchte in deinem Namen ('), h('b', {}, state.user.display_name), T(') nachsehen, welcher Build der neuste ist, und ihn herunterladen.'))
+        : h('p', {}, brand.name + T(' möchte Meldungen in deinem Namen ('), h('b', {}, state.user.display_name), T(') ans Portal schicken: Bugs mit Bildschirmfoto und Protokoll per F8, Abstürze und anonyme Partiezahlen.')),
+      h('p', { class: 'muted small' }, st ? T('Bestätige nur, wenn du gerade selbst im Starter auf «Mit Portal verbinden» gedrückt hast.') : T('Bestätige nur, wenn du gerade selbst im Spiel auf «Mit Portal verbinden» gedrückt hast.')),
       /^[0-9a-fA-F]{24,64}$/.test(code)
-        ? btn(T('Verbinden'), async () => { if (await run(() => api('POST', 'game/link', { code }))) add(clear(box), [h('h2', {}, T('Verbunden')), h('p', {}, T('Du kannst dieses Fenster schliessen und ins Spiel zurückkehren. Mit F8 meldest du dort einen Bug.'))]); }, 'primary')
-        : h('div', { class: 'error' }, T('Der Verbindungscode fehlt oder ist ungültig. Bitte im Spiel neu auf «Mit Portal verbinden» drücken.')));
-    clear(main).append(header(T('Spiel verbinden'), null), box);
+        ? btn(T('Verbinden'), async () => {
+          if (await run(() => api('POST', 'game/link', st ? { code, app: 'starter' } : { code }))) add(clear(box), [h('h2', {}, T('Verbunden')),
+            h('p', {}, st ? T('Du kannst dieses Fenster schliessen. Der Starter holt jetzt den neusten Build.') : T('Du kannst dieses Fenster schliessen und ins Spiel zurückkehren. Mit F8 meldest du dort einen Bug.'))]);
+        }, 'primary')
+        : h('div', { class: 'error' }, st ? T('Der Verbindungscode fehlt oder ist ungültig. Bitte im Starter neu auf «Mit Portal verbinden» drücken.') : T('Der Verbindungscode fehlt oder ist ungültig. Bitte im Spiel neu auf «Mit Portal verbinden» drücken.')));
+    clear(main).append(header(st ? T('Starter verbinden') : T('Spiel verbinden'), null), box);
   }
 
   async function matchesCard(main) {
@@ -3877,76 +4196,164 @@
   // Bereich einer Aufgabe: der Teil der Gruppe vor dem Gedankenstrich («Story – Konzern» gehört zu «Story»).
   const areaOf = (t) => (t.grp || T('Allgemein')).split(' – ')[0];
   const storyHintText = () => (bell.story === 1 ? T('1 Story-Aufgabe wartet auf dich') : bell.story + T(' Story-Aufgaben warten auf dich'));
+  let taskSel = 0;
+  const TASK_PLACE = { leistungsheft: T('Leistungsheft'), welt: T('Weltdossier'), story: T('Story-Entwurf'), changelog: T('Changelog'), assets: T('Assets'), cockpit: T('Cockpit'), builds: T('Builds') };
   async function tasksView(main, parts) {
     if (parts && parts[0]) { taskArea = parts[0] === 'story' ? T('Story') : ''; history.replaceState(null, '', '#/aufgaben'); }
     const tasks = taFilter(await api('GET', 'tasks'));  // <gw-teamrollen:tav>
     const reload = async () => { await tasksView(main); loadBell(); };
     const save = async (t, body, okText) => { if (await run(() => api('PATCH', 'tasks/' + t.id, body), okText)) await reload(); };
+    // Mehrfachwahl: bei Entscheiden und Fragen erlaubt, bei Prüfpunkten nicht; je Aufgabe übersteuerbar (multi 1 / 0, sonst automatisch).
+    const isMulti = (t) => t.multi === 1 || t.multi === true || (t.multi !== 0 && t.multi !== false && t.kind !== 'pruefen');
+    const picked = (t) => (t.answer || '').split('\n').filter((o) => o);
+    const opts = (t) => (Array.isArray(t.options) ? t.options : []);
+    const refPath = (r) => '#/' + (r.kind === 'bug' ? 'bugs/' : 'ideen/') + r.id;
+    const refName = (r) => (r.kind === 'bug' ? T('Bug ') : T('Idee ')) + r.id;
+    // Bilder zur Aufgabe: die mitgelieferten zuerst, dann die Bildschirmfotos der verknüpften Bugs und Ideen.
+    const picsOf = (t) => [
+      ...(Array.isArray(t.images) ? t.images : []).map((i) => (typeof i === 'string' ? { file: i } : i || {})).filter((i) => i.file)
+        .map((i) => ({ src: 'api/media/' + i.file, cap: i.caption || '', own: true })),
+      ...(Array.isArray(t.refs) ? t.refs : []).flatMap((r) => (r.images || []).map((id) => ({ src: 'api/files/' + id, cap: T('Aus ') + refName(r) + ': ' + r.title })))];
     const editForm = (t) => {
       const title = h('input', { value: t ? t.title : '', maxlength: 160 }), body = h('textarea', { value: t ? t.body : '', style: 'min-height:80px' });
       const grp = h('input', { value: t ? t.grp : '', maxlength: 60, placeholder: T('z. B. Spielregeln') }), link = h('input', { value: t ? t.link : '', placeholder: '#/bugs/56' });
       const kind = select(Object.entries(TASK_KIND).map(([k, v]) => [k, v[0]]), t ? t.kind : 'entscheid');
-      const opts = h('input', { value: t ? t.options.join(' | ') : '', placeholder: T('Ja | Nein | Später') });
+      const mv = !t || t.multi == null || t.multi < 0 ? 'auto' : t.multi ? 'ja' : 'nein';
+      const multi = select([['auto', T('Automatisch (bei Entscheid und Frage)')], ['ja', T('Ja, mehrere Antworten')], ['nein', T('Nein, nur eine Antwort')]], mv);
+      const optIn = h('input', { value: t ? opts(t).join(' | ') : '', placeholder: T('Ja | Nein | Später') });
       const asg = taPick(t);  // <gw-teamrollen:tapick>
       const box = h('div', { class: 'card stack task-edit' }, h('h2', {}, t ? T('Team-Aufgabe bearbeiten') : T('Neue Team-Aufgabe')),
-        field(T('Titel'), title), field(T('Beschreibung'), body), h('div', { class: 'grid g2' }, field(T('Gruppe'), grp), field(T('Art'), kind)),
-        asg.el, field(T('Auswahl'), opts, T('Mögliche Antworten, getrennt mit |. Leer lassen für eine freie Antwort.')), field(T('Link'), link, T('Seite im Portal (#/…) oder Adresse mit https://')),
+        field(T('Titel'), title, T('Steht «Bug 12» oder «Idee 7» im Titel, wird die Meldung samt ihren Bildern direkt angezeigt.')), field(T('Beschreibung'), body),
+        h('div', { class: 'grid g2' }, field(T('Gruppe'), grp), field(T('Art'), kind)),
+        asg.el,
+        h('div', { class: 'grid g2' }, field(T('Auswahl'), optIn, T('Mögliche Antworten, getrennt mit |. Leer lassen für eine freie Antwort.')), field(T('Mehrfachwahl'), multi)),
+        field(T('Link'), link, T('Seite im Portal (#/…) oder Adresse mit https://')),
         h('div', { class: 'row' }, btn(T('Speichern'), async () => {
-          const data = { title: title.value, body: body.value, grp: grp.value, kind: kind.value, link: link.value.trim(), options: opts.value.split('|').map((x) => x.trim()).filter(Boolean), ...asg.body() };
+          const data = { title: title.value, body: body.value, grp: grp.value, kind: kind.value, link: link.value.trim(), multi: multi.value === 'auto' ? null : multi.value === 'ja',
+            options: optIn.value.split('|').map((x) => x.trim()).filter(Boolean), ...asg.body() };
           if (await run(() => (t ? api('PATCH', 'tasks/' + t.id, data) : api('POST', 'tasks', data)), T('Gespeichert.'))) await reload();
         }, 'primary'), btn(T('Abbrechen'), () => box.remove(), 'ghost'),
         t ? btn(T('Löschen'), async () => { if (confirm(T('Team-Aufgabe «') + t.title + T('» löschen?')) && await run(() => api('DELETE', 'tasks/' + t.id))) await reload(); }, 'ghost danger') : null));
       return box;
     };
-    const card = (t) => {
-      const done = t.status === 'erledigt', [kindLabel, kindCls] = TASK_KIND[t.kind] || TASK_KIND.entscheid;
-      let choice = t.answer || '';
-      const note = h('textarea', { value: t.note || '', placeholder: t.options.length || t.kind === 'pruefen' ? T('Bemerkung (freiwillig)') : T('Deine Antwort'), class: 'task-note' });
-      const optBox = h('div', { class: 'task-opts' });
-      const drawOpts = () => add(clear(optBox), t.options.map((o) => btn(o, () => { choice = choice === o ? '' : o; drawOpts(); }, 'task-opt' + (choice === o ? ' on' : ''))));
-      drawOpts();
-      const check = h('input', { type: 'checkbox', checked: done, title: done ? T('Wieder öffnen') : T('Als erledigt abhaken'),
-        onchange: () => save(t, done ? { status: 'offen' } : { status: 'erledigt', answer: choice, note: note.value }, done ? T('Wieder offen.') : T('Erledigt.')) });
-      const holder = h('div', {});
-      return h('div', { class: 'card task' + (done ? ' done' : '') },
-        h('div', { class: 'task-head' }, h('label', { class: 'task-check' }, taMay(t) ? check : null), h('div', { class: 'task-title' }, h('b', {}, t.title),
-          h('div', { class: 'row task-meta' }, badge(kindLabel, kindCls), taBadge(t),
-            t.link ? h('a', { href: t.link, target: t.link.startsWith('#/') ? null : '_blank', rel: 'noopener', class: 'task-link' }, T('Öffnen →')) : null,
-            done && t.processed_at ? badge(T('✓ Von Claude übernommen'), 'good') : done ? badge(T('Wartet auf Claude'), '') : null)),
-          canWrite('aufgaben') ? btn('✎', () => { if (!holder.firstChild) holder.append(editForm(t)); }, 'ghost small') : null),
-        t.body ? h('div', { class: 'doc task-body' }, t.body.split(/\n[ \t]*\n+/).filter((b) => b.trim()).map((b) => renderBlock(b.trim()))) : null,
-        done
-          ? h('div', { class: 'task-answer' }, t.answer ? h('p', {}, h('b', {}, T('Entscheid: ')), t.answer) : null, t.note ? h('p', {}, h('b', {}, T('Bemerkung: ')), t.note) : null,
-            h('p', { class: 'muted small' }, T('Erledigt ') + fmtDate(t.done_at) + (t.done_name ? T(' von ') + t.done_name : '')))
-          : !taMay(t) ? null : [t.options.length ? optBox : null, note,
-            h('div', { class: 'row' }, btn(t.kind === 'pruefen' ? T('Geprüft, erledigt') : T('Entscheid speichern'), () => {
-              if (t.options.length && !choice && !note.value.trim()) return toast(T('Bitte eine Antwort wählen oder eine Bemerkung schreiben.'), true);
-              if (!t.options.length && t.kind !== 'pruefen' && !note.value.trim()) return toast(T('Bitte eine Antwort schreiben.'), true);
-              save(t, { status: 'erledigt', answer: choice, note: note.value }, T('Gespeichert. Die KI-Agenten sehen es beim nächsten Abruf.'));
-            }, 'primary'))],
-        holder);
-    };
+    const isDone = (t) => t.status === 'erledigt';
     const areas = [...new Set(tasks.map(areaOf))];
     if (taskArea && !areas.includes(taskArea)) taskArea = '';
     const inArea = tasks.filter((t) => !taskArea || areaOf(t) === taskArea);
-    const open = inArea.filter((t) => t.status !== 'erledigt'), done = inArea.filter((t) => t.status === 'erledigt');
-    const list = taskTab === 'offen' ? open : done.slice().sort((a, b) => (b.done_at || '').localeCompare(a.done_at || ''));
-    const openIn = (a) => tasks.filter((t) => t.status !== 'erledigt' && (!a || areaOf(t) === a)).length;
+    const open = inArea.filter((t) => !isDone(t)), done = inArea.filter(isDone);
+    const sorted = taskTab === 'offen' ? open : done.slice().sort((a, b) => (b.done_at || '').localeCompare(a.done_at || ''));
+    const openIn = (a) => tasks.filter((t) => !isDone(t) && (!a || areaOf(t) === a)).length;
     const groups = [];
-    for (const t of list) { const g = t.grp || T('Allgemein'); let e = groups.find((x) => x[0] === g); if (!e) groups.push(e = [g, []]); e[1].push(t); }
+    for (const t of sorted) { const g = t.grp || T('Allgemein'); let e = groups.find((x) => x[0] === g); if (!e) groups.push(e = [g, []]); e[1].push(t); }
+    const list = groups.flatMap((g) => g[1]);
+    if (!list.some((t) => t.id === taskSel)) taskSel = list.length ? list[0].id : 0;
+
+    const detail = h('section', { class: 'tk-detail' }), rowEls = new Map();
+    const pick = (id, jump) => {
+      taskSel = id;
+      rowEls.forEach((el, k) => el.classList.toggle('on', k === id));
+      drawDetail();
+      const el = rowEls.get(id);
+      if (el && !jump) el.scrollIntoView({ block: 'nearest' });
+      if (jump && window.matchMedia('(max-width: 900px)').matches) detail.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    };
+    const row = (t) => {
+      const kc = (TASK_KIND[t.kind] || TASK_KIND.entscheid)[1], kl = (TASK_KIND[t.kind] || TASK_KIND.entscheid)[0], pics = picsOf(t).length;
+      const who = t.assignee_name || (t.assignee_role_name ? T(t.assignee_role_name) : '');
+      const sub = [kl, who ? '→ ' + who : null, ...(t.refs || []).map(refName), pics ? pics + (pics === 1 ? T(' Bild') : T(' Bilder')) : null,
+        isDone(t) ? (t.processed_at ? T('übernommen') : T('wartet auf Claude')) : null].filter(Boolean).join(' · ');
+      const el = h('button', { type: 'button', class: 'tk-row' + (t.id === taskSel ? ' on' : '') + (t.mine ? ' mine' : ''), onclick: () => pick(t.id, true) },
+        h('span', { class: 'tk-dot ' + kc }), h('span', { class: 'tk-rtxt' }, h('b', {}, t.title), h('span', { class: 'tk-rsub' }, sub)));
+      rowEls.set(t.id, el);
+      return el;
+    };
+    function drawDetail() {
+      const t = list.find((x) => x.id === taskSel);
+      clear(detail);
+      if (!t) return;
+      const idx = list.indexOf(t), [kl, kc] = TASK_KIND[t.kind] || TASK_KIND.entscheid, multi = isMulti(t), pics = picsOf(t), o = opts(t), may = taMay(t);
+      const sel = new Set(picked(t).filter((x) => o.includes(x)));
+      const note = h('textarea', { value: t.note || '', class: 'tk-note', maxlength: 1200, placeholder: o.length || t.kind === 'pruefen' ? T('Bemerkung (freiwillig)') : T('Deine Antwort') });
+      const optBox = h('div', { class: 'tk-opts', role: multi ? 'group' : 'radiogroup' });
+      const drawOpts = () => add(clear(optBox), o.map((x) => h('button', { type: 'button', class: 'tk-opt' + (sel.has(x) ? ' on' : '') + (multi ? ' multi' : ''), 'aria-pressed': sel.has(x) ? 'true' : 'false', onclick: () => {
+        if (sel.has(x)) sel.delete(x); else { if (!multi) sel.clear(); sel.add(x); }
+        drawOpts();
+      } }, h('span', { class: 'tk-box' }, sel.has(x) ? icon('check') : null), h('span', { class: 'tk-otxt' }, x))));
+      drawOpts();
+      const step = (d) => list[(idx + d + list.length) % list.length].id;
+      const submit = async () => {
+        if (o.length && !sel.size && !note.value.trim()) return toast(T('Bitte eine Antwort wählen oder eine Bemerkung schreiben.'), true);
+        if (!o.length && t.kind !== 'pruefen' && !note.value.trim()) return toast(T('Bitte eine Antwort schreiben.'), true);
+        const body = { status: 'erledigt', answer: o.filter((x) => sel.has(x)).join('\n'), note: note.value };
+        if (await run(() => api('PATCH', 'tasks/' + t.id, body), T('Gespeichert. Die KI-Agenten sehen es beim nächsten Abruf.'))) { taskSel = list.length > 1 ? step(1) : 0; await reload(); }
+      };
+      const link = (t.link || '').replace(/^#\/ideas\//, '#/ideen/');
+      const refs = (t.refs || []).map((r) => h('a', { class: 'tk-ref', href: refPath(r) },
+        h('span', { class: 'tk-refico ' + r.kind }, icon(r.kind === 'bug' ? 'bug' : 'bulb')),
+        h('span', { class: 'tk-reftxt' }, h('b', {}, refName(r)), h('span', {}, r.title)),
+        badge((r.kind === 'bug' ? BUG_STATUS : IDEA_STATUS)[r.status] || r.status, ''), h('span', { class: 'tk-go' }, '→')));
+      if (link && !(t.refs || []).some((r) => link === refPath(r))) {
+        const seg = link.replace(/^#\//, '').split('/'), place = link.startsWith('#/') ? TASK_PLACE[seg[0]] : '';
+        const item = !link.startsWith('#/') ? '' : seg[0] === 'bugs' && seg[1] ? T('Bug ') + seg[1] : seg[0] === 'ideen' && seg[1] ? T('Idee ') + seg[1] : '';
+        refs.push(h('a', { class: 'tk-ref', href: link, target: link.startsWith('#/') ? null : '_blank', rel: 'noopener' },
+          h('span', { class: 'tk-refico' }, icon(link.startsWith('#/') ? 'book' : 'globe')),
+          h('span', { class: 'tk-reftxt' }, h('b', {}, item || place || T('Link')), h('span', {}, item ? T('Meldung öffnen') : place ? T('Die Stelle öffnen: ') + place : link)), h('span', { class: 'tk-go' }, '→')));
+      }
+      const holder = h('div', {}), chosen = picked(t);
+      // Mitgelieferte Bilder gross und unbeschnitten, Bildschirmfotos aus den Meldungen als Reihe kleiner Vorschauen.
+      const gal = (own) => {
+        const part = pics.filter((p) => !!p.own === own);
+        return part.length ? h('div', { class: 'tk-gal ' + (own ? 'own n' + Math.min(part.length, 3) : 'shots') }, part.map((p) =>
+          h('figure', { class: 'tk-pic', title: T('Vergrössern'), tabindex: '0', role: 'button',
+            onclick: () => showPics(pics, pics.indexOf(p)), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPics(pics, pics.indexOf(p)); } } },
+          h('img', { src: p.src, alt: p.cap, loading: 'lazy' }), p.cap && own ? h('figcaption', {}, p.cap) : null))) : null;
+      };
+      add(detail, [
+        h('div', { class: 'tk-top' }, badge(kl, kc), taBadge(t), h('span', { class: 'tk-grpname' }, t.grp || T('Allgemein')),
+          h('span', { class: 'tk-pos' }, (idx + 1) + T(' von ') + list.length),
+          list.length > 1 ? h('button', { type: 'button', class: 'tk-nav', title: T('Vorherige Aufgabe'), 'aria-label': T('Vorherige Aufgabe'), onclick: () => pick(step(-1)) }, icon('chevL')) : null,
+          list.length > 1 ? h('button', { type: 'button', class: 'tk-nav', title: T('Nächste Aufgabe'), 'aria-label': T('Nächste Aufgabe'), onclick: () => pick(step(1)) }, icon('chevR')) : null,
+          canWrite('aufgaben') ? h('button', { type: 'button', class: 'tk-nav', title: T('Team-Aufgabe bearbeiten'), 'aria-label': T('Team-Aufgabe bearbeiten'), onclick: () => { if (!holder.firstChild) holder.append(editForm(t)); } }, icon('pen')) : null),
+        h('h2', { class: 'tk-title' }, t.title),
+        refs.length ? h('div', { class: 'tk-refs' }, refs) : null,
+        t.body ? h('div', { class: 'doc tk-body' }, t.body.split(/\n[ \t]*\n+/).filter((b) => b.trim()).map((b) => renderBlock(b.trim()))) : null,
+        gal(true), gal(false),
+        isDone(t)
+          ? [h('div', { class: 'tk-answer' }, h('div', { class: 'tk-hint' }, T('Dein Entscheid')),
+            chosen.length ? h('div', { class: 'tk-chosen' }, chosen.map((x) => h('span', { class: 'tk-chip' }, icon('check'), h('span', {}, x)))) : null,
+            t.note ? h('p', {}, h('b', {}, chosen.length ? T('Bemerkung: ') : T('Antwort: ')), t.note) : chosen.length ? null : h('p', { class: 'muted' }, T('Abgehakt.')),
+            h('p', { class: 'muted small' }, T('Erledigt ') + fmtDate(t.done_at) + (t.done_name ? T(' von ') + t.done_name : '') + ' · ' + (t.processed_at ? T('von Claude übernommen') : T('wartet auf Claude')))),
+          may ? h('div', { class: 'row tk-actions' }, btn(T('Wieder öffnen'), () => save(t, { status: 'offen' }, T('Wieder offen.')), 'ghost')) : null]
+          : !may ? h('p', { class: 'muted small' }, T('Nur lesen: Diese Team-Aufgabe ist jemand anderem zugewiesen.'))
+          : [o.length ? h('div', {}, h('div', { class: 'tk-hint' }, multi ? T('Deine Antwort · mehrere möglich') : T('Deine Antwort · eine wählen')), optBox) : null,
+            note,
+            h('div', { class: 'row tk-actions' }, btn(t.kind === 'pruefen' ? T('Geprüft – speichern und weiter') : T('Speichern und weiter'), submit, 'primary'),
+              list.length > 1 ? btn(T('Überspringen'), () => pick(step(1)), 'ghost') : null)],
+        holder]);
+    }
+    const total = inArea.length, pct = total ? Math.round(done.length * 100 / total) : 0, waiting = done.filter((t) => !t.processed_at).length;
     const newHolder = h('div', {});
     add(clear(main), [
-      header(T('Team-Aufgaben'), T('Was auf deinen Entscheid wartet. Antwort anklicken oder abhaken; die KI-Agenten sehen es beim nächsten Abruf und führen Leistungsheft, Bugs und Ideen nach.'),
+      header(T('Team-Aufgaben'), T('Was auf deinen Entscheid wartet, mit Bildern und der Meldung dazu. Die KI-Agenten sehen deine Antworten beim nächsten Abruf und führen Leistungsheft, Bugs und Ideen nach.'),
         canWrite('aufgaben') ? btn(T('Neue Team-Aufgabe'), () => { if (!newHolder.firstChild) newHolder.append(editForm(null)); }, 'primary') : null),
       taBar(() => tasksView(main)),  // <gw-teamrollen:tabar>
-      h('div', { class: 'seg', style: 'margin-bottom:14px' },
-        btn(T('Offen (') + open.length + ')', () => { taskTab = 'offen'; tasksView(main); }, taskTab === 'offen' ? 'on' : ''),
-        btn(T('Erledigt (') + done.length + ')', () => { taskTab = 'erledigt'; tasksView(main); }, taskTab === 'erledigt' ? 'on' : '')),
+      h('div', { class: 'card flat tk-sum' },
+        h('div', { class: 'tk-sumnum' }, h('b', {}, String(open.length)), h('span', {}, open.length === 1 ? T('Aufgabe offen') : T('Aufgaben offen'))),
+        h('div', { class: 'tk-prog' }, h('div', { class: 'tk-bar' }, h('i', { style: 'width:' + pct + '%' })),
+          h('span', { class: 'muted small' }, done.length + T(' von ') + total + T(' erledigt') + (waiting ? ' · ' + waiting + (waiting === 1 ? T(' wartet auf Claude') : T(' warten auf Claude')) : ''))),
+        h('div', { class: 'seg' },
+          btn(T('Offen (') + open.length + ')', () => { taskTab = 'offen'; tasksView(main); }, taskTab === 'offen' ? 'on' : ''),
+          btn(T('Erledigt (') + done.length + ')', () => { taskTab = 'erledigt'; tasksView(main); }, taskTab === 'erledigt' ? 'on' : ''))),
       areas.length > 1 ? h('div', { class: 'task-areas' }, [['', T('Alle')], ...areas.map((a) => [a, T(a)])].map(([a, label]) =>
         btn(label + ' (' + openIn(a) + ')', () => { taskArea = a; tasksView(main); }, 'task-area' + (taskArea === a ? ' on' : '')))) : null,
       newHolder,
-      list.length ? groups.map(([g, items]) => h('section', { class: 'task-grp' }, h('h2', {}, g, h('span', { class: 'muted small' }, ' · ' + items.length)), items.map(card)))
+      list.length ? h('div', { class: 'tk' },
+        h('aside', { class: 'tk-list' }, groups.map(([g, items]) => [h('div', { class: 'tk-grp' }, h('span', {}, g), h('i', {}, String(items.length))), items.map(row)])),
+        detail)
         : h('div', { class: 'card' }, h('p', { class: 'muted' }, taskTab === 'offen' ? T('Nichts offen. Alles entschieden.') : T('Noch nichts erledigt.')))]);
+    drawDetail();
+    const cur = rowEls.get(taskSel);
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
   // Hinweis auf der Übersicht, solange Aufgaben offen sind (nur für Admins sichtbar).
   async function homeView(main, parts) {
@@ -4015,10 +4422,10 @@
     const mark = (k) => { try { localStorage.setItem('gw-start-' + proj.cur + '-' + k, '1'); } catch (e) { /* privat */ } };
     const step = (n, k, title, text, ...actions) => h('div', { class: 'card gw-step' + (done(k) ? ' done' : '') },
       h('div', { class: 'gw-stepn' }, done(k) ? '✓' : String(n)), h('div', { class: 'stack' }, h('h2', {}, title), h('p', { class: 'muted' }, text), h('div', { class: 'row' }, actions)));
-    if (ag.agents.length) mark('agenten');
+    if (gwReal(ag.agents).length) mark('agenten');
     clear(main).append(header(T('Projekt einrichten: ') + b.name, T('Vier kurze Schritte. Du kannst jeden später nachholen; alles findest du auch im Menü unter «Agenten».')),
       step(1, 'agenten', T('KI-Team zusammenstellen'), T('Der Chef-Generator legt einen Chef-Agenten und Agenten für Entwicklung, Test und Prüfung an, jeweils mit Grundanweisung.'),
-        ag.agents.length ? badge(T('erledigt'), 'ok') : btn(T('Standard-Team anlegen'), () => run(async () => { await api('POST', 'agents/generate', {}); mark('agenten'); render(); }), 'primary'),
+        gwReal(ag.agents).length ? badge(T('erledigt'), 'ok') : btn(T('Standard-Team anlegen'), () => run(async () => { await api('POST', 'agents/generate', {}); mark('agenten'); render(); }), 'primary'),
         h('a', { class: 'btn', href: '#/agenten' }, T('Selbst zusammenstellen'))),
       step(2, 'anbindung', T('Spiel anbinden'), T('Erzeuge einen Schlüssel und gib den fertigen Prompt deinem KI-Werkzeug: Es baut die Meldefunktion (F8: Bug oder Idee mit Bildschirmfoto) in dein Spiel ein.'),
         h('a', { class: 'btn primary', href: '#/anbindung', onclick: () => mark('anbindung') }, T('Zur Anbindung'))),
@@ -4110,9 +4517,9 @@
       h('div', { id: 'gw-prev' }));
     const prev = files.querySelector('#gw-prev');
     clear(main).append(header(T('Agenten und Rollen'), T('Wer arbeitet am Projekt mit, mit welchem Werkzeug und nach welchen Regeln.'), h('a', { class: 'btn', href: '#/auftraege' }, T('Zu den KI-Aufträgen'))),
-      ...[d.agents.length ? null : gen,
-      h('div', { class: 'stack' }, h('h2', {}, T('Agenten')), d.agents.length ? d.agents.map(agentCard) : h('div', { class: 'empty' }, T('Noch keine Agenten.')), addOne),
-      d.agents.length ? gen : null, settings, files].filter(Boolean));
+      ...[gwReal(d.agents).length ? null : gen,
+      h('div', { class: 'stack' }, h('h2', {}, T('Agenten')), gwReal(d.agents).length ? gwReal(d.agents).map(agentCard) : h('div', { class: 'empty' }, T('Noch keine Agenten.')), addOne),
+      gwReal(d.agents).length ? gen : null, settings, files].filter(Boolean));
   }
 
   // ---------- Auftragsbrett: Menschen und Chef-Agent legen Aufträge an, Agenten holen sie sich ab
@@ -4443,22 +4850,22 @@
       const box = main.querySelector('.card.idea .grow') || main.querySelector('.card.idea');
       if (box) box.append(h('div', { class: 'row ib-row' }, fileIn, btn(T('Bild anhängen'), () => fileIn.click(), 'small')));
     }
-    const acts = main.querySelector('.head .row');
+    const acts = main.querySelector('.dhead-a') || main.querySelector('.head .row');
     if (acts && (mine || isAdmin()) && canWrite('bugs') && canWrite(page)) {
-      acts.prepend(btn(T('In Bug umwandeln'), async () => {
+      acts.append(iconBtn('swap', T('In Bug umwandeln'), async () => {
         if (!confirm(T('Diese Idee in einen Bug umwandeln? Text, Kommentare, Bilder und Stimmen wandern mit; die Idee verschwindet.'))) return;
         let r; if (await run(async () => { r = await api('POST', 'ideas/' + idea.id + '/convert', {}); }, T('In Bug umgewandelt.'))) go(r.link || '#/bugs/' + r.id);
-      }, 'ghost'));
+      }));
     }
   }
   function bugExtras(main, bug) {
     const mine = bug.user_id === state.user.id;
-    const acts = main.querySelector('.head .row');
+    const acts = main.querySelector('.dhead-a') || main.querySelector('.head .row');
     if (acts && (mine || isAdmin()) && canWrite('bugs') && canWrite('ideen')) {
-      acts.prepend(btn(T('In Idee umwandeln'), async () => {
+      acts.append(iconBtn('swap', T('In Idee umwandeln'), async () => {
         if (!confirm(T('Diesen Bug in eine Idee umwandeln? Text, Kommentare, Anhänge und «Ich auch» wandern mit; Build und Schweregrad stehen danach am Ende des Textes.'))) return;
         let r; if (await run(async () => { r = await api('POST', 'bugs/' + bug.id + '/convert', {}); }, T('In Idee umgewandelt.'))) go(r.link || '#/ideen/' + r.id);
-      }, 'ghost'));
+      }));
     }
   }
 
@@ -5178,7 +5585,7 @@
     const spendTotal = () => (sw.length ? h('div', {}, h('div', { class: 'st-money' }, money(sw)), h('div', { class: 'muted small st-moneysub' }, T('Total aller Ausgaben im Zeitraum')),
       hbars(d.spend.map((x) => ({ label: stCat(x.category), sub: x.currency + ' · ' + entriesTxt(x.entries), n: x.amount })), stNum, '')) : none(T('Noch keine Ausgaben erfasst.')));
     const spendCat = (k) => { const list2 = sw.filter((x) => x.category === k); return h('div', {}, h('div', { class: 'st-money' }, money(list2)), h('div', { class: 'muted small st-moneysub' }, T('Wer oder was die Kosten verursacht hat')),
-      hbars(list2.map((x) => ({ label: x.who || T('ohne Angabe'), sub: x.currency + ' · ' + entriesTxt(x.entries), n: x.amount })), stNum, '')); };
+      hbars(list2.map((x) => ({ label: x.who || T('ohne Angabe'), icon: k === 'ki' && x.who ? kiIcon(x.who) : null, sub: x.currency + ' · ' + entriesTxt(x.entries), n: x.amount })), stNum, '')); };
     if (d.admin) kiBand.splice(2, 0, { label: T('Bezahlt für KI'), text: money(sw.filter((x) => x.category === 'ki')), detail: T('Ausgaben der Kategorie «ki»') });
     // Je Abschnitt ein (i), das die Rechnung offenlegt.
     const infoHead = (title, lines) => {
@@ -5763,6 +6170,54 @@
   // ---------- Code: Quellcode je hochgeladenem Stand (Zip), mit Explorer und Dateiansicht.
   const cxPut = (node, ...kids) => add(clear(node), kids);  // wie append, aber ohne null
   const cxLink = (href, ic, label, title) => h('a', { class: 'au-link', href, title: title || '' }, icon(ic), h('span', {}, label));
+
+  // Einfache Syntaxfarben für die Code-Seite (C++, C#, Python, PowerShell, JS, INI/JSON). Baut DOM-Knoten, kein innerHTML.
+  const CODE_LANG = { cpp: 'C++', h: 'C++', hpp: 'C++', c: 'C', cs: 'C#', py: 'Python', ps1: 'PowerShell', psm1: 'PowerShell', js: 'JavaScript', json: 'JSON', uproject: 'JSON', uplugin: 'JSON', ini: 'INI', md: 'Markdown', txt: T('Text'), bat: 'Batch', cmd: 'Batch', gd: 'GDScript', tscn: T('Godot-Szene'), ts: 'TypeScript', html: 'HTML', css: 'CSS', shader: 'Shader', hlsl: 'HLSL', usf: 'HLSL', xml: 'XML', yml: 'YAML', yaml: 'YAML', toml: 'TOML' };
+  const CODE_KW = {
+    cpp: 'alignas auto bool break case catch char class const constexpr continue default delete do double else enum explicit extern false final float for friend if inline int int32 int64 uint8 uint16 uint32 uint64 int8 int16 long namespace new noexcept nullptr operator override private protected public return short signed sizeof static static_cast dynamic_cast reinterpret_cast const_cast struct switch template this throw true try typedef typename union unsigned using virtual void volatile while UCLASS UPROPERTY UFUNCTION USTRUCT UENUM GENERATED_BODY TEXT TArray TMap TSet FString FName FText FVector FRotator FTransform TObjectPtr TWeakObjectPtr TSubclassOf',
+    py: 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return self True try while with yield',
+    ps1: 'begin break catch continue data do dynamicparam else elseif end exit filter finally for foreach function if in param process return switch throw trap try until while $true $false $null',
+    js: 'async await break case catch class const continue default delete do else export false finally for function if import in instanceof let new null return switch this throw true try typeof undefined var void while yield',
+  };
+  CODE_KW.h = CODE_KW.hpp = CODE_KW.c = CODE_KW.cs = CODE_KW.cpp; CODE_KW.psm1 = CODE_KW.ps1;
+  function codeTokens(lines, ext) {
+    const kw = new Set((CODE_KW[ext] || '').split(' '));
+    const hashCmt = ['py', 'ps1', 'psm1', 'ini'].includes(ext), slashCmt = !hashCmt && ext !== 'md' && ext !== 'txt';
+    const blockOpen = slashCmt ? '/*' : ext === 'ps1' || ext === 'psm1' ? '<#' : null, blockClose = slashCmt ? '*/' : '#>';
+    let inBlock = false;
+    return lines.map((line) => {
+      const out = [], tok = (cls, t) => out.push(cls ? h('i', { class: 'tk-' + cls }, t) : t);
+      if (ext === 'ini') {
+        const m = /^(\s*)([;#].*)$/.exec(line); if (m) { tok(null, m[1]); tok('c', m[2]); return out; }
+        const s = /^(\s*)(\[.*\])\s*$/.exec(line); if (s) { tok(null, s[1]); tok('k', s[2]); return out; }
+        const kv = /^([^=]+)(=)(.*)$/.exec(line); if (kv) { tok('f', kv[1]); tok(null, kv[2]); tok('s', kv[3]); return out; }
+        tok(null, line); return out;
+      }
+      let i = 0;
+      if (slashCmt && /^\s*#/.test(line) && (ext === 'cpp' || ext === 'h' || ext === 'hpp' || ext === 'c')) { tok('p', line); return out; }
+      while (i < line.length) {
+        if (inBlock) { const j = line.indexOf(blockClose, i); if (j < 0) { tok('c', line.slice(i)); i = line.length; } else { tok('c', line.slice(i, j + 2)); i = j + 2; inBlock = false; } continue; }
+        const rest = line.slice(i);
+        if (blockOpen && rest.startsWith(blockOpen)) { tok('c', blockOpen); i += 2; inBlock = true; continue; }
+        if ((slashCmt && rest.startsWith('//')) || (hashCmt && rest[0] === '#')) { tok('c', rest); break; }
+        const q = rest[0];
+        if (q === '"' || q === "'" || q === '`') {
+          let j = 1; while (j < rest.length && rest[j] !== q) j += rest[j] === '\\' ? 2 : 1;
+          tok('s', rest.slice(0, j + 1)); i += j + 1; continue;
+        }
+        const num = /^(0x[0-9a-fA-F]+|\d+(\.\d+)?[fFuUlL]*)/.exec(rest);
+        if (num && !/[\w$]/.test(line[i - 1] || '')) { tok('n', num[0]); i += num[0].length; continue; }
+        const w = /^[$A-Za-z_][\w$]*/.exec(rest);
+        if (w) {
+          const word = w[0], next = rest.slice(word.length).trimStart()[0];
+          tok(kw.has(word) || kw.has(word.toLowerCase()) && ext.startsWith('ps') ? 'k' : /^[AUFTEI][A-Z]/.test(word) && slashCmt ? 't' : next === '(' ? 'f' : null, word);
+          i += word.length; continue;
+        }
+        const plain = /^[^"'`\w$\/#<]+|^./.exec(rest)[0]; tok(null, plain); i += plain.length;
+      }
+      return out;
+    });
+  }
   async function codeView(main, parts) {
     if (parts[0] === 'audits') return auditsView(main, parts.slice(1));
     const d = await api('GET', 'code' + (parts[0] ? '?id=' + encodeURIComponent(parts[0]) : ''));
@@ -5782,6 +6237,7 @@
     const href = (p) => '#/code/' + cur.id + '/' + encodeURIComponent(p);
     const when = (x) => fmtDate(x.committed_at || x.created_at, true);
     const extOf = (p) => (p.match(/\.([a-z0-9]+)$/i) || ['', ''])[1].toLowerCase();
+    const fileIc = (p) => h('span', { class: 'cx-fi cx-' + (extOf(p) || 'none') }, icon('file'));
     const root = { dirs: Object.create(null), files: [] };
     for (const [p, size] of cur.files) {
       const seg = p.split('/'); let node = root;
@@ -5796,7 +6252,7 @@
           h('summary', {}, h('span', { class: 'cx-chev' }, icon('chevR')), h('span', { class: 'cx-fo' }, icon('folder')), h('span', { class: 'ctree-name' }, name), h('span', { class: 'ctree-n' }, count(node.dirs[name]))),
           h('div', { class: 'ctree-kids' }, tree(node.dirs[name], full)));
       }),
-      node.files.sort((x, y) => x[0].localeCompare(y[0])).map(([name, p, size]) => h('a', { href: href(p), class: 'ctree-file' + (p === path ? ' on' : ''), title: p + ' · ' + fmtSize(size) }, icon('file'), h('span', { class: 'ctree-name' }, name)))];
+      node.files.sort((x, y) => x[0].localeCompare(y[0])).map(([name, p, size]) => h('a', { href: href(p), class: 'ctree-file' + (p === path ? ' on' : ''), title: p + ' · ' + fmtSize(size) }, fileIc(p), h('span', { class: 'ctree-name' }, name)))];
     const crumbs = path.split('/');
     const body = h('div', { class: 'cx-body' }, h('p', { class: 'loading small' }, T('Lädt …')));
     const status = h('div', { class: 'cx-status' });
@@ -5805,6 +6261,7 @@
       header(T('Code'), sub, ...links),
       h('div', { class: 'cx' },
         h('div', { class: 'cx-bar' },
+          h('span', { class: 'cx-dots', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {})),
           h('div', { class: 'cx-commit' }, icon('git'), h('code', {}, cur.commit_hash.slice(0, 12)), h('span', { class: 'cx-msg', title: cur.message || '' }, cur.message || T('Stand ohne Nachricht'))),
           h('span', { class: 'cx-meta' }, when(cur) + ' · ' + cur.files.length + T(' Dateien') + ' · ' + fmtSize(cur.size)),
           d.snapshots.length > 1 ? pick : null,
@@ -5813,6 +6270,7 @@
         h('div', { class: 'cx-wrap' },
           h('nav', { class: 'cx-tree' }, h('div', { class: 'cx-tree-h' }, T('Dateien')), tree(root, '')),
           h('div', { class: 'cx-ed' },
+            h('div', { class: 'cx-tabs' }, h('span', { class: 'cx-tab on' }, fileIc(path), crumbs[crumbs.length - 1])),
             h('div', { class: 'cx-crumbs' }, crumbs.map((c, i) => [i ? h('span', { class: 'cx-sep' }, '/') : null, h('span', { class: i === crumbs.length - 1 ? 'on' : '' }, c)])),
             body, status))),
       h('p', { class: 'muted small' }, T('Es bleiben die neusten ') + d.keep + T(' Stände; ältere löscht das Portal beim Hochladen.')),
@@ -5820,11 +6278,12 @@
     try {
       const f = await api('GET', 'code/' + cur.id + '/file?path=' + encodeURIComponent(path));
       const ext = extOf(path);
-      const st = (extra) => add(clear(status), [h('span', {}, cur.commit_hash.slice(0, 12)), h('span', { class: 'grow' }), extra, h('span', {}, ext ? ext.toUpperCase() : T('Text'))]);
+      const st = (extra) => add(clear(status), [h('span', {}, icon('git'), cur.commit_hash.slice(0, 12)), h('span', { class: 'grow' }), extra, h('span', {}, CODE_LANG[ext] || (ext ? ext.toUpperCase() : T('Text'))), h('span', {}, 'UTF-8')]);
       if (f.text == null) { clear(body).append(h('p', { class: 'cx-note' }, f.binary ? T('Keine Textdatei – nur im Zip enthalten.') : T('Zu gross für die Anzeige – bitte im Zip ansehen.'))); st(h('span', {}, fmtSize(f.size))); return; }
       const lines = f.text.replace(/\r\n/g, '\n').split('\n');
       if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
-      clear(body).append(h('pre', { class: 'cx-code' }, lines.map((l, i) => h('span', { id: 'L' + (i + 1) }, l, '\n'))));
+      const toks = lines.length <= 6000 ? codeTokens(lines, ext) : lines.map((l) => [l]);
+      clear(body).append(h('pre', { class: 'cx-code' }, toks.map((t, i) => h('span', { id: 'L' + (i + 1) }, t, '\n'))));
       st([h('span', {}, lines.length + T(' Zeilen')), h('span', {}, fmtSize(f.size))]);
       const at = lineAt;
       const on = main.querySelector('.ctree-file.on');
@@ -5938,7 +6397,7 @@
     };
     d.checks.forEach(addCard);
     const newKind = select(kinds, 'sicherheit');
-    const agents = d.agents.length ? d.agents.map((a) => a.name + ' (' + (d.providers[a.provider] || a.provider) + (a.model ? ' · ' + a.model : '') + ')').join(', ') : T('keiner – unter «Agenten und Rollen» einen Agenten mit Rolle «pruefer» anlegen');
+    const agents = gwReal(d.agents).length ? gwReal(d.agents).map((a) => a.name + ' (' + (d.providers[a.provider] || a.provider) + (a.model ? ' · ' + a.model : '') + ')').join(', ') : T('keiner – unter «Agenten und Rollen» einen Agenten mit Rolle «pruefer» anlegen');
     cxPut(main,
       header(T('Audit-Einstellungen'), T('Welche Prüfungen es gibt, welche KI sie macht, was sie prüft und wie oft. Gilt für dieses Projekt.'), auditsLink(), codeLink()),
       h('div', { class: 'card au-block small' }, h('div', {}, h('b', {}, T('Prüfer-Agenten: ')), agents),
@@ -5985,9 +6444,17 @@
         h('div', { class: 'card au-stat' }, h('b', { class: 'hot' }, c.open), h('span', {}, T('offen'))),
         h('div', { class: 'card au-stat' }, h('b', { class: 'good' }, c.done), h('span', {}, T('erledigt'))),
         h('div', { class: 'card au-stat au-wide' }, auSevChips(c), auBar(c))),
-      a.summary ? h('div', { class: 'card au-block' }, h('h2', {}, T('Zusammenfassung')), rich(a.summary)) : null,
+      a.summary || a.task || a.report ? h('div', { class: 'card au-block' }, h('h2', {}, T('Zusammenfassung')), a.summary ? rich(a.summary) : null,
+        a.task || a.report ? h('div', { class: 'au-refs' },
+          a.task ? h('a', { href: '#/aufgaben', title: T('Team-Aufgabe «') + a.task + '»' }, icon('check'), ' ' + T('Entscheid zur Reihenfolge (Team-Aufgabe «') + a.task + '»)') : null,
+          a.report ? h('span', { class: 'muted small' }, icon('file'), ' ' + T('Bericht: '), h('code', {}, a.report)) : null) : null) : null,
       a.phases.length ? h('div', { class: 'card au-block' }, h('h2', {}, T('Phasen')),
-        h('ol', { class: 'au-phases' }, a.phases.map((p) => h('li', {}, h('b', {}, p.name), p.time ? h('span', { class: 'muted small' }, ' ' + p.time) : null, p.text ? h('div', { class: 'small' }, inline(p.text)) : null)))) : null,
+        h('ol', { class: 'au-phases' }, a.phases.map((p) => {
+          const n = (a.findings || []).filter((f) => p.name && (f.phase || '').startsWith(p.name)).length;
+          return h('li', {},
+            h('div', { class: 'au-ph-h' }, h('b', {}, p.name), p.time ? h('span', { class: 'muted small' }, p.time) : null, h('span', { class: 'au-ph-n' }, n + (n === 1 ? T(' Fund') : T(' Funde')))),
+            p.text ? h('div', { class: 'small' }, inline(p.text)) : null);
+        }))) : null,
       h('div', { class: 'card au-block' },
         h('div', { class: 'row' }, h('h2', {}, T('Funde')), h('span', { class: 'grow' }), countEl),
         a.bugs_visible ? null : h('p', { class: 'muted small' }, T('Den Status der einzelnen Bugs sehen nur Konten mit Zugang zur Seite «Bugs».')),
@@ -7177,7 +7644,7 @@ void main() {
       h('p', { class: 'muted' }, T('Verbinde deine eigenen Agenten mit diesem Projekt. Jeder Agent bekommt einen eigenen Schlüssel, der zu deinem Konto gehört: Er arbeitet mit deinen Rechten und deinem KI-Abo, und alle sehen, woran er gerade arbeitet.')),
       mine.length ? mine.map(mineRow) : h('div', { class: 'empty' }, T('Du hast noch keinen eigenen Agenten.')), add);
     const groups = new Map();
-    d.agents.forEach((a) => { const k = a.owner || T('Projekt (ohne Besitzer)'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); });
+    gwReal(d.agents).forEach((a) => { const k = a.owner || T('Projekt (ohne Besitzer)'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); });
     const tout = h('input', { type: 'number', min: 2, max: 1440, value: d.timeout_min, style: 'width:90px' });
     const allCard = h('div', { class: 'card stack' }, h('h2', {}, T('Alle im Projekt')),
       h('p', { class: 'muted' }, T('Wer arbeitet mit: Entwickler, ihre Agenten, Werkzeug und Stand. «online» heisst: in den letzten 5 Minuten verbunden.')),
@@ -7220,7 +7687,7 @@ void main() {
   function gwAssignSelect(d, job) {
     const cur = job ? (job.agent_id ? 'a:' + job.agent_id : job.assignee_user ? 'u:' + job.assignee_user : '') : '', me = state.user && state.user.id;  // <gw-sicherheit2:assign>
     const opts = [['', T('jeder passende Agent der Rolle')], ...(d.people || []).filter((p) => isAdmin() || p.id === me || 'u:' + p.id === cur).map((p) => ['u:' + p.id, T('Entwickler: ') + p.display_name]),
-      ...d.agents.filter((a) => a.active && (isAdmin() || a.owner_id === me || 'a:' + a.id === cur)).map((a) => ['a:' + a.id, T('Agent: ') + a.name + (a.owner ? ' (' + a.owner + ')' : '')])];
+      ...gwReal(d.agents).filter((a) => a.active && (isAdmin() || a.owner_id === me || 'a:' + a.id === cur)).map((a) => ['a:' + a.id, T('Agent: ') + a.name + (a.owner ? ' (' + a.owner + ')' : '')])];
     return select(opts, job ? (job.agent_id ? 'a:' + job.agent_id : job.assignee_user ? 'u:' + job.assignee_user : '') : '');
   }
   const gwAssignValue = (s) => ({ agent_id: s.value.startsWith('a:') ? +s.value.slice(2) : null, assignee_user: s.value.startsWith('u:') ? +s.value.slice(2) : null });
@@ -7663,6 +8130,25 @@ void main() {
     tg.setAttribute('aria-expanded', String(!!open));
     return h('div', { class: 'gwh-fold' }, h('div', { class: 'gwh-fold-h' }, h('span', { class: 'grow' }, label), tg, btn(T('Kopieren'), () => copyText(text), 'small primary')), pre);
   }
+  // Eingebaute Verbindungen (builtin: true, vom Server geliefert, z. B. Werkzeuge mit Projektschlüssel): wie normale Agenten zeigen,
+  // aber nicht bearbeitbar. Läuft auch, wenn der Server das Feld (noch) nicht kennt.
+  // Nur echte Agenten (ohne eingebaute Verbindungen): für Rollen, Zuweisen, Assistenten und bearbeitbare Listen.
+  const gwReal = (list) => (list || []).filter((a) => !a.builtin);
+  function gwBuiltin(d) {
+    if (!d || !Array.isArray(d.agents)) return d;
+    const extra = [].concat(Array.isArray(d.builtin) ? d.builtin : [], Array.isArray(d.connections) ? d.connections.filter((c) => c && c.builtin) : []);
+    const seen = new Set(d.agents.filter((a) => a.builtin).map((a) => a.name));
+    extra.forEach((c) => { if (c && c.name && !seen.has(c.name)) { seen.add(c.name); d.agents.push(Object.assign({}, c, { builtin: true, id: c.id != null ? c.id : 'eingebaut-' + (c.key || c.name) })); } });
+    d.agents.forEach((a) => {
+      if (!a.builtin) return;
+      a.name = a.name || a.label || T('Eingebaute Verbindung');
+      a.active = a.active !== false && a.active !== 0;
+      if (a.online == null) a.online = !!(a.last_seen && Date.now() - Date.parse(a.last_seen) < 5 * 60 * 1000);
+      a.can_edit = false; a.mine = false; a.pending = false;
+      a.role = a.role || 'eingebaut'; a.provider = a.provider || 'andere';
+    });
+    return d;
+  }
   const gwhState = (a) => (!a.active ? 'paused' : a.working && a.working.length ? 'work' : a.online ? 'on' : a.last_seen ? 'off' : 'never');
   const GWH_STATE = { paused: T('pausiert'), work: T('arbeitet'), on: T('online'), off: T('offline'), never: T('noch nie verbunden') };
   const gwhDot = (a) => h('i', { class: 'gwh-dot ' + gwhState(a), title: GWH_STATE[gwhState(a)], 'aria-label': GWH_STATE[gwhState(a)] });
@@ -7680,17 +8166,17 @@ void main() {
   function gwhRoleKeys(d) {
     const keys = [...Object.keys(GWH.rollen)];
     Object.keys((d && d.templates) || {}).forEach((k) => { if (!keys.includes(k)) keys.push(k); });
-    ((d && d.agents) || []).forEach((a) => { if (a.role && !keys.includes(a.role)) keys.push(a.role); });
+    gwReal(d && d.agents).forEach((a) => { if (a.role && !keys.includes(a.role)) keys.push(a.role); });
     return keys;
   }
   const gwhRoleOpts = (d) => gwhRoleKeys(d).map((k) => [k, gwhRoleLabel(d, k)]);
   const gwhProvOpts = (d) => Object.entries(d.providers).map(([k, v]) => [k, T(v)]);
-  const gwhCountByRole = (d) => { const m = {}; d.agents.forEach((a) => { m[a.role] = (m[a.role] || 0) + 1; }); return m; };
+  const gwhCountByRole = (d) => { const m = {}; gwReal(d.agents).forEach((a) => { m[a.role] = (m[a.role] || 0) + 1; }); return m; };
   const gwhEngine = (v) => (v === 'andere' ? 'other' : GWH.engines[v] ? v : v ? 'other' : '');
 
   // ---------- Daten für Übersicht, Anbindung und Assistent (alle Wege nur lesend)
   async function gwhLoad(withInteg) {
-    const [ag, st, be, ig] = await Promise.all([api('GET', 'agents'), api('GET', 'team/stand').catch(() => null), api('GET', 'team/bereich').catch(() => null),
+    const [ag, st, be, ig] = await Promise.all([api('GET', 'agents').then(gwBuiltin), api('GET', 'team/stand').catch(() => null), api('GET', 'team/bereich').catch(() => null),
       withInteg ? api('GET', 'integration').catch(() => null) : null]);
     const st2 = await api('GET', 'stats/setup').catch(() => null);  // <gw-statistik2:load>
     return { ag, st, be, ig, st2 };
@@ -7699,7 +8185,7 @@ void main() {
     const { ag, be, st } = x;
     return [
       { k: 'spiel', ok: !!(be && be.game_key), t: T('Spielschlüssel erzeugt'), d: T('Das Spiel darf Bugs und Ideen an dieses Projekt schicken.'), href: '#/anbindung', b: T('Zur Anbindung') },
-      { k: 'agent', ok: ag.agents.length > 0, t: T('Agent angelegt'), d: T('Mindestens ein KI-Agent gehört zum Projekt.'), href: '#/agenten/neu', b: T('Agent anlegen') },
+      { k: 'agent', ok: gwReal(ag.agents).length > 0, t: T('Agent angelegt'), d: T('Mindestens ein KI-Agent gehört zum Projekt.'), href: '#/agenten/neu', b: T('Agent anlegen') },
       { k: 'verbunden', ok: ag.agents.some((a) => a.last_seen), t: T('Agent verbunden'), d: T('Ein Agent hat sich mit seinem Schlüssel gemeldet (Herzschlag).'), href: '#/agenten', b: T('Schlüssel erzeugen') },
       { k: 'auftrag', ok: !!((st && st.jobs && st.jobs.erledigt) || (be && be.jobs_done)), t: T('Erster KI-Auftrag erledigt'), d: T('Ein Agent oder Mensch hat einen KI-Auftrag abgeschlossen.'), href: '#/auftraege', b: T('Zu den KI-Aufträgen') },
       ...(x.st2 ? [{ k: 'messen', ok: gwSt2Done(x), t: T('Messen eingerichtet'), d: T('Spielzeit aus dem Spiel und KI-Nutzung kommen in der Statistik an.'), href: '#/anbindung', b: T('Messen einrichten') }] : []),  // <gw-statistik2:check>
@@ -7819,9 +8305,11 @@ void main() {
       d.agents.length ? h('div', { class: 'gwh-tablewrap' }, h('table', { class: 'gwh-table' },
         h('thead', {}, h('tr', {}, h('th', {}, T('Agent')), h('th', {}, T('Entwickler')), h('th', {}, T('Rolle')), h('th', {}, T('Werkzeug')), h('th', {}, T('Status')))),
         h('tbody', {}, d.agents.map((a) => h('tr', { class: a.mine ? 'me' : '' },
-          h('td', { 'data-l': T('Agent') }, gwhDot(a), ' ', a.can_edit ? h('button', { type: 'button', class: 'gwh-link', onclick: () => gwhEditAgent(d, a) }, a.name) : h('b', {}, a.name)),
-          h('td', { 'data-l': T('Entwickler') }, a.owner || T('Projekt (ohne Besitzer)')), h('td', { 'data-l': T('Rolle') }, gwhRoleLabel(d, a.role)),
-          h('td', { 'data-l': T('Werkzeug') }, T(d.providers[a.provider] || a.provider) + (a.model ? ' · ' + a.model : '')), h('td', { 'data-l': T('Status') }, gwhStatusText(a), gwSec2Approve(a))))))) :
+          h('td', { 'data-l': T('Agent') }, gwhDot(a), ' ', a.can_edit ? h('button', { type: 'button', class: 'gwh-link', onclick: () => gwhEditAgent(d, a) }, a.name) : h('b', {}, a.name),
+            a.builtin ? [' ', badge(T('Eingebaut'), 'cy')] : null),
+          h('td', { 'data-l': T('Entwickler') }, a.builtin ? T(a.owner || 'Eingebaut') : a.owner || T('Projekt (ohne Besitzer)')), h('td', { 'data-l': T('Rolle') }, a.builtin ? T('Eingebaut') : gwhRoleLabel(d, a.role)),
+          h('td', { 'data-l': T('Werkzeug') }, (a.builtin ? T(a.provider_label || 'Eingebaut') : T(d.providers[a.provider] || a.provider)) + (a.model ? ' · ' + a.model : '')),
+          h('td', { 'data-l': T('Status') }, gwhStatusText(a), a.builtin && a.status_note ? h('span', { class: 'muted small' }, ' · ' + T(a.status_note)) : null, gwSec2Approve(a))))))) :
         h('div', { class: 'empty' }, T('Noch keine Agenten im Projekt.')),
       isAdmin() ? h('details', { class: 'gwh-more' }, h('summary', {}, T('Zeitlimit für den Herzschlag: ') + d.timeout_min + T(' Minuten')),
         h('div', { class: 'row' }, h('span', {}, T('Aufträge ohne Herzschlag zurück auf «offen» nach')), tout, h('span', {}, T('Minuten')),
@@ -7830,7 +8318,7 @@ void main() {
   }
   async function gwhAgents(main, parts) {
     if (parts[0] === 'uebersicht') return gwhOverview(main);
-    const d = await api('GET', 'agents');
+    const d = gwBuiltin(await api('GET', 'agents'));
     const sub = parts[0] === 'rollen' && isAdmin() ? 'rollen' : parts[0] === 'dateien' ? 'dateien' : 'team';
     const seg = gwhSeg([['#/agenten', T('Team'), d.agents.length], isAdmin() ? ['#/agenten/rollen', T('Rollen und Generator')] : null,
       ['#/agenten/dateien', isAdmin() ? T('Grundsätze und Anweisungsdateien') : T('Anweisungsdateien')]], '#/agenten' + (sub === 'team' ? '' : '/' + sub));
@@ -7853,7 +8341,7 @@ void main() {
   function gwhRoles(main, d) {
     const count = gwhCountByRole(d);
     const roleDialog = (r) => {
-      const list = d.agents.filter((a) => a.role === r);
+      const list = gwReal(d.agents).filter((a) => a.role === r);
       const nName = h('input', { type: 'text', maxlength: 60, placeholder: T('Name'), value: gwhRoleLabel(d, r) + T('-Agent') + (list.length ? ' ' + (list.length + 1) : '') });
       const nProv = select(gwhProvOpts(d), 'claude-code');
       const ui = gwhDialog(T('Rolle: ') + gwhRoleLabel(d, r), [
@@ -7886,7 +8374,7 @@ void main() {
       h('div', { class: 'gwh-cards' }, keys.map((r) => h('article', { class: 'gwh-rcard' + (count[r] ? '' : ' empty-role') },
         h('div', { class: 'gwh-acard-h' }, h('b', { class: 'grow' }, gwhRoleLabel(d, r)), badge((count[r] || 0) + ' ' + ((count[r] || 0) === 1 ? T('Agent') : T('Agenten')), count[r] ? 'ok' : '')),
         h('p', { class: 'muted small' }, T((GWH.rollen[r] || {}).kurz || '') || T('Eigene Rolle')),
-        h('div', { class: 'small gwh-rnames' }, d.agents.filter((a) => a.role === r).map((a) => h('span', {}, gwhDot(a), ' ', a.name))),
+        h('div', { class: 'small gwh-rnames' }, gwReal(d.agents).filter((a) => a.role === r).map((a) => h('span', {}, gwhDot(a), ' ', a.name))),
         h('div', { class: 'row' }, btn(T('Bearbeiten'), () => roleDialog(r), 'small'))))));
   }
   // Grundsätze, Projektwissen und Anweisungsdateien
@@ -8071,7 +8559,7 @@ void main() {
     const mine = (j) => j.assignee_user === ag.me || myAgents.has(j.agent_id) || myAgents.has(j.claimed_agent);
     const roles = [...new Set(d.jobs.map((j) => j.role).filter(Boolean))];
     const roleSel = select([['', T('Alle Rollen')], ...roles.map((r) => [r, gwhRoleLabel(ag, r)])], f.role, { 'aria-label': T('Rolle') });
-    const agentSel = select([['', T('Alle Agenten')], ...ag.agents.map((a) => [String(a.id), a.name + (a.owner ? ' (' + a.owner + ')' : '')])], f.agent, { 'aria-label': T('Agent') });
+    const agentSel = select([['', T('Alle Agenten')], ...gwReal(ag.agents).map((a) => [String(a.id), a.name + (a.owner ? ' (' + a.owner + ')' : '')])], f.agent, { 'aria-label': T('Agent') });
     const q = h('input', { type: 'search', placeholder: T('Suchen …'), value: f.q, 'aria-label': T('Suchen') });
     const whoSeg = h('div', { class: 'seg', role: 'group', 'aria-label': T('Wessen Aufträge') });
     const cols = ['offen', 'in_arbeit', 'pruefen', 'erledigt'];
@@ -8275,7 +8763,7 @@ void main() {
     const mark = (k) => gwhLs('gw-start-' + proj.cur + '-' + k, '1');
     const skey = 'gwh-wiz-' + proj.cur;
     const st = () => ({
-      team: x.ag.agents.length > 0,
+      team: gwReal(x.ag.agents).length > 0,
       spiel: !!(x.be && x.be.game_key),
       dateien: mk('dateien'),
       leute: (x.be && x.be.people > 1) || mk('team'),
@@ -8308,7 +8796,7 @@ void main() {
         T('Die Agenten holen sich später KI-Aufträge ab. Ohne Team gibt es niemanden, der sie abholt.'),
         T('Ein KI-Team im Portal. Verbunden wird jeder Agent von seinem Entwickler: über «Meinen Agenten verbinden» (Profilbild oben rechts) mit einem eigenen Schlüssel.')),
         field(T('Engine deines Spiels'), engine, T('Bestimmt die Engine-Regeln und Vorschläge im Generator.')),
-        x.ag.agents.length ? h('div', { class: 'gwh-have' }, h('b', {}, T('Schon im Team: ')), x.ag.agents.map((a, i) => [i ? ', ' : '', a.name + ' (' + gwhRoleLabel(x.ag, a.role) + ')'])) : null,
+        gwReal(x.ag.agents).length ? h('div', { class: 'gwh-have' }, h('b', {}, T('Schon im Team: ')), gwReal(x.ag.agents).map((a, i) => [i ? ', ' : '', a.name + ' (' + gwhRoleLabel(x.ag, a.role) + ')'])) : null,
         h('div', { class: 'gwh-choice' },
           h('div', { class: 'gwh-opt' }, h('h3', {}, T('Standard-Team')), h('p', { class: 'muted' }, T('Ein Klick: Chef, Entwicklung, Test und Prüfung mit Grundanweisung. Rollen, die es schon gibt, bleiben.')),
             btn(T('Standard-Team anlegen'), () => run(async () => { const r = await api('POST', 'agents/generate', {}); toast(r.created.length ? T('Angelegt: ') + r.created.join(', ') : T('Diese Rollen gibt es schon.')); await refresh(); }), 'primary')),
@@ -8673,6 +9161,34 @@ void main() {
     if (old) old.replaceWith(box); else if (hd) hd.after(box); else main.prepend(box);
   }
   { const old = VIEWS.cockpit; VIEWS.cockpit = async (m, p) => { await old(m, p); st2Tiles(m, 'cockpit'); }; }
+  // <gw-live:testrechner> Testrechner-Karte im Cockpit und in der Statistik (wie im Dominion-Portal); nur wenn ein Lauf da ist.
+  function trMount(main) {
+    if (!can('testrechner')) return;
+    const route = location.hash;
+    const card = h('section', { class: 'card tr-card tr-mount' });
+    const place = () => {
+      if (card.isConnected || !card.childNodes.length) return;
+      const head = main.querySelector(':scope > .head');
+      if (head) head.after(card); else main.prepend(card);
+    };
+    const obs = new MutationObserver(place);
+    obs.observe(main, { childList: true });
+    clearInterval(trTimer);
+    const stop = () => { clearInterval(trTimer); obs.disconnect(); };
+    const tick = async () => {
+      if (location.hash !== route || !document.body.contains(main)) return stop();
+      if (document.visibilityState !== 'visible') return;
+      let d = null;
+      try { d = await api('GET', 'testrechner'); } catch (e) { return; }
+      if (!d || !(d.runs || []).length) { card.remove(); clear(card); return; }
+      trRender(card, d);
+      place();
+    };
+    tick();
+    trTimer = setInterval(tick, 10000);
+  }
+  { const old = VIEWS.cockpit; VIEWS.cockpit = async (m, p) => { await old(m, p); trMount(m); }; }
+  { const old = VIEWS.statistik; VIEWS.statistik = async (m, p) => { await old(m, p); trMount(m); }; }
   { const old = VIEWS['']; VIEWS[''] = async (m, p) => { await old(m, p); st2Tiles(m, 'home'); }; }
   { const old = VIEWS.agenten; VIEWS.agenten = async (m, p) => { await old(m, p); if ((p || [])[0] === 'uebersicht') st2Tiles(m, 'agenten'); }; }
 
@@ -8866,7 +9382,7 @@ void main() {
     const box = h('div', { class: 'stack r3-gb' });
     if (!v.verbunden && !busy) { ask.disabled = true; ask.title = T('Erst einen Agenten verbinden (siehe unten).'); ask.classList.add('r3-locked'); }
     const weg = { cli: T('KI-Abo über die Kommandozeile'), api: T('API-Schlüssel'), agent: T('Chef-Agent') }[v.weg] || '';
-    if (v.verbunden) box.append(r3Ok([T('verbunden: '), h('b', {}, v.name || T('Gesamtbild-Wache')), weg ? ' · ' + weg : '', v.modell ? ' · ' + v.modell : '', T(', zuletzt gesehen ') + r3Ago(v.sekunden, v.at)]));
+    if (v.verbunden) box.append(r3Ok([T('verbunden: '), h('b', {}, v.name || T('Gesamtbild-Wache')), weg ? ' · ' + weg : '', v.modell ? ' · ' + v.modell : '', v.live ? ' · ' + T('liest direkt aus dem Portal') : '', T(', zuletzt gesehen ') + r3Ago(v.sekunden, v.at)]));
     else {
       const cli = 'python tools/gildwerk_gesamtbild.py --dauernd --cmd "claude -p"';
       const cdx = 'python tools/gildwerk_gesamtbild.py --dauernd --cmd "codex exec -"';
@@ -9178,7 +9694,7 @@ void main() {
     }
     const skey = 'gwh-wiz-' + proj.cur;
     const st = () => ({
-      team: x.ag.agents.length > 0,
+      team: gwReal(x.ag.agents).length > 0,
       spiel: !!(x.be && x.be.game_key),
       dateien: !!abruf || !!marks.dateien,
       leute: (x.be && x.be.people > 1) || !!marks.leute,
@@ -9221,7 +9737,7 @@ void main() {
       const genBox = h('div');
       return [r3Must(st().team ? T('Nichts zu tun, wenn dir das Team unten passt. Sonst Rollen ergänzen.') : T('Lege ein KI-Team an: ein Klick für das Standard-Team oder selbst zusammenstellen. Verbunden wird es später mit einem Schlüssel je Agent.'), NEED.team),
         field(T('Engine deines Spiels'), engine, T('Bestimmt die Engine-Regeln und Vorschläge im Generator.')),
-        x.ag.agents.length ? h('div', { class: 'gwh-have' }, h('b', {}, T('Schon im Team: ')), x.ag.agents.map((a, i) => [i ? ', ' : '', a.name + ' (' + gwhRoleLabel(x.ag, a.role) + ')'])) : null,
+        gwReal(x.ag.agents).length ? h('div', { class: 'gwh-have' }, h('b', {}, T('Schon im Team: ')), gwReal(x.ag.agents).map((a, i) => [i ? ', ' : '', a.name + ' (' + gwhRoleLabel(x.ag, a.role) + ')'])) : null,
         h('div', { class: 'gwh-choice' },
           h('div', { class: 'gwh-opt' }, h('h3', {}, T('Standard-Team')), h('p', { class: 'muted' }, T('Ein Klick: Chef, Entwicklung, Test und Prüfung mit Grundanweisung. Rollen, die es schon gibt, bleiben.')),
             btn(T('Standard-Team anlegen'), () => run(async () => { const r = await api('POST', 'agents/generate', {}); toast(r.created.length ? T('Angelegt: ') + r.created.join(', ') : T('Diese Rollen gibt es schon.')); await refresh(); }), 'primary')),
@@ -9277,7 +9793,7 @@ void main() {
       const drawPrompt = () => {
         const txt = st2Prompt(engine.value, ig.portal, '');
         promptBox.replaceChildren(h('div', { class: 'row' }, btn(T('Auftrag für dein KI-Werkzeug kopieren'), () => copyText(txt), 'primary'),
-          x.ag.agents.length ? btn(T('Als KI-Auftrag ans Agenten-Team senden'), () => run(() => api('POST', 'jobs', { title: T('Spielzeit-Messung einbauen'), body: txt, role: 'entwickler', priority: 'normal' }), T('KI-Auftrag angelegt.'))) : null,
+          gwReal(x.ag.agents).length ? btn(T('Als KI-Auftrag ans Agenten-Team senden'), () => run(() => api('POST', 'jobs', { title: T('Spielzeit-Messung einbauen'), body: txt, role: 'entwickler', priority: 'normal' }), T('KI-Auftrag angelegt.'))) : null,
           (ig.engines || []).includes(engine.value) ? h('a', { class: 'btn', href: 'api/integration/' + engine.value + '.zip' }, T('Baustein herunterladen')) : null),
           gwhFold(T('Auftrag ansehen'), txt));
       };
@@ -9622,7 +10138,7 @@ void main() {
     let d;
     try { d = await api('GET', 'agents'); } catch (e) { toast(T('Dafür braucht es die Seite «KI-Aufträge».'), true); return; }
     const opts = [['', T('– niemand Bestimmtes (Rolle entscheidet) –')]]
-      .concat(d.agents.filter((a) => a.active && (a.mine || isAdmin() || !a.pending)).map((a) => ['a' + a.id, T('Agent: ') + a.name + (a.owner ? ' (' + a.owner + ')' : '')]))
+      .concat(gwReal(d.agents).filter((a) => a.active && (a.mine || isAdmin() || !a.pending)).map((a) => ['a' + a.id, T('Agent: ') + a.name + (a.owner ? ' (' + a.owner + ')' : '')]))
       .concat((d.people || []).map((p) => ['u' + p.id, T('Person: ') + p.display_name]));
     const to = select(opts, '');
     const role = select(gwhRoleOpts(d), 'entwickler');
@@ -9860,7 +10376,7 @@ void main() {
     let n = 0;
     const rules = r4Trans(d.rules || '', lang);
     if (rules !== (d.rules || '')) { await api('PATCH', 'agents/settings', { rules }); n++; }
-    for (const a of d.agents || []) {
+    for (const a of gwReal(d.agents)) {
       if (!a.can_edit) continue;
       const t = r4Trans(a.instructions || '', lang);
       if (t !== (a.instructions || '')) { await api('PATCH', 'agents/' + a.id, { instructions: t }); n++; }

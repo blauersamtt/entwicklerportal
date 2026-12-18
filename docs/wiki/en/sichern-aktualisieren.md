@@ -27,6 +27,11 @@ Whoever backs up this folder has everything.
 3. Restart the portal (Docker: `docker compose up -d --build`).
 4. On startup, the portal adds new tables and settings by itself. Your data is kept.
 
+> [!NOTE]
+> **Web hosting without its own service (CGI):** there the portal never runs permanently. Every call of
+> `python server.py --claude …` or `--bruecke …` then brings the databases up to date – or once `python server.py --init`
+> (sets up the data and exits).
+
 ## Moving
 
 Copy the data folder to the new computer, point `K9_DATA` to it, set `K9_URL` to the new address and

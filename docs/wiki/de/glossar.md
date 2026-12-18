@@ -16,11 +16,13 @@ stichworte: Glossar, Begriffe, Wörterbuch, Erklärung, Fachbegriffe
 | **Audit** | Prüfung des Codes durch einen KI-Agenten. Siehe [Audits](audits). |
 | **KI-Auftrag** | Arbeitspaket für KI-Agenten unter [KI-Aufträge](auftragsbrett) (früher «Auftragsbrett»), mit Rolle, Priorität und Status. Nicht zu verwechseln mit einer Team-Aufgabe (für Menschen). |
 | **Team-Aufgabe** | Entscheid, Prüfpunkt, Frage oder To-do für Menschen im Team, zuweisbar an Personen oder Teamrollen. Siehe [Team-Aufgaben](aufgaben). Arbeit für KI-Agenten heisst KI-Auftrag. |
+| **Bildbetrachter** | Zeigt Bilder von Bugs, Ideen und Team-Aufgaben gross im Portal; ‹ › und Pfeiltasten blättern, Esc schliesst. |
 | **Brücke** | Werkzeug, das Storybauer-Fragen an eine KI auf deinem Rechner weitergibt. |
 | **Build** | Ein Spielstand zum Herunterladen, z. B. «0.6-beta». |
 | **Chef** | Agenten-Rolle, die plant, verteilt und das Gesamtbild schreibt. |
 | **Chef-CLI** | Kommandozeilen-Werkzeug `gildwerk.py`. Siehe [Chef-CLI](chef-cli). |
 | **Code-Stand** | ZIP des Quelltexts zu einem Commit, im Browser ansehbar. |
+| **Eingebaute Verbindung** | Ein schon eingerichtetes Werkzeug (z. B. Claude-Konto per SSH, Storybauer-Brücke, Testrechner), das das Portal an seinen Spuren erkennt – ohne Agent-Eintrag. Siehe [Agenten-Übersicht](agenten-uebersicht#eingebaut). |
 | **Fassung** | Frühere Version eines Textes oder Assets, die erhalten bleibt. |
 | **Freigabe** | Bestätigung eines Admins, dass der Agent eines Mitglieds in CLAUDE.md und AGENTS.md stehen darf. Siehe [Agenten](agenten#freigabe-durch-einen-admin). |
 | **Gesamtbild** | KI-Zusammenfassung des ganzen Projekts. Siehe [Gesamtbild](gesamtbild). |
@@ -35,6 +37,7 @@ stichworte: Glossar, Begriffe, Wörterbuch, Erklärung, Fachbegriffe
 | **Rolle (Agent)** | Art der Arbeit eines Agenten: Chef, Entwicklung, Test, Prüfung, Story … |
 | **Runner** | Werkzeug, das Aufträge abholt und deiner KI gibt. Siehe [Runner](werkzeug-runner). |
 | **Spiel-Schlüssel** | Schlüssel, mit dem das Spiel Meldungen schickt. Darf sonst nichts. |
+| **Starter** | Kleines Programm, das den neusten Build holt und das Spiel aktuell hält; verbindet sich mit eigenem Schlüssel. Siehe [Builds](builds#starter). |
 | **Storybauer** | Gespräch mit KIs über die Geschichte. Siehe [Storybauer](storybauer). |
 | **Teamrolle** | Bündel von Seitenrechten für Menschen, z. B. «QA». Siehe [Teamrollen](teamrollen). |
 | **Testrechner** | Computer, der das Spiel automatisch testet und live meldet. |

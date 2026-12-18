@@ -17,6 +17,10 @@ hangs and errors. The page shows the run **live** (refreshed every 10 seconds).
 - **Errors** by type, custom metrics and the result.
 - **Earlier runs** for comparison. A run in progress is at the top.
 
+The same card appears at the top of the [Cockpit](cockpit) and the [Statistics](statistik) as soon as there is a run.
+While a run is in progress, the figure in the sidebar shows "Test machine is measuring", and the test rig counts as a
+[built-in connection](agenten-uebersicht#eingebaut).
+
 ## Setting up a test rig
 
 The test rig reports through the [Test rig](werkzeug-testrechner) tool. It starts any command (e.g.

@@ -19,6 +19,7 @@ Auf einem Webhosting ohne eigenen Dienst laeuft dasselbe Programm ueber cyon/api
 import base64
 import hashlib
 import hmac
+import io
 import json
 import mimetypes
 import os
@@ -1113,7 +1114,9 @@ def pub_user(u):
 
 def task_fields(data, old=None):
     """Felder einer Aufgabe pruefen. old: bisherige Zeile, dann werden nur mitgeschickte Felder ersetzt."""
-    v = dict(old) if old else {"grp": "", "kind": "entscheid", "title": "", "body": "", "options": "[]", "link": "", "position": 0}
+    v = dict(old) if old else {"grp": "", "kind": "entscheid", "title": "", "body": "", "options": "[]", "link": "", "position": 0, "images": "[]", "multi": -1}
+    v.setdefault("images", "[]")
+    v.setdefault("multi", -1)
     if "title" in data or not old:
         v["title"] = S(data, "title", 160, 2, "Titel")
     for key, maxlen in (("body", 4000), ("grp", 60)):
@@ -1130,6 +1133,19 @@ def task_fields(data, old=None):
         if link and not (link.startswith("#/") or link.startswith("https://")):
             raise ApiError(400, "Der Link muss mit #/ oder https:// beginnen.")
         v["link"] = link
+    if "images" in data:  # Bilder aus dem Medienordner (wie im Dominion-Portal)
+        imgs = []
+        for i in (data["images"] if isinstance(data["images"], list) else [])[:8]:
+            i = {"file": i} if isinstance(i, str) else i
+            if not isinstance(i, dict):
+                continue
+            name = str(i.get("file") or "").strip()
+            if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,80}\.jpg", name):
+                raise ApiError(400, "Ungültiger Bildname: nur Dateien aus dem Medienordner (.jpg).")
+            imgs.append({"file": name, "caption": str(i.get("caption") or "").strip()[:200]})
+        v["images"] = json.dumps(imgs, ensure_ascii=False)
+    if "multi" in data:
+        v["multi"] = 1 if data["multi"] is True else 0 if data["multi"] is False else -1
     if "position" in data:
         try:
             v["position"] = float(data["position"])
@@ -1138,13 +1154,55 @@ def task_fields(data, old=None):
     return v
 
 
+TASK_REF_RE = re.compile(r"\b(Bugs?|Ideen?)\s+(\d+(?:\s*(?:,|/|und|\+)\s*\d+)*)", re.I)
+
+
+def task_refs(con, t, cache):
+    """Bugs und Ideen, auf die eine Aufgabe zeigt (Link oder «Bug 12» im Titel), samt ihren Bildern."""
+    want = []
+    m = re.match(r"#/(bugs|ideen|ideas)/(\d+)", t.get("link") or "")
+    if m:
+        want.append(("bug" if m.group(1) == "bugs" else "idee", int(m.group(2))))
+    for m in TASK_REF_RE.finditer(t.get("title") or ""):
+        kind = "bug" if m.group(1).lower().startswith("bug") else "idee"
+        for n in re.findall(r"\d+", m.group(2)):
+            if (kind, int(n)) not in want:
+                want.append((kind, int(n)))
+    out = []
+    for kind, n in want[:4]:
+        if (kind, n) not in cache:
+            if kind == "bug":
+                r = one(con, "SELECT id, title, status, severity FROM bugs WHERE id=?", (n,))
+                if r:
+                    r = dict(r)
+                    r["images"] = [f["id"] for f in rows(con, "SELECT id FROM files WHERE bug_id=? AND mime LIKE 'image/%' ORDER BY created_at LIMIT 6", (n,))]
+            else:
+                r = one(con, "SELECT id, title, status FROM ideas WHERE id=?", (n,))
+                if r:
+                    r = dict(r)
+                    r["images"] = [f["id"] for f in rows(con, "SELECT id FROM files WHERE idea_id=? AND mime LIKE 'image/%' ORDER BY created_at LIMIT 6", (n,))]
+            if r:
+                r["kind"] = kind
+            cache[(kind, n)] = r
+        if cache[(kind, n)]:
+            out.append(cache[(kind, n)])
+    return out
+
+
+def task_extra(con, tid, v):
+    con.execute("UPDATE tasks SET images=?, multi=? WHERE id=?", (v.get("images") or "[]", v.get("multi", -1), tid))
+
+
 def task_rows(con, where="", args=()):
     out = rows(con, TASK_SELECT + where + " ORDER BY t.position, t.id", args)
+    cache = {}
     for t in out:
-        try:
-            t["options"] = json.loads(t["options"] or "[]")
-        except ValueError:
-            t["options"] = []
+        for key in ("options", "images"):
+            try:
+                t[key] = json.loads(t.get(key) or "[]")
+            except ValueError:
+                t[key] = []
+        t["refs"] = task_refs(con, t, cache)
     return out
 
 
@@ -1288,6 +1346,10 @@ def init_content(con, core):
         # Bilder koennen auch zu einer Idee gehoeren (Bildschirmfoto aus dem Spiel); bug_id ist dann 0.
         if "idea_id" not in cols("files"):
             con.execute("ALTER TABLE files ADD COLUMN idea_id INTEGER NOT NULL DEFAULT 0")
+        if "images" not in cols("tasks"):  # Bilder und Mehrfachauswahl an Team-Aufgaben (aus dem Dominion-Portal)
+            con.execute("ALTER TABLE tasks ADD COLUMN images TEXT NOT NULL DEFAULT '[]'")
+        if "multi" not in cols("tasks"):
+            con.execute("ALTER TABLE tasks ADD COLUMN multi INTEGER NOT NULL DEFAULT -1")
         if "assignee_user" not in cols("tasks"):  # <gw-teamrollen:tacols> zustaendige Person oder Teamrolle
             con.execute("ALTER TABLE tasks ADD COLUMN assignee_user INTEGER")
             con.execute("ALTER TABLE tasks ADD COLUMN assignee_role INTEGER")
@@ -1477,6 +1539,7 @@ def merge_items(con, user, kind, src_id, dst_id):
     if kind == "bug":
         con.execute("UPDATE files SET bug_id=? WHERE bug_id=?", (dst_id, src_id))
     else:
+        con.execute("UPDATE files SET idea_id=? WHERE idea_id=?", (dst_id, src_id))  # Bilder der Idee wandern mit (wie im Dominion-Portal)
         con.execute("INSERT OR IGNORE INTO idea_votes (idea_id, user_id) SELECT ?, user_id FROM idea_votes WHERE idea_id=?", (dst_id, src_id))
         con.execute("DELETE FROM idea_votes WHERE idea_id=?", (src_id,))
         con.execute("UPDATE xrefs SET idea_id=? WHERE idea_id=?", (dst_id, src_id))
@@ -1727,7 +1790,9 @@ def dispatch(h, con, m, parts, q, body):
             return 200, openapi_spec()
         case ("GET", "me"):
             if user and user.get("key_scope") == "game":  # <gw-runde4:me> Spielschluessel: keine Kontodaten des Erzeugers preisgeben
-                return 200, {"user": {"id": 0, "username": "", "display_name": "Spiel", "role": "spiel", "pages": [], "readonly": []}}
+                # Wie im Dominion-Portal zeigt das Spiel «verbunden als <Name>»: Kennung und Anzeigename des Kontos, sonst nichts.
+                return 200, {"user": {"id": user["id"], "username": "", "display_name": user.get("display_name") or "Spiel", "role": "spiel",
+                                      "avatar": user.get("avatar") or "", "pages": [], "readonly": []}}
             return 200, {"user": pub_user(user), "schluessel": r4_key_info(con, user) if pf_is_key(user) else None,
                          "agent_lang": r4_alang(con)}  # <gw-runde4:lang> Sprache fuer Prompts der Werkzeuge
         case ("GET", "branding"):
@@ -1983,11 +2048,29 @@ def dispatch(h, con, m, parts, q, body):
             busy = bool(bot_ids) and bool(one(con, "SELECT 1 AS x FROM activity WHERE user_id IN (%s) AND created_at>? LIMIT 1" % ",".join("?" * len(bot_ids)), (*bot_ids, ago(150))))
             linked = one(con, "SELECT COUNT(*) AS n FROM agents WHERE active=1 AND last_seen>?", (ago(150),))["n"]
             working = one(con, "SELECT COUNT(*) AS n FROM jobs WHERE status='in_arbeit' AND updated_at>?", (ago(3600),))["n"]
-            ki = [x for x, on in (("Ein KI-Agent arbeitet im Portal", busy), ("Ein Agent ist verbunden", linked), ("Aufträge sind in Arbeit", working)) if on]
+            # Wie im Dominion-Portal: Storybauer, A.I Testspieler und Testrechner aus ihren Spuren in der Datenbank
+            try:
+                story = bool(one(con, "SELECT 1 AS x FROM sb_messages WHERE status IN ('pending','working') AND created_at>? LIMIT 1", (ago(SB_STUCK),)))
+            except sqlite3.Error:
+                story = False
+            try:
+                kt = bool(one(con, "SELECT 1 AS x FROM kitest_jobs WHERE status='laeuft' AND updated_at>? LIMIT 1", (ago(3600),)))
+            except sqlite3.Error:
+                kt = False
+            try:
+                tr = bool(one(con, "SELECT 1 AS x FROM testrig_runs WHERE status='laeuft' AND updated_at>? LIMIT 1", (ago(300),)))
+            except sqlite3.Error:
+                tr = False
+            built = builtin_links(con)  # <gw-eingebaut> eingebaute Verbindungen zaehlen als verbunden
+            linked += sum(1 for b in built if b["online"])
+            ki = [x for x, on in (("Ein KI-Agent arbeitet im Portal", busy), ("Der Storybauer schreibt", story), ("Ein Agent ist verbunden", linked),
+                                  ("Aufträge sind in Arbeit", working)) if on]
             live = {r["user_id"] for r in rows(con, "SELECT DISTINCT user_id FROM sessions WHERE expires>?", (time.time(),))}  # <gw-runde5:online>
             besuch = sum(1 for u in team if u["id"] != uid and u["id"] not in bot_ids and u["id"] in live and (u["last_seen"] or "") > ago(150))
             play = one(con, "SELECT COUNT(DISTINCT user_id) AS n FROM ledger WHERE source='spiel' AND deleted_at IS NULL AND ended_at>?", (ago(180),))
-            return 200, {"ki": ki, "team_active": team_active(con), "agents": linked, "jobs": working, "besuch": besuch, "spiel": play["n"] if play else 0, "ki_spielt": False, "rechner": []}
+            return 200, {"ki": ki, "team_active": team_active(con), "agents": linked, "jobs": working, "besuch": besuch, "spiel": play["n"] if play else 0, "ki_spielt": kt,
+                         "rechner": [x for x, on in (("A.I Testspieler spielt", kt), ("Testrechner misst", tr)) if on],
+                         "builtin": [{k: b[k] for k in ("key", "name", "online", "last_seen")} for b in built]}
         # <gw-statistik2:routes> ---------- Statistik 2: Team und Rollen, KI, Spiel, Ausgaben, Kurzansicht, Einrichtung
         case ("GET", "stats", "team"):
             return 200, st2_team(con, user, admin, q)
@@ -2356,6 +2439,7 @@ def dispatch(h, con, m, parts, q, body):
                 k = keys.get(a["id"])
                 a["key"] = ({"prefix": k["prefix"], "created_at": k["created_at"], "last_used": k["last_used"]} if a["can_edit"] else {"exists": True}) if k else None
                 a["online"], a["working"] = state[a["id"]]["online"], state[a["id"]]["working"]
+            ags += builtin_agents(con)  # <gw-eingebaut> Verbindungen aus dem Aufbau des Dominion-Portals (builtin: true)
             return 200, {"agents": ags, "templates": r4_templates(con),
                          "providers": AGENT_PROVIDERS, "rules": get_setting(con, "agent_rules", ""),
                          "knowledge": get_setting(con, "agent_knowledge", ""), "engine": get_setting(con, "engine", ""),
@@ -2928,6 +3012,7 @@ def dispatch(h, con, m, parts, q, body):
         # ---------- Rückmeldungen: Gesamtbild, Storybauer, Umwandeln, Bilder an Ideen, Starter, Checkliste <gw-rueckmeldungen>
         case ("GET", "gesamtbild"):
             need_page("gesamtbild")  # <gw-teamrollen:chk> (vorher: nur Admins)
+            r3_gb_cli_beat(con, h, user)  # <gw-eingebaut> Werkzeug des Dominion-Portals liest per --claude: zaehlt als Wache
             kv = gb_import(con, gb_kv(con))
             req = kv.get("anfrage")
             job = one(con, "SELECT id, title, status, worker, updated_at FROM jobs WHERE id=?", (req["job"],)) if req and req.get("job") else None
@@ -2936,12 +3021,20 @@ def dispatch(h, con, m, parts, q, body):
         case ("POST", "gesamtbild"):
             need_page("gesamtbild")  # <gw-teamrollen:chk> (vorher: nur Admins)
             a = gb_store(con, user, data.get("analyse"))
+            r3_gb_cli_beat(con, h, user)  # <gw-eingebaut>
             return 200, {"ok": True, "gespeichert": a["gespeichert"]}
         case ("POST", "gesamtbild", "anfordern"):
             # Neues Lagebild: als Auftrag fuer die Rolle «chef» aufs Auftragsbrett (ein offener Auftrag genuegt).
             need_page("gesamtbild")  # <gw-teamrollen:chk> (vorher: nur Admins)
             if not r3_gb_open_job(con):  # <gw-runde3:gbneed> ohne verbundenen Agenten nur ein Admin mit «vormerken»
-                r3_need(r3_gb_status(con)["verbunden"], admin, data, R3_GB_MSG)
+                gst = r3_gb_status(con)
+                if gst["verbunden"] and gst.get("live") and not r3_gb_chef(con):
+                    # <gw-eingebaut> Weg des Dominion-Portals: nur die Anfrage merken; das Werkzeug liest sie per GET gesamtbild
+                    v = {"at": now(), "von": user["display_name"]}
+                    con.execute("INSERT OR REPLACE INTO gesamtbild_kv (key, value) VALUES ('anfrage', ?)", (json.dumps(v, ensure_ascii=False),))
+                    act(con, user, "gesamtbild", "Neues Gesamtbild angefordert", "#/gesamtbild")
+                    return 200, {"anfrage": v}
+                r3_need(gst["verbunden"], admin, data, R3_GB_MSG)
             req = r3_gb_request(con, user, user["display_name"])
             return 200, {"anfrage": req}
         case ("POST", "gesamtbild", "herzschlag"):  # <gw-runde3:gbbeat> Wache meldet sich; Zeitplan faellig? dann Auftrag anlegen
@@ -2988,8 +3081,8 @@ def dispatch(h, con, m, parts, q, body):
             st = starter_info(con)
             out = {"build": 0}
             for b in build_rows(con):
-                slug = starter_slug(b["file"])
-                if slug and os.path.isfile(os.path.join(st["dir"], slug, "manifest.txt")):
+                slug = next((x for x in starter_slugs(b["file"]) if os.path.isfile(os.path.join(st["dir"], x, "manifest.txt"))), None)
+                if slug:
                     out = {"build": b["id"], "label": b["label"], "base": st["base"] + slug + "/"}
                     break
             out.update(starter_version=st["version"], starter_url=st["url"] if st["exe"] else "")
@@ -3364,11 +3457,12 @@ def dispatch(h, con, m, parts, q, body):
                 c2.row_factory = sqlite3.Row
                 try:
                     n = lambda sql, a=(): c2.execute(sql, a).fetchone()[0]
+                    links = builtin_links(c2)  # ohne angehaengte Kern-Datenbank entfallen die Konten, die anderen Spuren zaehlen
                     b = c2.execute("SELECT label, created_at FROM builds ORDER BY id DESC LIMIT 1").fetchone()
                     eng = c2.execute("SELECT value FROM settings WHERE key='engine'").fetchone()
                     out[slug] = {"bugs_open": n("SELECT COUNT(*) FROM bugs WHERE status IN (%s)" % ",".join("?" * len(BUG_OPEN)), BUG_OPEN),
-                                 "agents": n("SELECT COUNT(*) FROM agents WHERE active=1"),
-                                 "agents_online": n("SELECT COUNT(*) FROM agents WHERE active=1 AND last_seen>?", (on,)),
+                                 "agents": n("SELECT COUNT(*) FROM agents WHERE active=1") + len(links),
+                                 "agents_online": n("SELECT COUNT(*) FROM agents WHERE active=1 AND last_seen>?", (on,)) + sum(1 for b in links if b["online"]),  # <gw-eingebaut>
                                  "jobs_open": n("SELECT COUNT(*) FROM jobs WHERE status='offen'"),
                                  "build": dict(b) if b else None, "engine": eng[0] if eng else ""}
                 except sqlite3.Error:
@@ -3503,6 +3597,7 @@ def dispatch(h, con, m, parts, q, body):
                 "milestones": rows(con, "SELECT id, title, body, status, progress, target, weight FROM milestones ORDER BY position, id") if can("cockpit") else [],
                 "open_bugs": rows(con, BUG_SELECT + "WHERE b.status IN (%s) ORDER BY CASE b.severity WHEN 'blocker' THEN 0 WHEN 'hoch' THEN 1 WHEN 'mittel' THEN 2 ELSE 3 END, b.id DESC LIMIT 6" % marks, BUG_OPEN) if can("bugs") else [],
                 "latest_build": builds[0] if builds else None,
+                "starter_url": (lambda st: st["url"] if st["exe"] else "")(starter_info(con)) if can("builds") else "",  # Startknopf (Dominion-Portal)
                 "counts": {
                     "bugs_open": one(con, "SELECT COUNT(*) AS n FROM bugs WHERE status IN (%s)" % marks, BUG_OPEN)["n"],
                     "bugs_total": one(con, "SELECT COUNT(*) AS n FROM bugs")["n"],
@@ -3521,7 +3616,8 @@ def dispatch(h, con, m, parts, q, body):
 
         # ---------- Builds
         case ("GET", "builds"):
-            return 200, {"builds": build_rows(con), "keep": KEEP_BUILDS, "starter": {k: v for k, v in starter_info(con).items() if k in ("file", "exe", "page_url", "version")}}
+            # «url» und «version» wie im Dominion-Portal (Starter und alte Seiten), dazu die Felder von Gildwerk
+            return 200, {"builds": build_rows(con), "keep": KEEP_BUILDS, "starter": {k: v for k, v in starter_info(con).items() if k in ("file", "exe", "page_url", "url", "version")}}
         case ("POST", "builds"):
             tr_need(user, admin, "builds", need_page)  # <gw-teamrollen:builds>
             cur = con.execute("INSERT INTO builds (label, commit_hash, notes, created_at) VALUES (?,?,?,?)",
@@ -3543,9 +3639,10 @@ def dispatch(h, con, m, parts, q, body):
                 raise ApiError(400, "Der Verbindungscode ist ungültig. Bitte im Spiel neu auf «Mit Portal verbinden» drücken.")
             gkey = "gw_" + secrets.token_urlsafe(30)
             gproj = P.slug
-            con.execute("DELETE FROM api_keys WHERE user_id=? AND name='Spiel' AND project=?", (uid, gproj))
+            kname = "Starter" if data.get("app") == "starter" else "Spiel"  # eigener Schluessel je Programm (wie im Dominion-Portal)
+            con.execute("DELETE FROM api_keys WHERE user_id=? AND name=? AND project=?", (uid, kname, gproj))
             con.execute("INSERT INTO api_keys (user_id, name, key_hash, prefix, created_by, created_at, project, scope) VALUES (?,?,?,?,?,?,?,?)",
-                        (uid, "Spiel", sha(gkey), gkey[:10], uid, now(), gproj, "game"))
+                        (uid, kname, sha(gkey), gkey[:10], uid, now(), gproj, "game"))
             con.execute("INSERT OR REPLACE INTO game_links (code_hash, key, user_id, created_at) VALUES (?,?,?,?)", (sha(code), gkey, uid, now()))
             return 200, {"ok": True}
         case ("POST", "game", "report"):
@@ -3795,6 +3892,28 @@ def dispatch(h, con, m, parts, q, body):
                 if r["kind"] in ("bug", "idea"):
                     hit("comment", "Kommentar", "#/%s/%d" % ("bugs" if r["kind"] == "bug" else "ideen", r["ref_id"]),
                         "Kommentar zu %s #%d" % ("Bug" if r["kind"] == "bug" else "Idee", r["ref_id"]), r["body"])
+            if can("code"):  # Audits (wie im Dominion-Portal): Titel, Zusammenfassung, Funde mit Kennung wie «W20»; Treffer nach vorn
+                tl, n_find, n_before = term.lower(), 0, len(out)
+                for r in rows(con, "SELECT slug, data FROM audits ORDER BY slug DESC LIMIT 50"):
+                    try:
+                        d = json.loads(r["data"])
+                    except ValueError:
+                        continue
+                    if not isinstance(d, dict):
+                        continue
+                    day = str(d.get("date") or "")
+                    dmy = ".".join(reversed(day.split("-"))) if day else ""
+                    revs = " ".join(str(x) for x in d.get("reviewers") or [] if isinstance(x, str))
+                    if tl in " ".join(("audit code-audit prüfung", str(d.get("title") or ""), str(d.get("summary") or ""), r["slug"], dmy, revs)).lower():
+                        hit("audit", "Audit", "#/code/audits/" + r["slug"], str(d.get("title") or r["slug"]), str(d.get("summary") or ""), day)
+                    for f in d.get("findings") or []:
+                        if not isinstance(f, dict) or n_find >= 8:
+                            continue
+                        fid, ftitle, fsum = str(f.get("id") or ""), str(f.get("title") or ""), str(f.get("summary") or "")
+                        if tl == fid.lower() or tl in (ftitle + " " + fsum).lower():
+                            n_find += 1
+                            hit("audit", "Audit-Fund", "#/code/audits/%s/%s" % (r["slug"], fid), ("%s %s" % (fid, ftitle)).strip(), fsum, day)
+                out[:] = out[n_before:] + out[:n_before]
             return 200, {"results": out[:40]}
         # ---------- Testplan und Umfrage je Build
         case ("GET", "playtest"):
@@ -4505,6 +4624,7 @@ def dispatch(h, con, m, parts, q, body):
             top = one(con, "SELECT COALESCE(MAX(position), 0) AS p FROM tasks")["p"]
             cur = con.execute("INSERT INTO tasks (ref, grp, kind, title, body, options, link, position, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                               (None, v["grp"], v["kind"], v["title"], v["body"], v["options"], v["link"], top + 1, now(), now()))
+            task_extra(con, cur.lastrowid, v)
             ta_store(con, {"id": cur.lastrowid}, au, ar, uid, v["title"])  # <gw-teamrollen:tapost2>
             return 200, {"id": cur.lastrowid}
         case ("POST", "tasks", "sync"):
@@ -4525,14 +4645,16 @@ def dispatch(h, con, m, parts, q, body):
                 v = task_fields(item, old)
                 au, ar = ta_assignee(con, item, old)  # <gw-teamrollen:tasync1>
                 if old:
-                    same = all(v[k] == old[k] for k in ("grp", "kind", "title", "body", "options", "link", "position"))
+                    same = all(v[k] == old[k] for k in ("grp", "kind", "title", "body", "options", "link", "position", "images", "multi"))
                     if not same:
                         con.execute("UPDATE tasks SET grp=?, kind=?, title=?, body=?, options=?, link=?, position=? WHERE id=?",
                                     (v["grp"], v["kind"], v["title"], v["body"], v["options"], v["link"], v["position"], old["id"]))
+                        task_extra(con, old["id"], v)
                         changed += 1
                 else:
                     con.execute("INSERT INTO tasks (ref, grp, kind, title, body, options, link, position, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                                 (ref, v["grp"], v["kind"], v["title"], v["body"], v["options"], v["link"], v["position"], now(), now()))
+                    task_extra(con, one(con, "SELECT id FROM tasks WHERE ref=?", (ref,))["id"], v)
                     made += 1
                 free += ta_store(con, one(con, "SELECT id, assignee_user, assignee_role FROM tasks WHERE ref=?", (ref,)), au, ar, uid, v["title"], new=not old)  # <gw-teamrollen:tasync2>
             if free:
@@ -4553,7 +4675,7 @@ def dispatch(h, con, m, parts, q, body):
             v = task_fields(data, old)
             status, answer, note = old["status"], old["answer"], old["note"]
             if "answer" in data:
-                answer = S(data, "answer", 300)
+                answer = S(data, "answer", 1200)
             if "note" in data:
                 note = S(data, "note", 4000)
             if data.get("status") in ("offen", "erledigt"):
@@ -4570,6 +4692,7 @@ def dispatch(h, con, m, parts, q, body):
                 processed = now() if data["processed"] else None
             con.execute("UPDATE tasks SET grp=?, kind=?, title=?, body=?, options=?, link=?, position=?, status=?, answer=?, note=?, done_at=?, done_by=?, processed_at=?, updated_at=? WHERE id=?",
                         (v["grp"], v["kind"], v["title"], v["body"], v["options"], v["link"], v["position"], status, answer, note, done_at, done_by, processed, now(), old["id"]))
+            task_extra(con, old["id"], v)
             ta_store(con, old, au, ar, uid, v["title"])  # <gw-teamrollen:tapatch>
             return 200, {"ok": True}
         case ("DELETE", "tasks", tid):
@@ -4761,6 +4884,7 @@ def dispatch(h, con, m, parts, q, body):
                                                 "ORDER BY i.id", (since, since))
             for i in ideas:
                 i["comment_list"] = comments_for(con, "idea", i["id"])
+                i["file_list"] = rows(con, "SELECT id, name, mime, size, disk, created_at FROM files WHERE idea_id=? ORDER BY created_at", (i["id"],))
             chap_sql = "SELECT c.id, c.title, c.book, c.position, c.updated_at, c.body, u.display_name AS editor FROM chapters c LEFT JOIN users u ON u.id=c.updated_by "
             chapters = rows(con, chap_sql + ("" if full else "WHERE c.updated_at>? ") + "ORDER BY c.book, c.position, c.id", () if full else (since,))
             suggestions = rows(con, "SELECT s.*, c.title AS chapter, c.book, u.display_name AS author FROM suggestions s JOIN chapters c ON c.id=s.chapter_id "
@@ -5917,7 +6041,96 @@ def team_sweep(con):
 
 
 def team_active(con):
-    return con.execute("SELECT COUNT(*) FROM agents WHERE active=1 AND last_seen>?", (team_ts(TEAM_ONLINE),)).fetchone()[0]
+    return con.execute("SELECT COUNT(*) FROM agents WHERE active=1 AND last_seen>?", (team_ts(TEAM_ONLINE),)).fetchone()[0] + builtin_online(con)
+
+
+# <gw-eingebaut> ------------------------------------------------- Eingebaute Verbindungen (Aufbau des Dominion-Portals)
+# Das Dominion-Portal kannte keine Agenten-Tabelle: verbunden war, wer Spuren in der Datenbank hinterliess (Claude-Konto per SSH,
+# Storybauer-Bruecke, Testspieler-Abholer, Testrechner, Memory-Abgleich, Gesamtbild). Diese Spuren gelten hier als «eingebaute»
+# Agenten: Sie zaehlen bei «Agenten online» mit und erscheinen in der Agentenliste (builtin: true, nicht bearbeitbar).
+BUILTIN_GB_HOURS = 26  # so lange gilt eine Analyse des Claude-Kontos als Zeichen einer verbundenen Gesamtbild-Wache
+
+
+def builtin_seen(stamp, seconds):
+    return bool(stamp) and stamp > team_ts(seconds)
+
+
+def builtin_links(con):
+    """Eingebaute Verbindungen mit Spuren in diesem Projekt: [{key, name, way, online, last_seen, detail}]. Fehlt eine Tabelle, entfaellt der Eintrag."""
+    out = []
+
+    def add(key, name, way, last, online, detail=""):
+        out.append({"key": key, "name": name, "way": way, "last_seen": last, "online": bool(online), "detail": detail})
+
+    def kv(table, key):
+        r = con.execute("SELECT value FROM %s WHERE key=?" % table, (key,)).fetchone()
+        try:
+            v = json.loads(r[0]) if r else None
+        except ValueError:
+            v = None
+        return v if isinstance(v, dict) else None
+
+    try:  # Claude-Konto (server.py --claude ueber SSH) und weitere Konten aus «stats_agents»
+        bots = stats_agents(con)
+        for u in con.execute("SELECT id, username, display_name, last_seen FROM users WHERE disabled=0").fetchall():
+            if (u[1] or "").lower() not in bots:
+                continue
+            act_at = con.execute("SELECT MAX(created_at) FROM activity WHERE user_id=?", (u[0],)).fetchone()[0]
+            if not act_at:
+                continue  # in diesem Projekt nie gearbeitet
+            last = max(x for x in (act_at, u[3] or "") if x)
+            add("konto-" + (u[1] or "").lower(), u[2] or u[1], "SSH (--claude)", last, builtin_seen(last, TEAM_ONLINE), "Konto «%s»" % u[1])
+    except sqlite3.Error:
+        pass
+    try:  # Storybauer-Bruecke (server.py --bruecke)
+        r = con.execute("SELECT seen_at FROM sb_bridge WHERE id=1").fetchone()
+        if r and r[0]:
+            add("storybauer", "Storybauer-Brücke", "SSH (--bruecke)", r[0], builtin_seen(r[0], SB_ONLINE))
+    except sqlite3.Error:
+        pass
+    try:  # A.I Testspieler: Abholer (kitest/abholen, kitest/herzschlag)
+        a = kv("kitest_kv", "abholer")
+        if a and a.get("at"):
+            add("testspieler", "A.I Testspieler-Abholer", "kitest/abholen", a["at"], builtin_seen(a["at"], R3_ONLINE), a.get("rechner") or "")
+    except sqlite3.Error:
+        pass
+    try:  # Testrechner (testrechner/lauf, /probe)
+        r = con.execute("SELECT name, status, updated_at FROM testrig_runs ORDER BY updated_at DESC LIMIT 1").fetchone()
+        if r:
+            add("testrechner", "Testrechner", "testrechner/lauf", r[2], r[1] == "laeuft" and builtin_seen(r[2], TEAM_ONLINE), r[0] or "")
+    except sqlite3.Error:
+        pass
+    try:  # A.I Memory Abgleich (memory/sync)
+        m = kv("memory_kv", "abgleich")
+        if m and m.get("at"):
+            add("memory", "A.I Memory Abgleich", "memory/sync", m["at"], builtin_seen(m["at"], R3_ONLINE), m.get("rechner") or "")
+    except sqlite3.Error:
+        pass
+    try:  # Gesamtbild: Wache (Herzschlag oder Lesen per --claude/Schluessel) oder eine Analyse
+        w = kv("gesamtbild_kv", "wache") or {}
+        a = kv("gesamtbild_kv", "analyse") or {}
+        last = max([x for x in (w.get("at"), a.get("gespeichert")) if x] or [""])
+        if last:
+            add("gesamtbild", "Gesamtbild-Wache", "gesamtbild", last, builtin_seen(w.get("at"), R3_ONLINE), w.get("name") or "")
+    except sqlite3.Error:
+        pass
+    return out
+
+
+def builtin_online(con):
+    return sum(1 for b in builtin_links(con) if b["online"])
+
+
+def builtin_agents(con, links=None):
+    """Eingebaute Verbindungen in der Form der Agentenliste (GET agents, team/stand); nicht bearbeitbar, ohne Schluessel."""
+    out = []
+    for b in builtin_links(con) if links is None else links:
+        out.append({"id": "eingebaut-" + b["key"], "builtin": True, "name": b["name"], "role": "eingebaut", "provider": "andere",
+                    "provider_label": "Eingebaut", "model": b["way"], "owner": "Eingebaut", "owner_id": -1, "owner_role": "",
+                    "active": 1, "online": b["online"], "last_seen": b["last_seen"], "working": [], "status_note": b["detail"],
+                    "instructions": "", "mine": False, "can_edit": False, "trusted": True, "approved": 1, "pending": False, "key": None})
+    return out
+# </gw-eingebaut>
 
 
 def team_agents(con, uid=None):
@@ -6065,6 +6278,8 @@ def team_stand(con, user, ag):
     mins = team_timeout(con)
     agents = [{k: a[k] for k in ("id", "name", "role", "provider_label", "model", "owner", "active", "online", "last_seen", "working", "status_note")}
               for a in team_agents(con, user["id"])]
+    agents += [dict({k: a[k] for k in ("id", "name", "role", "provider_label", "model", "owner", "active", "online", "last_seen", "working", "status_note")},
+                    builtin=True) for a in builtin_agents(con)]  # <gw-eingebaut>
     return {"project": P.slug, "now": now(), "timeout_min": mins,
             "me": {"user": user["display_name"], "user_id": user["id"], "agent": ag["label"] if ag else None, "agent_id": ag["id"] if ag else None,
                    "role": ag["role"] if ag else None},
@@ -7564,14 +7779,28 @@ def user_purge(con, target):
             other.close()
 
 
+def builds_abs(url):
+    """Webadresse des Build-Ordners mit Host: K9_BUILDS_URL darf ohne Host sein (cyon: /dominion/dl-…/), dann gilt der Host von K9_URL."""
+    return urllib.parse.urljoin(SITE_URL + "/", url) if url else url
+
+
 def starter_info(con):
     """Starter-Programm und Einzeldateien im Unterordner starter/ des Build-Ordners. Dateiname aus der Einstellung
-    «starter_file», sonst <Projektname>-Starter.exe."""
+    «starter_file», sonst <Projektname>-Starter.exe; fehlt diese Datei, gilt ein vorhandener *-Starter.exe (z. B. aus dem
+    Dominion-Portal: Dominion-Starter.exe)."""
     sdir = os.path.join(P.builds, "starter")
     name = os.path.basename(get_setting(con, "starter_file", "")).strip()
     if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z._-]{0,100}", name or ""):
         name = (re.sub(r"[^0-9A-Za-z._-]+", "-", brand_name(con)).strip("-._") or "Spiel") + "-Starter.exe"
-    base = (P.builds_url + "starter/") if P.builds_url else SITE_URL + "/api/starter/"
+    if not os.path.isfile(os.path.join(sdir, name)):
+        try:
+            found = sorted(f for f in os.listdir(sdir) if f.lower().endswith("-starter.exe") and re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z._-]{0,100}", f)
+                           and os.path.isfile(os.path.join(sdir, f)))
+        except OSError:
+            found = []
+        if found:
+            name = "Dominion-Starter.exe" if "Dominion-Starter.exe" in found else found[0]
+    base = (builds_abs(P.builds_url).rstrip("/") + "/starter/") if P.builds_url else SITE_URL + "/api/starter/"
     version = 0
     try:
         with open(os.path.join(sdir, "starter-version.txt"), encoding="utf-8-sig") as f:
@@ -7586,6 +7815,18 @@ def starter_slug(file):
     """Ordner der Einzeldateien eines Builds: Name des Zips ohne Endung (Spiel-1.2.zip -> starter/Spiel-1.2/manifest.txt)."""
     m = re.fullmatch(r"([0-9A-Za-z][0-9A-Za-z._-]*)\.zip", file or "")
     return m.group(1) if m else None
+
+
+def starter_slugs(file):
+    """Moegliche Ordner der Einzeldateien: Gildwerk (starter/Spiel-1.2/) und Dominion-Portal (Dominion-1.03.zip -> starter/1.03/)."""
+    slug = starter_slug(file)
+    if not slug:
+        return []
+    out = [slug]
+    m = re.fullmatch(r"[0-9A-Za-z._]+-([0-9A-Za-z][0-9A-Za-z._-]*)", slug)
+    if m and m.group(1) not in out:
+        out.append(m.group(1))
+    return out
 
 
 SYSTEM_REFS = ("#/code/audits", "#/gesamtbild", "#/kitest")
@@ -7606,6 +7847,7 @@ def lagebild(con):  # <gw-sicherheit>
     one_val = lambda sql, a=(): con.execute(sql, a).fetchone()[0]
     week = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
     open_bugs = "status IN ('neu','bestaetigt','in_arbeit')"
+    links = builtin_links(con)  # <gw-eingebaut>
     return {
         "bugs": {"open": one_val("SELECT COUNT(*) FROM bugs WHERE " + open_bugs),
                  "new_week": one_val("SELECT COUNT(*) FROM bugs WHERE created_at>=?", (week,)),
@@ -7616,8 +7858,9 @@ def lagebild(con):  # <gw-sicherheit>
                   "top": rows(con, "SELECT i.id, i.title, i.status, (SELECT COUNT(*) FROM idea_votes v WHERE v.idea_id=i.id) AS votes "
                                    "FROM ideas i WHERE i.status IN ('neu','diskussion','geplant') ORDER BY votes DESC, i.id DESC LIMIT 5")},
         "jobs": {s: one_val("SELECT COUNT(*) FROM jobs WHERE status=?", (s,)) for s in JOB_STATUS},
-        "agents": one_val("SELECT COUNT(*) FROM agents WHERE active=1"),
-        "agents_online": one_val("SELECT COUNT(*) FROM agents WHERE active=1 AND last_seen>=?", (team_ts(TEAM_ONLINE),)),  # <gw-runde4:online>
+        "agents": one_val("SELECT COUNT(*) FROM agents WHERE active=1") + len(links),
+        "agents_online": one_val("SELECT COUNT(*) FROM agents WHERE active=1 AND last_seen>=?", (team_ts(TEAM_ONLINE),)) + sum(1 for b in links if b["online"]),  # <gw-runde4:online> <gw-eingebaut>
+        "builtin": [{k: b[k] for k in ("key", "name", "online", "last_seen")} for b in links],
         "build": one(con, "SELECT id, label, created_at FROM builds ORDER BY id DESC LIMIT 1"),
         "report": one(con, "SELECT id, title, created_at FROM notes WHERE kind='testbericht' ORDER BY id DESC LIMIT 1"),
         "polls_open": one_val("SELECT COUNT(*) FROM polls WHERE COALESCE(closed_at,'')=''"),
@@ -8400,14 +8643,62 @@ def kt_setup(con, v):
            "denken": v.get("denken") if v.get("denken") in KT_THINK else "low",
            "durchlaeufe": num(v.get("durchlaeufe"), 1, 20, 1), "dauer": num(v.get("dauer"), 60, 4 * 3600, 900),
            "wiederholen": bool(v.get("wiederholen"))}  # wiederholen: im Zeitplan in jedem Zeitfenster erneut spielen
-    spiel = v.get("spiel") if isinstance(v.get("spiel"), dict) else {}
+    spiel = dict(v.get("spiel")) if isinstance(v.get("spiel"), dict) else {}  # Kopie: die Eingabe bleibt fuer kt_legacy_fields unveraendert
     for f in kt_cfg(con)["felder"]:
         if isinstance(f, dict) and f.get("key"):
             spiel[f["key"]] = kt_value(f, spiel.get(f["key"]))
     if len(json.dumps(spiel, ensure_ascii=False)) > 8000:
         raise ApiError(400, "Die Spiel-Einstellungen sind zu lang (höchstens 8000 Zeichen).")
     out["spiel"] = spiel
+    kt_legacy_fields(con, v, out)
     return out
+
+
+# Abholer des Dominion-Portals (Tools/k9_kitest.py) liest die Einstellungen flach: setup["rasse"], ["gegner"], ["stufe"], ["karte"],
+# ["partien"], ["tempo"], ["dauer"], ["ki"] («codex» oder sonst Regel-Bot), ["denken"], ["ohne_nebel"], ["grafik"].
+KT_LEGACY = {"rasse": 0, "gegner": [1], "stufe": 1, "karte": 0, "tempo": 4, "ohne_nebel": False, "grafik": False}
+
+
+def kt_legacy_on(con):
+    """Kennt das Projekt Auftraege im alten Format (Live-Datenbank des Dominion-Portals)? Dann bekommen neue Auftraege alle alten Felder."""
+    try:
+        return bool(one(con, "SELECT 1 AS x FROM kitest_jobs WHERE setup LIKE '%\"rasse\"%' LIMIT 1"))
+    except sqlite3.Error:
+        return False
+
+
+def kt_legacy_fields(con, v, out):
+    """Alte flache Felder mitschreiben: aus den Spiel-Einstellungen, aus der alten Eingabe oder (bei Dominion-Daten) die alte Vorgabe."""
+    spiel = out["spiel"]
+    given = v.get("spiel") if isinstance(v.get("spiel"), dict) else {}  # ausdruecklich gesetzt (nicht nur Vorgabe eines Feldes)
+    if v.get("ki") == "regel":  # alter Regel-Bot = ohne KI-Anbieter
+        out["ki"] = KT_NO_AI
+    if "durchlaeufe" not in v and isinstance(v.get("partien"), int) and not isinstance(v.get("partien"), bool):
+        out["durchlaeufe"] = max(1, min(20, v["partien"]))
+    legacy = kt_legacy_on(con)
+    for k, d in KT_LEGACY.items():
+        if k in given:
+            val = given[k]
+        elif k in v:
+            val = v[k]
+        elif k in spiel:
+            val = spiel[k]
+        elif legacy:
+            val = d
+        else:
+            continue
+        if isinstance(d, bool):
+            val = bool(val)
+        elif isinstance(d, list):
+            val = [int(x) for x in val if isinstance(x, (int, float)) and not isinstance(x, bool)][:7] if isinstance(val, list) else d
+            val = val or d
+        elif not isinstance(val, (int, float)) or isinstance(val, bool):
+            try:
+                val = int(str(val).strip())
+            except ValueError:
+                val = d
+        out[k] = val
+    out["partien"] = out["durchlaeufe"]
 
 
 def kt_local(zone):
@@ -8486,6 +8777,11 @@ def kt_view(r, full=True):
         d["setup"]["durchlaeufe"] = d["setup"]["partien"]
     d["record"] = json.loads(r["record"] or "[]")
     res = json.loads(r["result"] or "{}")
+    if "erfolge" not in res and "siege" in res:  # Ergebnisse aus dem Dominion-Portal zaehlten «siege»
+        res["erfolge"] = res["siege"]
+    for v in res.get("verlauf") or []:
+        if isinstance(v, dict) and "erfolge" not in v and "siege" in v:
+            v["erfolge"] = v["siege"]
     if not full:
         res = {k: res.get(k) for k in ("erfolge", "entschieden", "gespielt", "auffaelligkeiten", "meldung")}
     d["result"] = res
@@ -8668,11 +8964,22 @@ def mem_sync(con, data):
         mem_kv_set(con, "roots", clean)
     return {"pull": pull, "need": need, "deleted": gone, "now": t}
 # </gw-kitest-helper>
-def claude_cli(method, path):
-    """server.py --claude METHODE PFAD [< body.json]  ->  Antwort als JSON auf stdout."""
-    bootstrap()
+def cli_project():
+    """Projekt fuer --claude und --bruecke: «--project KURZNAME», sonst das erste Projekt (main, beim Umstieg die Dominion-Daten)."""
     if "--project" in sys.argv:
         use_project(sys.argv[sys.argv.index("--project") + 1])
+
+
+def claude_cli(method, path, boot=True):
+    """server.py --claude METHODE PFAD [< body.json]  ->  Antwort als JSON auf stdout.
+    bootstrap() bringt dabei alle Datenbanken auf den neusten Stand (auf cyon laufen Migrationen sonst nur mit --init)."""
+    if boot:
+        bootstrap()
+        try:
+            cli_project()
+        except ApiError as e:
+            sys.stdout.buffer.write(json.dumps({"status": e.status, "data": {"error": e.msg}}, ensure_ascii=False).encode("utf-8") + b"\n")
+            return 1
     url = urllib.parse.urlsplit(path)
     parts = [p for p in urllib.parse.unquote(url.path).split("/") if p]
     if parts and parts[0] == "api":
@@ -8694,6 +9001,43 @@ def claude_cli(method, path):
     sys.stdout.buffer.write(json.dumps({"status": status, "data": obj}, ensure_ascii=False).encode("utf-8"))
     sys.stdout.buffer.write(b"\n")
     return 0 if status < 400 else 1
+
+
+def bridge_cli(wait):
+    """server.py --bruecke SEKUNDEN [--project KURZNAME] [< {"models": [...]}]  ->  wartet bis zu SEKUNDEN (hoechstens 50) auf eine
+    Frage an eine der gemeldeten KIs und holt sie dann ab (wie POST storybauer/bridge/poll ueber --claude). Weg der Storybauer-Bruecke
+    des Dominion-Portals per SSH. Das Warten haelt keine Sperre auf der Datenbank; alle 20 s ein Lebenszeichen (sb_bridge.seen_at)."""
+    bootstrap()
+    try:
+        cli_project()
+    except ApiError as e:
+        sys.stdout.buffer.write(json.dumps({"status": e.status, "data": {"error": e.msg}}, ensure_ascii=False).encode("utf-8") + b"\n")
+        return 1
+    body = b"" if sys.stdin is None or sys.stdin.isatty() else sys.stdin.buffer.read().strip()
+    try:
+        ids = [str(m.get("id")) for m in json.loads(body.decode("utf-8")).get("models", []) if isinstance(m, dict)]
+    except Exception:  # noqa: BLE001 - ohne lesbare Liste: nur Lebenszeichen und Abholen ohne Modelle
+        ids = []
+    try:
+        wait = int(wait)
+    except (TypeError, ValueError):
+        wait = 0
+    end = time.time() + max(0, min(wait, 50))
+    beat = 0
+    while True:
+        con = db()
+        try:
+            if time.time() - beat > 20:
+                con.execute("INSERT INTO sb_bridge (id, seen_at, models) VALUES (1,?,'[]') ON CONFLICT(id) DO UPDATE SET seen_at=excluded.seen_at", (now(),))
+                beat = time.time()
+            waiting = [r["model"] for r in rows(con, "SELECT model FROM sb_messages WHERE status='pending'")]
+        finally:
+            con.close()
+        if any(m in ids for m in waiting) or time.time() >= end:
+            break
+        time.sleep(1)
+    sys.stdin = io.TextIOWrapper(io.BytesIO(body))
+    return claude_cli("POST", "storybauer/bridge/poll", boot=False)
 
 
 # <gw-runde3> ---------------------------------------------- Runde 3: Testspieler und Gesamtbild nur mit verbundenem Agenten
@@ -8751,18 +9095,55 @@ R3_GB_MSG = ("Kein Agent für das Gesamtbild verbunden. Zuerst die Gesamtbild-Wa
              "(python tools/gildwerk_gesamtbild.py --dauernd …) oder einen Agenten mit der Rolle «chef» verbinden.")
 
 
+def r3_gb_chef(con):
+    """Freigegebener Agent mit der Rolle «chef», der gerade verbunden ist (oder None)."""
+    return one(con, "SELECT a.name, a.model, a.last_seen FROM agents a LEFT JOIN users u ON u.id=a.owner_id WHERE a.active=1 AND lower(a.role)='chef' "
+                    "AND a.last_seen>? AND (a.owner_id IS NULL OR u.role='admin' OR COALESCE(a.approved,0)=1) ORDER BY a.last_seen DESC LIMIT 1",
+               (team_ts(TEAM_ONLINE),))
+
+
 def r3_gb_status(con):
+    """Verbindung des Gesamtbilds. «live»: Weg des Dominion-Portals (Werkzeug liest GET gesamtbild per --claude/Schluessel und
+    schreibt die Analyse; keine Auftraege), erkannt am Lesen (Wache mit quelle «lesen») oder an einer Analyse des Claude-Kontos."""
     kv = gb_kv(con)
     w = kv.get("wache") if isinstance(kv.get("wache"), dict) else {}
     age = r3_ago(w.get("at"))
     if age is not None and age < R3_ONLINE:
-        return {"verbunden": True, "weg": w.get("weg") or "cli", "name": w.get("name") or "", "modell": w.get("modell") or "", "at": w.get("at"), "sekunden": age}
-    a = one(con, "SELECT a.name, a.model, a.last_seen FROM agents a LEFT JOIN users u ON u.id=a.owner_id WHERE a.active=1 AND lower(a.role)='chef' "
-                 "AND a.last_seen>? AND (a.owner_id IS NULL OR u.role='admin' OR COALESCE(a.approved,0)=1) ORDER BY a.last_seen DESC LIMIT 1",
-            (team_ts(TEAM_ONLINE),))
+        return {"verbunden": True, "weg": w.get("weg") or "cli", "name": w.get("name") or "", "modell": w.get("modell") or "", "at": w.get("at"), "sekunden": age,
+                "live": w.get("quelle") == "lesen"}
+    a = r3_gb_chef(con)
     if a:
         return {"verbunden": True, "weg": "agent", "name": a["name"], "modell": a["model"] or "", "at": a["last_seen"], "sekunden": r3_ago(a["last_seen"])}
+    c = r3_gb_claude(con)
+    if c:
+        return {"verbunden": True, "weg": "cli", "name": c["name"], "modell": "", "at": c["at"], "sekunden": r3_ago(c["at"]), "live": True}
     return {"verbunden": False, "weg": w.get("weg") or "", "name": w.get("name") or "", "modell": w.get("modell") or "", "at": w.get("at"), "sekunden": age}
+
+
+def r3_gb_claude(con):
+    """Letzte Analyse durch ein KI-Konto (Claude per --claude) juenger als BUILTIN_GB_HOURS Stunden? Dann {name, at}, sonst None."""
+    a = gb_kv(con).get("analyse")
+    if not isinstance(a, dict) or not a.get("gespeichert") or a["gespeichert"] < team_ts(BUILTIN_GB_HOURS * 3600):
+        return None
+    r = one(con, "SELECT a.created_at, u.username, u.display_name FROM activity a JOIN users u ON u.id=a.user_id WHERE a.kind='gesamtbild' "
+                 "AND a.text LIKE 'Gesamtbild neu erstellt%' ORDER BY a.id DESC LIMIT 1")
+    if not r or (r["username"] or "").lower() not in stats_agents(con):
+        return None
+    return {"name": r["display_name"] or r["username"], "at": a["gespeichert"]}
+
+
+def r3_gb_cli_beat(con, h, user):
+    """Lesen oder Schreiben des Gesamtbilds per --claude oder mit Schluessel (nicht im Browser) gilt als Lebenszeichen der Wache.
+    Ein frischer echter Herzschlag (gesamtbild/herzschlag) bleibt stehen."""
+    cli = isinstance(h, ClaudeCall)
+    if not (cli or (pf_is_key(user) and user.get("key_scope") != "game")):
+        return
+    w = gb_kv(con).get("wache")
+    age = r3_ago(w.get("at")) if isinstance(w, dict) else None
+    if isinstance(w, dict) and w.get("quelle") != "lesen" and age is not None and age < R3_ONLINE:
+        return
+    v = {"weg": "cli" if cli else "api", "name": r3_line(user.get("display_name"), 60), "at": now(), "quelle": "lesen"}
+    con.execute("INSERT OR REPLACE INTO gesamtbild_kv (key, value) VALUES ('wache', ?)", (json.dumps(v, ensure_ascii=False),))
 
 
 def r3_gb_plan(con):
@@ -9835,6 +10216,9 @@ def main():
             stream.reconfigure(errors="replace")
         except (AttributeError, ValueError):
             pass
+    if "--bruecke" in sys.argv:  # Storybauer-Bruecke per SSH (vor dem Start des Servers abfangen, sonst bindet er den Port)
+        i = sys.argv.index("--bruecke")
+        sys.exit(bridge_cli(sys.argv[i + 1] if len(sys.argv) > i + 1 else "0"))
     if "--claude" in sys.argv:
         i = sys.argv.index("--claude")
         sys.exit(claude_cli(sys.argv[i + 1], sys.argv[i + 2]))

@@ -68,6 +68,48 @@ def png(w, h, rgb):
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
+def scene(w, h, sky, sea, sun=(255, 214, 120), fog=0.0, tower=True, seed=1):
+    """Gemaltes Platzhalter-Bild eines Hafens (Himmel, Sonne, Meer, Leuchtturm, Nebel) als PNG – nur Demodaten fuer die Wiki-Bilder."""
+    horizon, sx, sy, sr = int(h * 0.58), int(w * (0.25 + 0.5 * ((seed * 37) % 10) / 10)), int(h * 0.3), max(6, h // 9)
+    tx, tw, ttop = int(w * 0.72), max(6, w // 28), int(h * 0.22)
+    mix = lambda a, b, t: tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+    out = []
+    for y in range(h):
+        row = bytearray(b"\x00")
+        for x in range(w):
+            if y < horizon:
+                c = mix(sky, (min(255, sky[0] + 70), min(255, sky[1] + 60), min(255, sky[2] + 40)), y / horizon)
+                if (x - sx) ** 2 + (y - sy) ** 2 < sr * sr:
+                    c = sun
+            else:
+                t = (y - horizon) / max(1, h - horizon)
+                c = mix(sea, (sea[0] // 2, sea[1] // 2, sea[2] // 2), t)
+                if ((x // 7 + y // 3 + seed) % 11) == 0:
+                    c = mix(c, (230, 240, 255), 0.35)
+            if tower and tx <= x < tx + tw and ttop <= y < horizon + 6:
+                c = (235, 235, 240) if ((y - ttop) // max(4, h // 18)) % 2 == 0 else (200, 60, 60)
+            if tower and tx - tw // 2 <= x < tx + tw + tw // 2 and ttop - max(4, h // 20) <= y < ttop:
+                c = (255, 230, 140)
+            if fog:
+                c = mix(c, (205, 210, 218), fog * (0.55 + 0.45 * (1 - abs(y - horizon) / h)))
+            row += bytes(c)
+        out.append(bytes(row))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(out)))
+            + chunk(b"IEND", b""))
+
+
+def claude_cli(data, method, path, body):
+    """Wie ein Agent per SSH: server.py --claude METHODE PFAD auf dem Datenordner des Demo-Portals (Konto «claude»)."""
+    import subprocess
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    r = subprocess.run([sys.executable, os.path.join(root, "server.py"), "--claude", method, path], input=json.dumps(body).encode("utf-8"),
+                       capture_output=True, env=dict(os.environ, K9_DATA=os.path.abspath(data)), timeout=120)
+    if r.returncode:
+        print("  ! --claude %s %s -> %s" % (method, path, r.stdout.decode("utf-8", "replace")[:200]))
+    return r.returncode == 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--url", required=True)
@@ -122,6 +164,10 @@ def main():
     # ---------- Builds, Bugs, Ideen
     builds = (adm.call("GET", "builds") or {}).get("builds", [])
     if not any(b["label"] == "0.6-beta" for b in builds):
+        # <gw-live:demo> zwei aeltere Builds: Bilder zeigen «Frühere Builds» und die Build-Leiste im Testplan
+        for lab, note in (("0.4-alpha", L("Erste spielbare Fassung.", "First playable version.")), ("0.5-beta", L("Markt und Werft, neues Menü.", "Market and shipyard, new menu."))):
+            if not any(b["label"] == lab for b in builds):
+                adm.call("POST", "builds", {"label": lab, "commit": "9f8e7d6" if lab == "0.4-alpha" else "5c4b3a2", "notes": note})
         adm.call("POST", "builds", {"label": "0.6-beta", "commit": "a1b2c3d", "notes": L("Neue Karte «Hafen», schnellere Ladezeiten.", "New map “Harbour”, faster loading.")})
         builds = (adm.call("GET", "builds") or {}).get("builds", [])
     bid = builds[0]["id"] if builds else None
@@ -136,7 +182,10 @@ def main():
         lc = adm
         lc.call("POST", "ideas", {"title": L("Die Leuchtturmwärterin kennt das Geheimnis", "The lighthouse keeper knows the secret"), "body": L("Sie taucht in Kapitel 2 auf und gibt Hinweise.", "She appears in chapter 2 and gives hints."), "category": "Story"})
         lc.call("POST", "ideas", {"title": L("Rückblende zur Gründung des Hafens", "Flashback to the founding of the harbour"), "body": L("Kurze spielbare Szene.", "Short playable scene."), "category": "Story"})
-        clients.get("sara", adm).call("POST", "ideas", {"title": L("Wetter wechselt im Lauf des Tages", "Weather changes during the day"), "body": L("Nebel am Morgen, Sturm am Abend.", "Fog in the morning, storm in the evening."), "category": "Spielablauf"})
+    if not any(i["title"].startswith(L("Wetter", "Weather")) for i in ideas):  # <gw-live:demo> Sara darf Ideen evtl. nur lesen: dann reicht Mia sie ein
+        w = {"title": L("Wetter wechselt im Lauf des Tages", "Weather changes during the day"), "body": L("Nebel am Morgen, Sturm am Abend.", "Fog in the morning, storm in the evening."), "category": "Spielablauf"}
+        if "sara" not in clients or clients["sara"].call("POST", "ideas", w) is None:
+            adm.call("POST", "ideas", w)
 
     # ---------- Story und Weltdossier
     story = adm.call("GET", "story") or {}
@@ -232,8 +281,8 @@ def main():
         adm.call("POST", "kitest", {"title": L("Speichern und Laden im Hafen", "Save and load in the harbour"), "goal": L("Speichere dreimal und lade wieder. Achte auf verlorene Gegenstände.", "Save three times and load again. Watch for lost items."),
                                     "status": "offen"})
     gb = adm.call("GET", "gesamtbild") or {}
-    if not gb.get("analyse"):
-        adm.call("POST", "gesamtbild", {"analyse": {"modell": "Demo", "lage": L("Das Hafen-Level ist fast fertig. Offen sind der Absturz beim Speichern (B1) und Kapitel 2 (ST:2).", "The harbour level is almost done. Still open: the crash when saving (B1) and chapter 2 (ST:2)."),
+    if not gb.get("analyse"):  # <gw-live:demo> geschrieben vom Konto «claude» per --claude: zaehlt als eingebaute Verbindung
+        claude_cli(a.data, "POST", "gesamtbild", {"analyse": {"modell": "Demo", "lage": L("Das Hafen-Level ist fast fertig. Offen sind der Absturz beim Speichern (B1) und Kapitel 2 (ST:2).", "The harbour level is almost done. Still open: the crash when saving (B1) and chapter 2 (ST:2)."),
                                                     "in_arbeit": [{"text": L("Speicherstand absichern", "Make save games safe"), "refs": ["J1"]}],
                                                     "offen": [{"text": L("Kamera ruckelt beim Zoomen", "Camera stutters when zooming"), "warum": L("Stört beim Testen", "Disturbs testing")}],
                                                     "naechste_schritte": [{"text": L("Testrunde mit 0.6-beta", "Test round with 0.6-beta"), "warum": L("Absturz prüfen", "Check the crash")}],
@@ -276,6 +325,52 @@ def main():
             for view, col in (("vorne", (110, 120, 130)), ("seitlich", (100, 110, 125)), ("hinten", (95, 105, 120)), ("oben", (120, 125, 135))):
                 adm.call("PUT", "assets/upload?werkstatt=%d&filename=%s.png&label=%s&review=1" % (wid, view, view), raw=png(160, 160, col), ctype="image/png")
         adm.call("POST", "assets/werkstatt", {"name": L("Laterne am Steg", "Lantern on the jetty"), "beschreibung": L("Alte Öllaterne, warmes Licht.", "Old oil lantern, warm light."), "category": "Requisite"})
+    # <gw-live:demo> Bildschirmfotos am Bug, Team-Aufgaben mit Bildern (Medienordner), Verweisen und Mehrfachwahl, Starter,
+    # eingebaute Verbindungen (Storybauer-Brücke; Claude-Konto per --claude). Nur Demodaten.
+    bugs = (adm.call("GET", "bugs") or {}).get("bugs", [])
+    cam = next((b for b in bugs if "[Demo]" in b["title"] and b.get("severity") == "mittel"), bugs[-1] if bugs else None)
+    if cam and not (adm.call("GET", "bugs/%d" % cam["id"]) or {}).get("bug", {}).get("files"):
+        for n, (sky, sea, fog) in enumerate((((70, 110, 170), (30, 70, 120), 0.0), ((90, 100, 130), (40, 60, 90), 0.35))):
+            adm.call("PUT", "bugs/%d/files?name=%s" % (cam["id"], L("zoom-%d.png", "zoom-%d.png") % (n + 1)), raw=scene(480, 300, sky, sea, fog=fog, seed=n + 3), ctype="image/png")
+    for name, sky, sea, fog, sun, tower, seed in (("hafen-zoom.jpg", (70, 110, 170), (30, 70, 120), 0.0, (255, 214, 120), True, 2),
+                                                 ("hafen-nebel.jpg", (120, 130, 150), (50, 70, 95), 0.6, (240, 230, 200), True, 5),
+                                                 ("hafen-sturm.jpg", (45, 50, 75), (20, 35, 55), 0.0, (200, 200, 220), True, 8),
+                                                 ("werft-skizze.jpg", (190, 150, 110), (90, 80, 70), 0.0, (255, 200, 140), False, 4)):
+        # Der Medienordner nimmt nur .jpg an; der Inhalt ist ein PNG – Browser erkennen das Bild am Inhalt.
+        adm.call("PUT", "media/" + name, raw=scene(640, 400, sky, sea, sun=sun, fog=fog, tower=tower, seed=seed), ctype="image/jpeg")
+    ideas = (adm.call("GET", "ideas") or {}).get("ideas", [])
+    wetter = next((i for i in ideas if i["title"].startswith(L("Wetter", "Weather"))), None)
+    if wetter and not (adm.call("GET", "ideas/%d" % wetter["id"]) or {}).get("idea", {}).get("files"):
+        adm.call("PUT", "ideas/%d/files?name=wetter.png" % wetter["id"], raw=scene(480, 300, (120, 130, 150), (50, 70, 95), fog=0.5, seed=6), ctype="image/png")
+    tasks = (adm.call("GET", "tasks") or {}).get("tasks", [])
+    if cam and not any(t.get("ref") == "demo-kamera" for t in tasks):
+        claude_cli(a.data, "POST", "tasks/sync", {"tasks": [
+            {"ref": "demo-kamera", "grp": L("Bugs – Grafik", "Bugs – Graphics"), "kind": "entscheid", "position": 1, "assignee_user": me["id"],
+             "title": L("Bug %d: Kamera ruckelt – wann beheben?", "Bug %d: camera stutters – when to fix?") % cam["id"],
+             "body": L("Tom hat das Ruckeln mit zwei Bildschirmfotos gemeldet. Die Ursache ist bekannt (Zoomstufen werden jedes Bild neu geladen).",
+                       "Tom reported the stutter with two screenshots. The cause is known (zoom levels are reloaded every frame)."),
+             "options": [L("Sofort, vor 0.7", "Right away, before 0.7"), L("Mit dem neuen Kamerasystem", "With the new camera system"), L("Erst nach der Testrunde", "Only after the test round")],
+             "images": [{"file": "hafen-zoom.jpg", "caption": L("So soll der Zoom im Hafen aussehen", "This is how the zoom in the harbour should look")}]},
+            {"ref": "demo-wetter", "grp": L("Spielideen", "Game ideas"), "kind": "frage", "position": 2, "multi": True, "link": "#/ideen/%d" % wetter["id"] if wetter else "",
+             "title": L("Welche Wetterarten soll der Hafen bekommen?", "Which kinds of weather should the harbour get?"),
+             "body": L("Sara hat zwei Stimmungen gemalt. Mehrere Antworten sind möglich.", "Sara painted two moods. Several answers are possible."),
+             "options": [L("Nebel", "Fog"), L("Regen", "Rain"), L("Sturm", "Storm"), L("Schnee", "Snow")],
+             "images": [{"file": "hafen-nebel.jpg", "caption": L("Nebel am Morgen", "Fog in the morning")}, {"file": "hafen-sturm.jpg", "caption": L("Sturm am Abend", "Storm in the evening")}]},
+            {"ref": "demo-werft", "grp": L("Leistungsheft", "Specification"), "kind": "pruefen", "position": 3, "assignee_role": "story", "link": "#/leistungsheft",
+             "title": L("Skizze der Werft prüfen", "Check the shipyard sketch"),
+             "body": L("Passt die Skizze zum Abschnitt «Hafen-Level» im Leistungsheft?", "Does the sketch match the section “harbour level” in the specification?"),
+             "images": [{"file": "werft-skizze.jpg", "caption": L("Erste Skizze der Werft", "First sketch of the shipyard")}]}]})
+        crash = next((t for t in tasks if t["title"].startswith(L("Ist der Absturz", "Is the crash"))), None)
+        if crash:  # eine erledigte Aufgabe: «wartet auf Claude» im Fortschritt und in der Ansicht «Erledigt»
+            adm.call("PATCH", "tasks/%d" % crash["id"], {"status": "erledigt", "note": L("Ja, nach dem dritten Speichern stürzt es noch ab.", "Yes, it still crashes after the third save.")})
+    # Starter: Platzhalter-Datei im Unterordner starter des Build-Ordners (nur Demo), damit «Starter herunterladen» erscheint.
+    sdir = os.path.join(a.data, "builds", "starter")
+    os.makedirs(sdir, exist_ok=True)
+    if not any(f.lower().endswith("-starter.exe") for f in os.listdir(sdir)):
+        with open(os.path.join(sdir, L("Sternenhafen", "Starhaven") + "-Starter.exe"), "wb") as f:
+            f.write(b"MZ demo starter placeholder")
+    # Storybauer-Brücke meldet sich (eingebaute Verbindung «Storybauer-Brücke»).
+    adm.call("POST", "storybauer/bridge/poll", {"models": [{"id": "claude", "label": "Claude"}]})
     print("Demodaten fertig.")
 
 

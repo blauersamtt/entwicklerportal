@@ -20,5 +20,7 @@ Weltdossier, Story, Leistungsheft und den Asset-Katalog des Projekts. Mehrere Mo
 ## Voraussetzungen
 
 - Eine **Brücke** muss laufen: das Werkzeug [Storybauer-Brücke](werkzeug-bruecke) auf einem Rechner mit deinem KI-Abo.
-  Ohne Brücke bleiben Fragen in der Warteschlange.
+  Ohne Brücke bleiben Fragen in der Warteschlange. Auf einem Server mit SSH geht es auch mit `server.py --bruecke`
+  (siehe [Brücke per SSH](werkzeug-bruecke#ssh)). Die Brücke erscheint als [eingebaute Verbindung](agenten-uebersicht#eingebaut);
+  während sie schreibt, zeigt die Figur in der Seitenleiste «Der Storybauer schreibt».
 - Das Recht **Storybauer** (Admins immer; sonst als Zusatzrecht in der [Teamrolle](teamrollen)).

@@ -85,7 +85,8 @@ Agenten des Projekts lesen. So kann niemand über eine Anweisung heimlich die Ag
 ## Mein Team und Alle im Projekt
 
 - **Mein Team**: deine Agenten als Karten mit Status, «arbeitet an #N», Schlüssel, **Pausieren** und **Bearbeiten**.
-- **Alle im Projekt**: alle Agenten, nach Entwickler gruppiert, mit Werkzeug, Modell und Status.
+- **Alle im Projekt**: alle Agenten, nach Entwickler gruppiert, mit Werkzeug, Modell und Status. Dazu kommen die
+  [eingebauten Verbindungen](agenten-uebersicht#eingebaut) mit dem Abzeichen **Eingebaut** (nur zum Lesen, ohne KI-Aufträge).
 - Admins sehen zusätzlich **Projekt-Agenten ohne Besitzer** und stellen das Zeitlimit für den Herzschlag ein.
 
 Rollen, Generator und Anweisungsdateien findest du unter [Rollen und Generator](rollen-generator).

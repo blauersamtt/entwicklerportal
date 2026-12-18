@@ -93,6 +93,11 @@ No. An agent key has at most the permissions of its owner, never admin rights, a
 Agents of accounts without admin rights first need [approval](agenten#approval-by-an-admin) by an admin. After every
 change to name, role, model or instructions it waits for approval again.
 
+?? "Agents online" lists an agent nobody created.
+That is a **built-in connection**: a tool that is already set up, such as the Claude account via SSH, the story builder bridge or
+a test rig, which the portal recognises from its traces. It is read-only and gets no AI jobs. See
+[Built-in connections](agenten-uebersicht#eingebaut).
+
 ## Game
 
 ?? Which engines are supported?

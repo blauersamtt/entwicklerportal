@@ -3,7 +3,7 @@ titel: Team, Konten und Einladungen
 thema: team
 reihenfolge: 1
 kurz: Leute einladen oder Konten direkt anlegen, Admin und Teamrollen vergeben, Passwörter zurücksetzen und Konten löschen.
-stichworte: Team, Konto, Einladung, einladen, Benutzer, Passwort, Rechte, Rolle & Rechte, löschen, sperren, Admin, Teammitglied, Teamrolle
+stichworte: Team, Konto, Einladung, einladen, Benutzer, Passwort, Rechte, Rolle & Rechte, löschen, sperren, Admin, Teammitglied, Teamrolle, Suche, Filter, Mehrfachauswahl, Kontenliste
 ---
 Unter **Team** verwaltest du, wer Zugang zum Portal hat. Konten gibt es **nur per Einladung** oder direkt angelegt –
 eine offene Registrierung gibt es nicht.
@@ -40,14 +40,29 @@ Im [Einrichtungs-Assistenten](einrichtungs-assistent) gibt es dieselbe Einladung
 In der Karte **Konto anlegen** Benutzername, Anzeigename und **Rolle im Team** (Chips wie oben) eintragen. Das Portal erzeugt
 einen Link, mit dem die Person ihr Passwort setzt.
 
-## Rolle & Rechte, Passwort und Löschen
+## Die Kontenliste
 
-In der Kontenliste steht in der Spalte **Rolle im Team** das Abzeichen **Admin** und die Teamrollen. Jedes Konto hat Knöpfe:
+Über der Liste stehen ein **Suchfeld** (Name oder Benutzername), die Filter **Rolle** (Admin oder Mitarbeiter) und **Status**
+(aktiv, gesperrt, noch nie angemeldet) und die Zahl der Konten. Jede Zeile zeigt Person, **Rolle im Team** (Abzeichen **Admin**
+und Teamrollen), Status und «Zuletzt da». Dein eigenes Konto trägt «du», das eingebaute KI-Konto «KI».
 
-- **Rolle & Rechte**: Admin an- oder abwählen, Teamrollen ankreuzen. Darunter zugeklappt die Ausnahme «Angepasst / sichtbare Seiten», dann Profil und Kontakt.
-- **Passwort-Link**: einen neuen Link zum Setzen des Passworts erzeugen.
-- **Sperren**: Anmeldung verhindern, ohne etwas zu löschen.
-- **Konto löschen**: Sitzungen und Schlüssel werden entfernt; Beiträge bleiben unter dem Anzeigenamen stehen.
+![Kontenliste mit zwei gewählten Konten, Vorschau «2 Konten sperren» und Zeilenmenü](bild:team-konten)
+
+### Das Menü ⋯ je Konto
+
+- **Rolle & Rechte …**: Admin an- oder abwählen, Teamrollen ankreuzen. Darunter zugeklappt die Ausnahme «Angepasst / sichtbare Seiten», dann Profil und Kontakt.
+- **Profil ansehen**: die Profilkarte.
+- **Passwort setzen …** oder **Passwort-Link erzeugen** (die Person wählt selbst ein neues).
+- **Sperren** / **Entsperren**: Anmeldung verhindern, ohne etwas zu löschen.
+- **Konto löschen …**: Sitzungen und Schlüssel werden entfernt; Beiträge bleiben unter dem Anzeigenamen stehen.
+
+### Mehrere Konten auf einmal
+
+1. Links die Kästchen der Konten ankreuzen (das Kästchen im Kopf wählt alle angezeigten).
+2. In der Leiste **Rolle ändern**, **Sperren**, **Entsperren** oder **Löschen** wählen.
+3. Das Portal zeigt zuerst eine **Vorschau**, z. B. «2 Konten sperren», und nennt, wer **ausgelassen** wird und warum
+   (eigenes Konto, eingebautes KI-Konto, schon gesperrt …).
+4. Erst **Anwenden auf 2** (bzw. **Löschen: 2**) führt es aus. **Abbrechen** oder **× Auswahl aufheben** bricht ab.
 
 > [!WARNUNG]
 > **Der letzte Admin lässt sich nicht entfernen oder sperren.** Das Portal lehnt das ab, damit immer jemand alles verwalten

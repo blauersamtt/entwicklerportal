@@ -17,6 +17,10 @@ Hänger und Fehler. Die Seite zeigt den Lauf **live** (alle 10 Sekunden neu).
 - **Fehler** nach Art, eigene Kennzahlen und das Ergebnis.
 - **Frühere Läufe** zum Vergleichen. Ein laufender Lauf steht zuoberst.
 
+Dieselbe Karte erscheint oben im [Cockpit](cockpit) und in der [Statistik](statistik), sobald es einen Lauf gibt.
+Solange ein Lauf läuft, zeigt die Figur in der Seitenleiste «Testrechner misst», und der Testrechner zählt als
+[eingebaute Verbindung](agenten-uebersicht#eingebaut).
+
 ## Einen Testrechner einrichten
 
 Der Testrechner meldet sich über das Werkzeug [Testrechner](werkzeug-testrechner). Es startet einen beliebigen Befehl (z. B.

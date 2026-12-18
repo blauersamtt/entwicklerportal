@@ -36,13 +36,24 @@ GEN = ("(async()=>{const b=[...document.querySelectorAll('button')].find(x=>/^(G
 WIZ = ("(async()=>{await new Promise(r=>setTimeout(r,800));const b=[...document.querySelectorAll('.gwh-wiz-bar button')][%d];if(b)b.click();"
        "await new Promise(r=>setTimeout(r,1500));window.scrollTo(0,0);return !!b})()")
 # </gw-runde3:helpers>
+# <gw-live:helpers> Team-Aufgabe in der Liste waehlen (Titel passt zum Muster), danach weiteres JavaScript; Kontenliste mit Auswahl.
+TASK = ("(async()=>{await new Promise(r=>setTimeout(r,800));const b=[...document.querySelectorAll('.tk-row')].find(x=>%s.test(x.textContent));if(b)b.click();"
+        "await new Promise(r=>setTimeout(r,600));window.scrollTo(0,0);%s return !!b})()")
+KONTEN = ("(async()=>{await new Promise(r=>setTimeout(r,900));const m=document.querySelector('.mt');if(!m)return false;m.scrollIntoView({block:'start'});window.scrollBy(0,-90);window.__gwKeep=1;"
+          "for(let i=0;i<2;i++){const c=[...m.querySelectorAll('.mt-row:not(.sel) input[type=checkbox]')].filter(x=>!x.closest('.mt-row').querySelector('.mt-tag'));if(c[0])c[0].click();await new Promise(r=>setTimeout(r,200));}"
+          "await new Promise(r=>setTimeout(r,300));const s=[...m.querySelectorAll('.mt-bulk button')].find(x=>/^(Sperren|Block)$/.test(x.textContent.trim()));if(s)s.click();"
+          "await new Promise(r=>setTimeout(r,300));const rows=[...m.querySelectorAll('.mt-row:not(.sel) .mt-dots')];const d=rows[rows.length-1];if(d)d.click();"
+          "await new Promise(r=>setTimeout(r,500));return true})()")
+# </gw-live:helpers>
 CLICK = "(async()=>{const b=[...document.querySelectorAll('button,a')].find(x=>%s.test(x.textContent.trim()));if(b)b.click();await new Promise(r=>setTimeout(r,900));return 1})()"
 SHOTS = [
     ("uebersicht", "", 900, None),
     ("cockpit", "cockpit", 900, None),
     ("statistik", "statistik", 1100, None),
     ("leistungsheft", "leistungsheft", 900, None),
-    ("aufgaben", "aufgaben", 900, None),
+    ("aufgaben", "aufgaben", 1450, TASK % ("/Kamera|camera/i", "")),  # <gw-live:shots> Team-Aufgabe mit Bildern und Bug-Karte
+    ("aufgaben-bildbetrachter", "aufgaben", 900, TASK % ("/Kamera|camera/i", "const f=document.querySelector('.tk-pic');if(f)f.click();await new Promise(r=>setTimeout(r,900));")),
+    ("aufgaben-mehrfach", "aufgaben", 1750, TASK % ("/Wetter|weather/i", "[...document.querySelectorAll('.tk-opt')].slice(0,2).forEach(b=>b.click());await new Promise(r=>setTimeout(r,300));const o=document.querySelector('.tk-opt');if(o)o.scrollIntoView({block:'center'});await new Promise(r=>setTimeout(r,300));")),
     ("bugs", "bugs", 900, None),
     ("bug-melden", "bugs/neu", 1000, None),
     ("bug-detail", "bugs/1", 1000, None),
@@ -65,13 +76,16 @@ SHOTS = [
     ("uebergaben", "uebergaben", 900, None),
     ("memory", "memory", 900, None),
     ("team", "team", 900, None),
+    ("team-konten", "team", 900, KONTEN),  # <gw-live:shots> Suche, Filter, Mehrfachauswahl mit Vorschau und Zeilenmenü
     ("teamrollen", "team/rollen", 1000, None),
     ("verbinden", "verbinden/00112233445566778899aabbccddeeff", 900, None),
+    ("verbinden-starter", "verbinden/00112233445566778899aabbccddeeff/starter", 900, None),  # <gw-live:shots>
     ("konto", "konto", 1100, None),
     ("chat", "chat", 900, None),
     ("chat-erwaehnung", "chat", 900, "(async()=>{const f=document.querySelector('.chat textarea, .chat [contenteditable], textarea');if(f){f.focus();document.execCommand('insertText',false,'@');f.dispatchEvent(new InputEvent('input',{bubbles:true}));}await new Promise(r=>setTimeout(r,1200));return 1})()"),
     ("glocke", "", 900, "(async()=>{const b=document.querySelector('.tb-bell button');if(b)b.click();await new Promise(r=>setTimeout(r,800));return 1})()"),
     ("agenten-uebersicht", "agenten/uebersicht", 1000, None),
+    ("agenten-eingebaut", "agenten", 900, SCROLL % "'.gwh-tablewrap'"),  # <gw-live:shots> eingebaute Verbindungen in der Liste
     ("agenten", "agenten", 1000, None),
     ("agenten-menue", "agenten/uebersicht", 900, "(async()=>{const b=document.querySelector('.tb-agbtn');if(b)b.click();await new Promise(r=>setTimeout(r,900));return 1})()"),
     ("agent-freigabe", "agenten", 900, "(async()=>{await new Promise(r=>setTimeout(r,600));const e=document.querySelector('.gw-sec2-pend');if(e){const c=e.closest('.card,.gw-card,tr,li')||e;c.scrollIntoView({block:'center'});window.__gwKeep=1;e.style.outline='2px solid #7dff9a';e.style.outlineOffset='4px';e.style.borderRadius='6px';}await new Promise(r=>setTimeout(r,500));return !!e})()"),

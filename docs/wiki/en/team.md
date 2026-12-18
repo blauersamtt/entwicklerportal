@@ -3,7 +3,7 @@ titel: Team, accounts and invitations
 thema: team
 reihenfolge: 1
 kurz: Invite people or create accounts directly, assign admin and team roles, reset passwords and delete accounts.
-stichworte: team, account, invitation, invite, user, password, rights, role & rights, permissions, delete, lock, admin, team member, team role
+stichworte: team, account, invitation, invite, user, password, rights, role & rights, permissions, delete, lock, admin, team member, team role, search, filter, multi-select, account list
 ---
 Under **Team** you manage who has access to the portal. Accounts only exist **by invitation** or when created directly –
 there is no open registration.
@@ -40,14 +40,29 @@ The [setup wizard](einrichtungs-assistent) has the same invitation in short form
 In the **Create account** card, enter a username, display name and **Role in the team** (chips as above). The portal
 generates a link with which the person sets their password.
 
-## Role & rights, password and deleting
+## The account list
 
-In the account list the column **Role in the team** shows the **Admin** badge and the team roles. Each account has buttons:
+Above the list there are a **search field** (name or username), the filters **Role** (admin or member) and **Status**
+(active, locked, never signed in) and the number of accounts. Each row shows the person, **Role in the team** (**Admin** badge
+and team roles), status and "Last seen". Your own account is marked "you", the built-in AI account "AI".
 
-- **Role & rights**: switch admin on or off, tick team roles. Below it, collapsed, the exception «Customised / visible pages», then profile and contact.
-- **Password link**: generate a new link for setting the password.
-- **Lock**: prevent sign-in without deleting anything.
-- **Delete account**: sessions and keys are removed; contributions remain under the display name.
+![Account list with two selected accounts, the preview "2 accounts block" and the row menu](bild:team-konten)
+
+### The ⋯ menu per account
+
+- **Role & rights …**: switch admin on or off, tick team roles. Below it, collapsed, the exception «Customised / visible pages», then profile and contact.
+- **View profile**: the profile card.
+- **Set password …** or **Create password link** (the person chooses a new one).
+- **Lock** / **Unlock**: prevent sign-in without deleting anything.
+- **Delete account …**: sessions and keys are removed; contributions remain under the display name.
+
+### Several accounts at once
+
+1. Tick the boxes of the accounts on the left (the box in the header selects all shown).
+2. In the bar choose **Change role**, **Lock**, **Unlock** or **Delete**.
+3. The portal first shows a **preview**, e.g. "2 accounts block", and names who is **skipped** and why
+   (your own account, the built-in AI account, already locked …).
+4. Only **Apply to 2** (or **Delete: 2**) carries it out. **Cancel** or **× Clear selection** stops it.
 
 > [!WARNING]
 > **The last admin cannot be removed or locked.** The portal refuses this so that someone can always manage everything.

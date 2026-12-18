@@ -12,7 +12,7 @@ kurzen **Umfrage** nach dem Spielen.
 
 ## Testen mit dem Testplan
 
-1. **Testplan** öffnen und oben rechts den Build wählen.
+1. **Testplan** öffnen und oben rechts den Build wählen: Die drei neusten stehen als Knöpfe nebeneinander, ältere in der Auswahl daneben.
 2. Die **Prüfliste** abarbeiten: jeden Punkt als bestanden oder nicht bestanden markieren. Jeder hakt für sich ab.
 3. Die **Umfrage** ausfüllen (Spass, Verständlichkeit, Stabilität, was gestört hat). Antworten werden sofort gespeichert.
 4. Gefundene Fehler als [Bug](bugs) melden.

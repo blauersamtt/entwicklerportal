@@ -40,7 +40,7 @@ Entries with **[+]** bundle related pages:
 **Wiki** (last entry under Project) opens the start page of this wiki in your language in a new tab.
 For help on the page you have open, use the **?** button at the top right.
 
-## The header (top)
+## The header (top) {#kopfzeile}
 
 From left to right:
 
@@ -48,7 +48,7 @@ From left to right:
 - **Project selector**: switch between several [projects](projekte).
 - **Report bug**: opens the form right away.
 - **Sun/moon**: light or dark theme.
-- **Magnifying glass**: search across everything (also with [[Ctrl+K]] or [[/]]).
+- **Magnifying glass**: search across everything, including audits and their findings (also with [[Ctrl+K]] or [[/]]).
 - **Bell**: your notifications (see [Chat and mentions](chat-erwaehnungen)).
 - **?** (Help): opens the matching page in this wiki, in your language.
 - **Robot**: the "Agents" menu with [Overview](agenten-uebersicht), [Agents](agenten), [AI jobs](auftragsbrett), [Connection](anbindung) and [Projects](projekte).

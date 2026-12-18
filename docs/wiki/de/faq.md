@@ -98,6 +98,11 @@ Nein. Ein Agenten-Schlüssel hat höchstens die Rechte seines Besitzers, nie Adm
 Agenten von Konten ohne Admin-Rechte brauchen zuerst eine [Freigabe](agenten#freigabe-durch-einen-admin) durch einen
 Admin. Nach jeder Änderung an Name, Rolle, Modell oder Anweisung wartet er erneut darauf.
 
+?? Unter «Agenten online» steht ein Agent, den niemand angelegt hat.
+Das ist eine **eingebaute Verbindung**: ein schon eingerichtetes Werkzeug wie das Claude-Konto per SSH, die Storybauer-Brücke oder
+ein Testrechner, das das Portal an seinen Spuren erkennt. Sie ist nur zum Lesen und bekommt keine KI-Aufträge. Siehe
+[Eingebaute Verbindungen](agenten-uebersicht#eingebaut).
+
 ## Spiel
 
 ?? Welche Engines werden unterstützt?

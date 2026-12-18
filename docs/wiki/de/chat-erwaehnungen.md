@@ -12,10 +12,11 @@ Hinweis in der **Glocke**.
 
 ## Schreiben und erwähnen
 
-1. **Chat** öffnen und links einen Kanal wählen (z. B. `#allgemein`).
-2. Unten Text schreiben. Tippst du **@**, erscheint eine Liste der Leute, die den Kanal sehen dürfen.
+1. **Chat** öffnen und links unter **Kanäle** einen Kanal wählen (z. B. `#allgemein`). Oben stehen Name und Thema des Kanals;
+   der Stift daneben öffnet **Kanal bearbeiten** (für die Person, die ihn angelegt hat, und Admins).
+2. Unten Text schreiben. Das Feld wächst mit; [[Enter]] sendet, [[Umschalt+Enter]] macht eine neue Zeile. Tippst du **@**, erscheint eine Liste der Leute, die den Kanal sehen dürfen.
 3. Mit Pfeiltasten und [[Enter]] (oder per Klick) eine Person wählen. Sie erscheint als Namensschild.
-4. **Senden**.
+4. Mit [[Enter]] oder dem Pfeil rechts im Feld senden.
 
 ![Beim Tippen von @ erscheint die Auswahl](bild:chat-erwaehnung)
 

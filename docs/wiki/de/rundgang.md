@@ -40,7 +40,7 @@ Einträge mit **[+]** fassen verwandte Seiten zusammen:
 **Wiki** (letzter Eintrag unter Projekt) öffnet die Startseite dieses Wikis in deiner Sprache in einem neuen Tab.
 Hilfe genau zur offenen Seite gibt der Knopf **?** oben rechts.
 
-## Die Kopfzeile (oben)
+## Die Kopfzeile (oben) {#kopfzeile}
 
 Von links nach rechts:
 
@@ -48,7 +48,7 @@ Von links nach rechts:
 - **Projektauswahl**: zwischen mehreren [Projekten](projekte) wechseln.
 - **Bug melden**: öffnet sofort das Formular.
 - **Sonne/Mond**: helles oder dunkles Design.
-- **Lupe**: Suche über alles (auch mit [[Strg+K]] oder [[/]]).
+- **Lupe**: Suche über alles, auch Audits und ihre Funde (auch mit [[Strg+K]] oder [[/]]).
 - **Glocke**: deine Mitteilungen (siehe [Chat und Erwähnungen](chat-erwaehnungen)).
 - **?** (Hilfe): öffnet die passende Seite in diesem Wiki, in deiner Sprache.
 - **Roboter**: das Menü «Agenten» mit [Übersicht](agenten-uebersicht), [Agenten](agenten), [KI-Aufträge](auftragsbrett), [Anbindung](anbindung) und [Projekten](projekte).

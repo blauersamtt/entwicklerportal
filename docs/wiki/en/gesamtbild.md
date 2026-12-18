@@ -25,6 +25,12 @@ Connected means it reported in the last ten minutes: the [overall picture watche
 minute) or an approved agent with the **Chief** role that is online. The top then shows in green
 **connected: <name>, last seen …**. Admins can use **Queue anyway** to create a job that waits until an agent comes.
 
+**Third way: read directly from the portal.** A tool that reads or writes the overall picture via `server.py --claude …` (over SSH)
+or with a key also counts as connected – every read counts as a sign of life. An analysis by the Claude account that is younger
+than 26 hours is enough as well. The line at the top then ends with **reads directly from the portal**. On this way **Analyse again**
+does not create an AI job but only notes the request; the tool sees it the next time it reads.
+The watcher appears among the [built-in connections](agenten-uebersicht#eingebaut).
+
 ## Schedule: how often it analyses {#zeitplan}
 
 ![The schedule of the overall picture](bild:gesamtbild-zeitplan)

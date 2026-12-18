@@ -16,6 +16,12 @@ align their work with it. The [Overall picture](gesamtbild) also compares the cu
 2. Write a title and text. The editor supports headings, lists, tables and bold text.
 3. **Save**. Every change is kept as a version.
 
+## From the note to the right place
+
+When Claude has read and planned a bug or an idea, it carries a **note** such as "✓ Read · Schritt 4 – Speichern"
+or "Paket 62". A click on it opens the spec at the matching chapter and highlights the section (step, package,
+principle such as "G7" or heading). If there is no section of its own, the start opens with a hint.
+
 ## Tips for a good spec
 
 - Short sections with clear headings, e.g. "Goal", "Must", "Could", "Not".

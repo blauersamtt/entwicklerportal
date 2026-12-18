@@ -26,6 +26,12 @@ jede Minute) oder ein freigegebener Agent mit der Rolle **Chef**, der online ist
 **verbunden: <Name>, zuletzt gesehen vor …**. Admins können mit **Trotzdem vormerken** einen Auftrag anlegen, der wartet,
 bis ein Agent kommt.
 
+**Dritter Weg: direkt aus dem Portal lesen.** Ein Werkzeug, das das Gesamtbild per `server.py --claude …` (über SSH) oder mit einem
+Schlüssel liest oder schreibt, gilt ebenfalls als verbunden – jedes Lesen zählt als Lebenszeichen. Auch eine Analyse des
+Claude-Kontos, die jünger als 26 Stunden ist, reicht. Die Zeile oben endet dann mit **liest direkt aus dem Portal**. Auf diesem Weg
+legt **Neu analysieren** keinen KI-Auftrag an, sondern merkt nur die Anfrage vor; das Werkzeug sieht sie beim nächsten Lesen.
+Die Wache erscheint unter den [eingebauten Verbindungen](agenten-uebersicht#eingebaut).
+
 ## Zeitplan: wie oft analysiert wird {#zeitplan}
 
 ![Der Zeitplan des Gesamtbilds](bild:gesamtbild-zeitplan)

@@ -13,8 +13,9 @@ The **Overview** is the first page after signing in. It shows at a glance how th
 
 - **Situation**: tiles with open bugs, urgent bugs (priority urgent or high, or severity blocker – like the filter
   "Urgent and high"), new bugs from the last 7 days, open ideas, jobs (open, in progress, to review), **agents online**
-  (checked in during the last minutes) and play time of the last week. Below them, the most urgent bugs as links.
-- **Current build**: the newest game version with download, a link to the [test plan](testplan) and to all [builds](builds).
+  (checked in during the last minutes, including [built-in connections](agenten-uebersicht#eingebaut)) and play time of the last week. Below them, the most urgent bugs as links.
+- **Current build**: the newest game version with download, a link to the [test plan](testplan) and to all [builds](builds). If there
+  is a [launcher](builds#starter), **Download** fetches the launcher and **Only the build (zip)** the package.
 - **Numbers**: open bugs and ideas with history, team size and share of fixed bugs.
 - **Throughput**: reported versus fixed over the last eight weeks.
 - **Activity**: week, month or year compared with the period before.

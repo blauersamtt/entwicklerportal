@@ -12,7 +12,7 @@ short **survey** after playing.
 
 ## Testing with the test plan
 
-1. Open **Test plan** and choose the build at the top right.
+1. Open **Test plan** and choose the build at the top right: the three newest are buttons side by side, older ones are in the list next to them.
 2. Work through the **checklist**: mark each item as passed or not passed. Everyone ticks off items for themselves.
 3. Fill in the **survey** (fun, clarity, stability, what bothered you). Answers are saved immediately.
 4. Report errors you find as a [bug](bugs).

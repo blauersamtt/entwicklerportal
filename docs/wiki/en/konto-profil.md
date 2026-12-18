@@ -14,18 +14,18 @@ You reach your **Account** via your picture at the top right: a click opens a sm
 
 | Card | Content |
 |---|---|
-| **Profile picture** | Upload or remove a picture |
+| **Top: you** | Profile picture (a click on the picture or **Choose image** uploads a new one, **Remove** deletes it), display name, `@username` and role |
+| **Sign-in** | Username, **Password** (button **Change**) and **Sign out** for this browser |
 | **Profile** | Display name ("How others see you"), first and last name, role / title, time zone, about me |
 | **Contact** | Email, phone, other contacts – each field visible to the **team** or **admins only** |
 | **Your team role** | Which role you have and what it allows |
-| **Password** | Enter old and new password |
 | **Display and session** | Language (Deutsch/English), theme (light/dark), help, sign out |
 
 ## Changing your password
 
 1. Click your picture at the top right.
-2. In the **Password** card, enter the old password and the new one twice.
-3. **Save**.
+2. In the **Sign-in** card, click **Change** next to **Password**.
+3. Enter the current password and the new one twice (at least 8 characters) and press **Change password**.
 
 > [!TIP]
 > Forgot your password? An admin creates a new password link for you under [Team](team).

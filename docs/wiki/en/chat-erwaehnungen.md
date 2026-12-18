@@ -12,10 +12,11 @@ notification in the **bell**.
 
 ## Write and mention
 
-1. Open **Chat** and choose a channel on the left (e.g. `#allgemein`).
-2. Type your text at the bottom. When you type **@**, a list of the people who can see the channel appears.
+1. Open **Chat** and choose a channel on the left under **Channels** (e.g. `#allgemein`). The channel's name and topic are at the top;
+   the pencil next to them opens **Edit channel** (for the person who created it and admins).
+2. Type your text at the bottom. The field grows with it; [[Enter]] sends, [[Shift+Enter]] adds a new line. When you type **@**, a list of the people who can see the channel appears.
 3. Choose a person with the arrow keys and [[Enter]] (or by clicking). They appear as a name tag.
-4. **Send**.
+4. Send with [[Enter]] or the arrow on the right of the field.
 
 ![Typing @ opens the selection](bild:chat-erwaehnung)
 

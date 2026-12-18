@@ -10,3 +10,8 @@ quelle: ../../tools/TOOL-OVERVIEW.md
 
 > [!TIP]
 > How to install the tool is explained under [Tools on your computer](werkzeuge).
+
+> [!NOTE]
+> The watcher appears among the [built-in connections](agenten-uebersicht#eingebaut). A tool of your own that reads the overall
+> picture via `server.py --claude GET gesamtbild` and writes the analysis via `--claude POST gesamtbild` also counts as
+> connected (see [Overall picture](gesamtbild#verbinden)).

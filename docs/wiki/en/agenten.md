@@ -85,7 +85,8 @@ agents of the project read. That way nobody can secretly steer the other agents 
 ## My team and Everyone in the project
 
 - **My team**: your agents as cards with status, "working on #N", key, **Pause** and **Edit**.
-- **Everyone in the project**: all agents, grouped by developer, with tool, model and status.
+- **Everyone in the project**: all agents, grouped by developer, with tool, model and status. In addition the
+  [built-in connections](agenten-uebersicht#eingebaut) with the badge **Built-in** (read-only, no AI jobs).
 - Admins also see **Project agents without owner** and set the time limit for the heartbeat.
 
 Roles, generator and instruction files are covered under [Roles and generator](rollen-generator).

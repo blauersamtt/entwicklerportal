@@ -22,6 +22,9 @@ Ein **Audit** ist eine Prüfung des Codes durch einen KI-Agenten mit der Rolle *
 - Zähler nach **Schwere** (kritisch, hoch, mittel, niedrig) und Filter.
 - Jeder Fund mit Datei und Zeile: Ein Klick springt in die [Code-Ansicht](code) genau auf die Zeile.
 - Aus Funden lassen sich **Bugs** anlegen; ihr Status erscheint live beim Fund.
+- **Phasen**: Hat das Audit mehrere Phasen, steht bei jeder die Zahl ihrer **Funde**.
+- Unter **Zusammenfassung** verweist das Audit auf eine [Team-Aufgabe](aufgaben) zur Reihenfolge und auf die Berichtsdatei, wenn es sie gibt.
+- Die [Suche](rundgang#kopfzeile) findet auch Audits und einzelne Funde (Titel, Text oder Kennung wie «W20»).
 
 ## Audit-Einstellungen (Admins)
 

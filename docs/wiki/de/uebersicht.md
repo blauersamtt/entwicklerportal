@@ -13,8 +13,9 @@ Die **Übersicht** ist die erste Seite nach dem Anmelden. Sie zeigt auf einen Bl
 
 - **Lagebild**: Kacheln mit offenen Bugs, dringenden Bugs (Priorität dringend oder hoch, oder Schweregrad Blocker – wie der
   Filter «Dringend und hoch»), neuen Bugs der letzten 7 Tage, offenen Ideen, Aufträgen (offen, in Arbeit, zu prüfen),
-  **Agenten online** (in den letzten Minuten gemeldet) und der Spielzeit der letzten Woche. Darunter die dringendsten Bugs als Links.
-- **Aktueller Build**: der neuste Spielstand mit Download, Link zum [Testplan](testplan) und zu allen [Builds](builds).
+  **Agenten online** (in den letzten Minuten gemeldet, inklusive [eingebauter Verbindungen](agenten-uebersicht#eingebaut)) und der Spielzeit der letzten Woche. Darunter die dringendsten Bugs als Links.
+- **Aktueller Build**: der neuste Spielstand mit Download, Link zum [Testplan](testplan) und zu allen [Builds](builds). Gibt es einen
+  [Starter](builds#starter), lädt **Herunterladen** den Starter und **Nur den Build (Zip)** das Paket.
 - **Zahlen**: offene Bugs und Ideen mit Verlauf, Grösse des Teams und Anteil erledigter Bugs.
 - **Durchsatz**: Gemeldet gegen erledigt über die letzten acht Wochen.
 - **Aktivität**: Woche, Monat oder Jahr im Vergleich zum Zeitraum davor.

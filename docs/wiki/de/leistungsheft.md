@@ -16,6 +16,12 @@ richten ihre Arbeit danach aus. Auch das [Gesamtbild](gesamtbild) vergleicht den
 2. Titel und Text schreiben. Der Editor kann Überschriften, Listen, Tabellen und Fettschrift.
 3. **Speichern**. Jede Änderung wird als Fassung aufbewahrt.
 
+## Vom Vermerk an die richtige Stelle
+
+Hat Claude einen Bug oder eine Idee gelesen und eingeplant, steht dort ein **Vermerk** wie «✓ Gelesen · Schritt 4 – Speichern»
+oder «Paket 62». Ein Klick darauf öffnet das Leistungsheft beim passenden Kapitel und hebt den Abschnitt hervor (Schritt, Paket,
+Grundsatz wie «G7» oder Überschrift). Gibt es keinen eigenen Abschnitt, öffnet sich der Anfang mit einem Hinweis.
+
 ## Tipps für ein gutes Leistungsheft
 
 - Kurze Abschnitte mit klaren Überschriften, z. B. «Ziel», «Muss», «Kann», «Nicht».

@@ -27,6 +27,11 @@ Wer diesen Ordner sichert, hat alles.
 3. Portal neu starten (Docker: `docker compose up -d --build`).
 4. Beim Start ergänzt das Portal neue Tabellen und Einstellungen selbst. Deine Daten bleiben erhalten.
 
+> [!HINWEIS]
+> **Webhosting ohne eigenen Dienst (CGI):** Dort startet das Portal nie dauerhaft. Die Datenbanken bringt dann jeder Aufruf
+> von `python server.py --claude …` oder `--bruecke …` auf den neusten Stand – oder einmalig `python server.py --init`
+> (richtet die Daten ein und beendet sich).
+
 ## Umziehen
 
 Den Datenordner auf den neuen Rechner kopieren, `K9_DATA` darauf zeigen lassen, `K9_URL` auf die neue Adresse setzen und
