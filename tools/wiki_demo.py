@@ -224,6 +224,13 @@ def main():
             if "tom" in clients:
                 clients["tom"].call("POST", "chat/channels/%d/messages" % cid, {"body": L("Ich teste heute den Hafen. @[Jonas](user:%d) der Absturz ist reproduzierbar.", "I am testing the harbour today. @[Jonas](user:%d) the crash is reproducible.") % users["jonas"]["id"]})
 
+    # <gw-chat2> Direktnachricht fuer das Bild «chat-fenster»
+    if "lena" in clients and not any(c.get("dm") for c in (adm.call("GET", "chat/pulse") or {}).get("channels", [])):
+        dm = (clients["lena"].call("POST", "chat/direct", {"user": me["id"]}) or {}).get("id")
+        if dm:
+            clients["lena"].call("POST", "chat/channels/%d/messages" % dm, {"body": L("Hast du kurz Zeit? Ich hänge beim Ende von Kapitel 2.", "Do you have a minute? I am stuck on the end of chapter 2.")})
+            adm.call("POST", "chat/channels/%d/messages" % dm, {"body": L("Klar, ich schaue gerade die Bugs durch. Ruf mich einfach an.", "Sure, I am just going through the bugs. Just call me.")})
+
     # ---------- Aufgaben mit Zuständigen
     tasks = (adm.call("GET", "tasks") or {}).get("tasks", [])
     if not any(t["title"].startswith(L("Soll die Wärterin", "Should the keeper")) for t in tasks):
@@ -325,7 +332,7 @@ def main():
             for view, col in (("vorne", (110, 120, 130)), ("seitlich", (100, 110, 125)), ("hinten", (95, 105, 120)), ("oben", (120, 125, 135))):
                 adm.call("PUT", "assets/upload?werkstatt=%d&filename=%s.png&label=%s&review=1" % (wid, view, view), raw=png(160, 160, col), ctype="image/png")
         adm.call("POST", "assets/werkstatt", {"name": L("Laterne am Steg", "Lantern on the jetty"), "beschreibung": L("Alte Öllaterne, warmes Licht.", "Old oil lantern, warm light."), "category": "Requisite"})
-    # <gw-live:demo> Bildschirmfotos am Bug, Team-Aufgaben mit Bildern (Medienordner), Verweisen und Mehrfachwahl, Starter,
+    # <gw-live:demo> Bildschirmfotos am Bug, Aufgaben mit Bildern (Medienordner), Verweisen und Mehrfachwahl, Starter,
     # eingebaute Verbindungen (Storybauer-Brücke; Claude-Konto per --claude). Nur Demodaten.
     bugs = (adm.call("GET", "bugs") or {}).get("bugs", [])
     cam = next((b for b in bugs if "[Demo]" in b["title"] and b.get("severity") == "mittel"), bugs[-1] if bugs else None)

@@ -14,9 +14,9 @@ stichworte: Glossar, Begriffe, Wörterbuch, Erklärung, Fachbegriffe
 | **Anweisungsdateien** | `CLAUDE.md` und `AGENTS.md`: Regeln und Wissen für KI-Werkzeuge. |
 | **Asset** | Datei des Spiels, die nicht Code ist: Bild, Ton, Modell, Video. Siehe [Assets](assets). |
 | **Audit** | Prüfung des Codes durch einen KI-Agenten. Siehe [Audits](audits). |
-| **KI-Auftrag** | Arbeitspaket für KI-Agenten unter [KI-Aufträge](auftragsbrett) (früher «Auftragsbrett»), mit Rolle, Priorität und Status. Nicht zu verwechseln mit einer Team-Aufgabe (für Menschen). |
-| **Team-Aufgabe** | Entscheid, Prüfpunkt, Frage oder To-do für Menschen im Team, zuweisbar an Personen oder Teamrollen. Siehe [Team-Aufgaben](aufgaben). Arbeit für KI-Agenten heisst KI-Auftrag. |
-| **Bildbetrachter** | Zeigt Bilder von Bugs, Ideen und Team-Aufgaben gross im Portal; ‹ › und Pfeiltasten blättern, Esc schliesst. |
+| **KI-Auftrag** | Arbeitspaket für KI-Agenten unter [KI-Aufträge](auftragsbrett) (früher «Auftragsbrett»), mit Rolle, Priorität und Status. Nicht zu verwechseln mit einer Aufgabe (für Menschen). |
+| **Aufgabe** | Entscheid, Prüfpunkt, Frage oder To-do für Menschen im Team, zuweisbar an Personen oder Teamrollen. Siehe [Aufgaben](aufgaben). Arbeit für KI-Agenten heisst KI-Auftrag. |
+| **Bildbetrachter** | Zeigt Bilder von Bugs, Ideen und Aufgaben gross im Portal; ‹ › und Pfeiltasten blättern, Esc schliesst. |
 | **Brücke** | Werkzeug, das Storybauer-Fragen an eine KI auf deinem Rechner weitergibt. |
 | **Build** | Ein Spielstand zum Herunterladen, z. B. «0.6-beta». |
 | **Chef** | Agenten-Rolle, die plant, verteilt und das Gesamtbild schreibt. |

@@ -37,12 +37,12 @@ Marketing, Operations**. You can change them, delete them or create your own.
 ## "All pages" and the five special pages
 
 An account without a team role has the default **"All pages"**. It does **not include A.I test player, A.I Memory,
-Overall picture, Team tasks and Projects** – these five pages only apply if they are explicitly set to **read** or **edit** in
+Overall picture, Tasks and Projects** – these five pages only apply if they are explicitly set to **read** or **edit** in
 the matrix (or in an account's page dialog). A note below the matrix reminds you of this.
 
 | Default role | Special pages |
 |---|---|
-| **Development** | Edit A.I test player, Overall picture and Team tasks; A.I Memory and Projects **read only** |
+| **Development** | Edit A.I test player, Overall picture and Tasks; A.I Memory and Projects **read only** |
 | other roles | only what is in their list |
 
 > [!NOTE]

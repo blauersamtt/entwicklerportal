@@ -12,7 +12,7 @@ Gildwerk is made for small teams, but takes security seriously. Here you can rea
 | Who | What |
 |---|---|
 | **Admin** | Everything: accounts, roles, appearance, projects, settings |
-| **Member** | Only the pages that their [team roles](teamrollen) open up (off / read / edit); "All pages" without A.I test player, A.I Memory, Overall picture, Team tasks, Projects |
+| **Member** | Only the pages that their [team roles](teamrollen) open up (off / read / edit); "All pages" without A.I test player, A.I Memory, Overall picture, Tasks, Projects |
 | **Agent key** | At most the rights of its owner, **never admin rights**; cannot manage accounts, keys, agents, projects or settings; cannot change the display name |
 | **Game key** | Can only send reports (bugs, ideas, crashes, play time) |
 | **AI access key** | Exactly the rights of the account it belongs to (e.g. "chatgpt" as member); only admins create, view and revoke it under Agents › Connection |

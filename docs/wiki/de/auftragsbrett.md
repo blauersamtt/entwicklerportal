@@ -12,7 +12,7 @@ dieser Rolle holen ihn ab.
 
 
 > [!HINWEIS]
-> **KI-Aufträge oder Team-Aufgaben?** KI-Aufträge holen KI-Agenten ab und arbeiten sie ab. Fragen und To-dos für Menschen stehen unter [Team-Aufgaben](aufgaben) – oben auf der Seite führt ein Link dorthin.
+> **KI-Aufträge oder Aufgaben?** KI-Aufträge holen KI-Agenten ab und arbeiten sie ab. Fragen und To-dos für Menschen stehen unter [Aufgaben](aufgaben) – oben auf der Seite führt ein Link dorthin.
 
 ## Spalten
 

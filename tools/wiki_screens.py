@@ -35,8 +35,9 @@ GEN = ("(async()=>{const b=[...document.querySelectorAll('button')].find(x=>/^(G
        "if(b)b.click();await new Promise(r=>setTimeout(r,1500));%s await new Promise(r=>setTimeout(r,500));return 1})()")
 WIZ = ("(async()=>{await new Promise(r=>setTimeout(r,800));const b=[...document.querySelectorAll('.gwh-wiz-bar button')][%d];if(b)b.click();"
        "await new Promise(r=>setTimeout(r,1500));window.scrollTo(0,0);return !!b})()")
+CHATWIN = ("(async()=>{localStorage.removeItem('gw-chatwin');const w=ms=>new Promise(r=>setTimeout(r,ms));const l=document.querySelector('.cw-launch');if(l)l.click();await w(1200);const b=[...document.querySelectorAll('.cw .chat-ch')].find(x=>/Lena/.test(x.textContent));if(b)b.click();await w(1200);%s if(document.activeElement)document.activeElement.blur();const c=document.querySelector('.cw');localStorage.removeItem('gw-chatwin');return !!c})()")  # <gw-chat2>
 # </gw-runde3:helpers>
-# <gw-live:helpers> Team-Aufgabe in der Liste waehlen (Titel passt zum Muster), danach weiteres JavaScript; Kontenliste mit Auswahl.
+# <gw-live:helpers> Aufgabe in der Liste waehlen (Titel passt zum Muster), danach weiteres JavaScript; Kontenliste mit Auswahl.
 TASK = ("(async()=>{await new Promise(r=>setTimeout(r,800));const b=[...document.querySelectorAll('.tk-row')].find(x=>%s.test(x.textContent));if(b)b.click();"
         "await new Promise(r=>setTimeout(r,600));window.scrollTo(0,0);%s return !!b})()")
 KONTEN = ("(async()=>{await new Promise(r=>setTimeout(r,900));const m=document.querySelector('.mt');if(!m)return false;m.scrollIntoView({block:'start'});window.scrollBy(0,-90);window.__gwKeep=1;"
@@ -52,7 +53,7 @@ SHOTS = [
     ("statistik", "statistik", 1100, None),
     ("braingraph", "braingraph", 900, "(async()=>{await new Promise(r=>setTimeout(r,7000));return 1})()"),
     ("leistungsheft", "leistungsheft", 900, None),
-    ("aufgaben", "aufgaben", 1450, TASK % ("/Kamera|camera/i", "")),  # <gw-live:shots> Team-Aufgabe mit Bildern und Bug-Karte
+    ("aufgaben", "aufgaben", 1450, TASK % ("/Kamera|camera/i", "")),  # <gw-live:shots> Aufgabe mit Bildern und Bug-Karte
     ("aufgaben-bildbetrachter", "aufgaben", 900, TASK % ("/Kamera|camera/i", "const f=document.querySelector('.tk-pic');if(f)f.click();await new Promise(r=>setTimeout(r,900));")),
     ("aufgaben-mehrfach", "aufgaben", 1750, TASK % ("/Wetter|weather/i", "[...document.querySelectorAll('.tk-opt')].slice(0,2).forEach(b=>b.click());await new Promise(r=>setTimeout(r,300));const o=document.querySelector('.tk-opt');if(o)o.scrollIntoView({block:'center'});await new Promise(r=>setTimeout(r,300));")),
     ("bugs", "bugs", 900, None),
@@ -85,6 +86,8 @@ SHOTS = [
     ("konto", "konto", 1100, None),
     ("chat", "chat", 900, None),
     ("chat-erwaehnung", "chat", 900, "(async()=>{const f=document.querySelector('.chat textarea, .chat [contenteditable], textarea');if(f){f.focus();document.execCommand('insertText',false,'@');f.dispatchEvent(new InputEvent('input',{bubbles:true}));}await new Promise(r=>setTimeout(r,1200));return 1})()"),
+    ("chat-fenster", "bugs", 900, CHATWIN % ""),  # <gw-chat2:shots> Chatfenster über einer anderen Seite; Anruf mit stillem Ersatz-Mikrofon
+    ("anruf", "bugs", 900, CHATWIN % "navigator.mediaDevices.getUserMedia=async()=>new AudioContext().createMediaStreamDestination().stream;const r=document.querySelector('.cw .chat-callb button');if(r)r.click();await w(1500);"),
     ("glocke", "", 900, "(async()=>{const b=document.querySelector('.tb-bell button');if(b)b.click();await new Promise(r=>setTimeout(r,800));return 1})()"),
     ("agenten-uebersicht", "agenten/uebersicht", 1000, None),
     ("agenten-eingebaut", "agenten", 900, SCROLL % "'.gwh-tablewrap'"),  # <gw-live:shots> eingebaute Verbindungen in der Liste

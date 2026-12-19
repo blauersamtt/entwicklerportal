@@ -344,7 +344,7 @@
   // Gespeichert als @[Anzeigename](user:ID) bzw. @[alle](group:alle); angezeigt als Namensschild. Die Auswahlliste zeigt nur Leute,
   // die den Ort sehen dürfen (fragt der Server, je Ort zwei Minuten zwischengespeichert).
   const MENTION_SRC = '@\\[([^\\]\\n]{1,80})\\]\\((user|group):([A-Za-z0-9]{1,12})\\)';
-  const MENTION_NOTE = / hat (dich|alle) (im Chat #|in Bug #|bei Idee #|bei Auftrag #)\S+ erwähnt/;
+  const MENTION_NOTE = / hat (dich|alle) (im Chat #|in Bug #|bei Idee #|bei Auftrag #)\S+ erwähnt|^.{1,80} hat (dir geschrieben|dich angerufen)\.$/;
   const mentionCache = new Map();
   async function mentionList(place) {
     const hit = mentionCache.get(place);
@@ -391,7 +391,7 @@
     const p = people.byId.get(id) || { id, display_name: name };
     const link = h('a', { class: 'btn small', href: '#/team' }, T('Im Team ansehen'));
     const card = h('div', { class: 'mention-card', role: 'dialog', 'aria-label': p.display_name },
-      ava(p, 44), h('div', { class: 'mc-t' }, h('b', {}, p.display_name), h('span', { class: 'muted small' }, ROLES[p.role] || (p.bot ? T('KI-Konto') : '')), seenTag(p), link));
+      ava(p, 44), h('div', { class: 'mc-t' }, h('b', {}, p.display_name), h('span', { class: 'muted small' }, ROLES[p.role] || (p.bot ? T('KI-Konto') : '')), seenTag(p), h('div', { class: 'row' }, link, chatMayDm(p) ? btn(T('Anschreiben'), () => { close(); chatTo(p.id); }, 'small primary') : null)));
     document.body.append(card);
     const r = anchor.getBoundingClientRect();
     card.style.left = Math.max(8, Math.min(r.left, window.innerWidth - card.offsetWidth - 8)) + 'px';
@@ -532,6 +532,8 @@
   }
   // Text der Glocke übersetzen (gespeichert ist er deutsch).
   function mentionText(s) {
+    const dm = /^(.{1,80})( hat dir geschrieben\.| hat dich angerufen\.)$/.exec(s || '');  // <gw-chat2>
+    if (dm) return dm[1] + T(dm[2]);
     const m = /^(.+?) hat (dich|alle) (im Chat #|in Bug #|bei Idee #|bei Auftrag #)(\S+) erwähnt(?:: «([\s\S]*)»)?$/.exec(s || '');
     if (!m) return s;
     const where = { 'im Chat #': T('im Chat #'), 'in Bug #': T('in Bug #'), 'bei Idee #': T('bei Idee #'), 'bei Auftrag #': T('bei KI-Auftrag #') }[m[3]] + m[4];
@@ -1254,13 +1256,16 @@
     send: 'M4 12l16-8-6 16-2.5-6.5z', swap: 'M4 8h13l-3-3M20 16H7l3 3', hash: 'M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16',
     camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', key: 'M14.5 10a4.5 4.5 0 1 1-1.3-3.2M13 10.5L21 18.5M18 15.5l2-2M15.5 13l1.8-1.8',
     out: 'M10 5H5v14h5M15 8l4 4-4 4M19 12H9', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2', tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
+    phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z', x: 'M6 6l12 12M18 6L6 18',
+    mic: 'M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11.5a6 6 0 0 0 12 0M12 17.5V21M9 21h6', micoff: 'M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11.5a6 6 0 0 0 12 0M12 17.5V21M9 21h6M4 3l16 18',
+    window: 'M4 5h16v14H4zM12 11h8v8h-8z', expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
     disk: 'M4 5h16v14H4zM4 15h16M8 18h.01', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
     alert: 'M12 3l10 18H2zM12 10v5M12 18h.01', copy: 'M8 8h12v12H8zM4 16V4h12', dots: 'M5 12h.01M12 12h.01M19 12h.01',
     file: 'M6 3h8l4 4v14H6zM14 3v4h4', dl: 'M12 4v11M7 10l5 5 5-5M5 20h14', trash: 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13', chevR: 'M9 6l6 6-6 6',
   }).forEach(([k, v]) => { if (!ICONS[k]) ICONS[k] = v; });
   const icon = (name) => { const s = sv('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }); s.append(sv('path', { d: ICONS[name] || '' })); return s; };
   const NAV = [  // <gw-oberflaeche:nav> Agenten, Konto, Audits und Testrechner: siehe NAV_MORE
-    [T('Projekt'), [['', T('Übersicht'), 'home'], ['cockpit', T('Cockpit'), 'gauge'], ['statistik', T('Statistik'), 'bars'], ['braingraph', T('Braingraph'), 'brain'], ['leistungsheft', T('Leistungsheft'), 'book'], ['aufgaben', T('Team-Aufgaben'), 'check']]],
+    [T('Projekt'), [['', T('Übersicht'), 'home'], ['cockpit', T('Cockpit'), 'gauge'], ['statistik', T('Statistik'), 'bars'], ['braingraph', T('Braingraph'), 'brain'], ['leistungsheft', T('Leistungsheft'), 'book'], ['aufgaben', T('Aufgaben'), 'check']]],
     [T('Rückmeldungen'), [['bugs', T('Bugs'), 'bug'], ['ideen', T('Spielideen'), 'bulb'], ['gesamtbild', T('Gesamtbild'), 'layers']]],
     [T('Geschichte'), [['story', T('Story-Entwurf'), 'book'], ['story/ideen', T('Story-Ideen'), 'spark'], ['storybauer', T('Storybauer'), 'chat'], ['welt', T('Weltdossier'), 'globe']]],
     [T('Entwicklung'), [['builds', T('Builds'), 'box'], ['code', T('Code'), 'code'], ['assets', T('Assets'), 'cube'], ['test', T('Testplan'), 'flask'], ['kitest', T('A.I Testspieler'), 'spark'], ['testberichte', T('Testberichte'), 'log'], ['umfragen', T('Umfragen'), 'poll'], ['memory', T('A.I Memory'), 'brain'], ['changelog', T('Changelog'), 'log'], ['uebergaben', T('Übergaben'), 'hand']]],
@@ -1321,7 +1326,7 @@
     const tc = document.getElementById('taskcount');
     if (tc) tc.textContent = bell.tasks || '';
     const hint = document.getElementById('taskhint');
-    if (hint) { hint.style.display = bell.tasks ? '' : 'none'; hint.querySelector('b').textContent = bell.tasks === 1 ? T('1 Team-Aufgabe wartet auf dich') : bell.tasks + T(' Team-Aufgaben warten auf dich'); }
+    if (hint) { hint.style.display = bell.tasks ? '' : 'none'; hint.querySelector('b').textContent = bell.tasks === 1 ? T('1 Aufgabe wartet auf dich') : bell.tasks + T(' Aufgaben warten auf dich'); }
     const n = document.getElementById('bellcount');
     if (n) { n.textContent = bell.unread > 9 ? '9+' : bell.unread || ''; n.style.display = bell.unread ? '' : 'none'; }
     mentionPush(bell.items);  // <gw-erwaehnungen>
@@ -1381,6 +1386,7 @@
         canWrite('bugs') ? h('a', { class: 'btn primary small', href: '#/bugs/neu' }, T('Bug melden')) : null,
         themeIcon(),
         h('button', { type: 'button', class: 'tb-ic', title: T('Suchen (Strg+K)'), 'aria-label': T('Suchen'), onclick: searchDialog }, icon('search')),
+        can('chat') ? h('button', { type: 'button', class: 'tb-ic cw-launch', title: T('Chatfenster'), 'aria-label': T('Chatfenster'), 'aria-pressed': 'false', onclick: cwToggle }, icon('chat'), h('em', { class: 'cw-count' }, chat.unread > 99 ? '99+' : chat.unread || '')) : null,
         h('span', { class: 'tb-bell' }, bellBtn),
         gwHelpBtn(),  // <gw-wiki>
         agentsMenu(path),
@@ -1394,7 +1400,7 @@
       const on = [...people.byId.values()].filter((p) => p.id !== state.user.id && seen(p).online);
       add(clear(box), [h('div', { class: 'navlbl' }, T('Auch online'), h('em', {}, on.length || '')),
         on.length ? null : h('div', { class: 'muted small' }, T('Sonst niemand. '), h('a', { href: '#/team' }, T('Wer war zuletzt da?'))),
-        h('div', { class: 'online-list' }, on.map((p) => h('span', { class: 'online-p', title: p.display_name }, avaImg(p, 26), h('i', { class: 'ava-on' }))))]);
+        h('div', { class: 'online-list' }, on.map((p) => h(chatMayDm(p) ? 'button' : 'span', chatMayDm(p) ? { type: 'button', class: 'online-p', title: p.display_name + ' – ' + T('anschreiben'), 'aria-label': p.display_name + ' – ' + T('anschreiben'), onclick: () => chatTo(p.id) } : { class: 'online-p', title: p.display_name }, avaImg(p, 26), h('i', { class: 'ava-on' }))))]);
     };
     draw();
     onlineBox.draw = draw;
@@ -1427,19 +1433,43 @@
   }
 
   // ------------------------------------------------------------ Chat
-  // Kein Dauerprozess auf dem Server: Die offene Chat-Seite fragt alle paar Sekunden nach Neuem, das Menü jede Minute.
-  const chat = { unread: 0, timer: null };
+  // Kein Dauerprozess auf dem Server: Eine Schleife fragt für alles (Zähler, offene Unterhaltung, Chatfenster, Anrufe) nach Neuem:
+  // alle 4 Sekunden, wenn eine Unterhaltung offen ist, sonst alle 10, im Hintergrund alle 20.
+  const chat = { unread: 0, channels: [], calls: [], panes: new Set(), subs: new Set(), seq: 0 };
   async function chatCount() {
     if (!state.user || !can('chat')) return;
+    const seq = ++chat.seq;
     try {
-      const { channels } = await api('GET', 'chat');
+      const { channels, calls } = await api('GET', 'chat/pulse');
+      if (seq !== chat.seq) return channels;  // eine neuere Abfrage ist unterwegs
+      chat.channels = channels; chat.calls = calls;
       chat.unread = channels.reduce((n, c) => n + c.unread, 0);
-      const el = document.getElementById('chatcount');
-      if (el) { el.textContent = chat.unread || ''; el.classList.toggle('at', channels.some((c) => c.mentions > 0)); }
+      document.querySelectorAll('#chatcount, .cw-count').forEach((el) => { el.textContent = chat.unread > 99 ? '99+' : chat.unread || ''; el.classList.toggle('at', channels.some((c) => c.mentions > 0)); });
+      for (const p of chat.panes) {
+        if (!p.el.isConnected) { chat.panes.delete(p); continue; }
+        const ch = channels.find((c) => c.id === p.id);
+        if (ch && ch.last_id > p.last() && chatVisible(p.el)) p.poll();
+      }
+      chat.subs.forEach((fn) => fn());
+      callRing();
       return channels;
     } catch (e) { return null; }
   }
-  setInterval(() => { if (document.visibilityState === 'visible' && !chat.timer) chatCount(); }, 60000);
+  const chatVisible = (el) => document.visibilityState === 'visible' && el.isConnected && el.getClientRects().length > 0;
+  let chatTimer = null;
+  function chatTick() {
+    clearTimeout(chatTimer);
+    const open = [...chat.panes].some((p) => chatVisible(p.el));
+    chatTimer = setTimeout(async () => { await chatCount(); chatTick(); }, open ? 4000 : document.visibilityState === 'visible' ? 10000 : 20000);
+  }
+  chatTick();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') chatCount(); });
+  // Solange das Element in der Seite steckt, bei jeder Abfrage neu zeichnen
+  function chatWatch(el, fn) {
+    let was = false;
+    const f = () => { if (el.isConnected) { was = true; fn(); } else if (was) chat.subs.delete(f); };
+    chat.subs.add(f);
+  }
 
   // Text mit anklickbaren Adressen; alles andere bleibt reiner Text.
   function chatText(body) {
@@ -1449,31 +1479,69 @@
     return out;
   }
 
-  async function chatView(main, parts) {
-    let channels = (await chatCount()) || [];
-    if (!channels.length) { clear(main).append(header(T('Chat')), h('div', { class: 'empty' }, T('Noch kein Kanal.'))); return; }
-    if (parts[0] === 'neu') return chatChannelForm(main, null);
-    const current = channels.find((c) => String(c.id) === parts[0]) || channels[0];
-    if (parts[1] === 'bearbeiten') return chatChannelForm(main, current);
-    const mine = isAdmin() || current.created_by === state.user.id;
-    const list = h('div', { class: 'chat-list' });
+  // <gw-chat2> Symbol, Name und Untertitel einer Unterhaltung (Kanal oder Direktnachricht)
+  const chatWho = (c) => people.byId.get(c.dm) || { id: c.dm, display_name: c.name };
+  const chatIcon = (c, px) => (c.dm ? ava(chatWho(c), px || 20) : icon(c.private ? 'lock' : 'hash'));
+  const chatSub = (c) => (c.dm ? seen(chatWho(c)).text : (c.topic && T(c.topic)) || (c.private ? T('Privater Kanal') : T('Offener Kanal für alle')));
+  const chatCall = (c) => chat.calls.find((x) => x.channel_id === c.id);
+  // Liste aller Unterhaltungen: Kanäle oben, Direktnachrichten darunter. item(c) baut den Link oder Knopf.
+  function chatListNodes(channels, curId, item, newDirect) {
+    const row = (c) => item(c, 'chat-ch' + (c.id === curId ? ' on' : ''), [
+      h('span', { class: 'chat-ch-n' }, chatIcon(c), h('span', { class: 'chat-ch-t' }, c.name)),
+      chatCall(c) ? h('i', { class: 'chat-live', title: T('Hier läuft ein Anruf') }, icon('phone')) : null,
+      c.mentions && c.id !== curId ? h('em', { class: 'at', title: T('Du wurdest erwähnt') }, '@') : null,
+      c.unread && c.id !== curId ? h('em', {}, c.unread) : null]);
+    const dms = channels.filter((c) => c.dm).sort((a, b) => (b.last_id || 0) - (a.last_id || 0));
+    return [h('div', { class: 'chat-side-h' }, T('Kanäle')), channels.filter((c) => !c.dm).map(row),
+      canWrite('chat') ? h('a', { href: '#/chat/neu', class: 'chat-ch chat-new' }, h('span', { class: 'chat-ch-n' }, T('+ Neuer Kanal'))) : null,
+      h('div', { class: 'chat-side-h dm' }, T('Direkt')), dms.map(row),
+      canWrite('chat') ? h('button', { type: 'button', class: 'chat-ch chat-new', onclick: newDirect }, h('span', { class: 'chat-ch-n' }, T('+ Person anschreiben'))) : null];
+  }
+  // Person auswählen und die Direktnachricht öffnen; open(id des Kanals, gleich anrufen ja/nein)
+  async function chatPick(open) {
+    let ids = [];
+    if (!await run(async () => { ids = (await api('GET', 'chat/people')).people; })) return;
+    const dlg = h('dialog', { class: 'dlg cw-pick', 'aria-label': T('Person anschreiben') });
+    const find = h('input', { type: 'search', placeholder: T('Name suchen …'), 'aria-label': T('Name suchen …') });
+    const box = h('div', { class: 'cw-people' });
+    const start = (id, ring) => run(async () => { const r = await api('POST', 'chat/direct', { user: id }); await chatCount(); dlg.close(); open(r.id, ring); });
+    const draw = () => {
+      const q = mentionNorm(find.value);
+      const list = ids.map((id) => people.byId.get(id)).filter((p) => p && !p.bot && mentionNorm(p.display_name).includes(q))
+        .sort((a, b) => (seen(b).online - seen(a).online) || a.display_name.localeCompare(b.display_name));
+      add(clear(box), list.length ? list.map((p) => h('div', { class: 'cw-person' },
+        h('button', { type: 'button', class: 'cw-person-b', onclick: () => start(p.id, false) }, ava(p, 34), h('span', {}, h('b', {}, p.display_name), seenTag(p))),
+        h('button', { type: 'button', class: 'tb-ic', title: T('Anrufen'), 'aria-label': p.display_name + ': ' + T('Anrufen'), onclick: () => start(p.id, true) }, icon('phone'))))
+        : [h('p', { class: 'muted' }, T('Niemand gefunden.'))]);
+    };
+    find.addEventListener('input', draw);
+    draw();
+    dlg.append(h('h2', {}, T('Person anschreiben')), h('p', { class: 'muted small' }, T('Direktnachrichten seht im Portal nur ihr zwei, auch Admins nicht.')), find, box,
+      h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/chat/neu', onclick: () => dlg.close() }, T('Gruppe erstellen (privater Kanal)')), btn(T('Schliessen'), () => dlg.close(), 'ghost')));
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    document.body.append(dlg); dlg.showModal(); find.focus();
+  }
+  // Person direkt im Chatfenster anschreiben (Personenkarte, «Auch online»)
+  const chatTo = (id) => run(async () => { const r = await api('POST', 'chat/direct', { user: id }); await chatCount(); cwOpen(r.id); });
+  const chatMayDm = (p) => !!p && !p.bot && p.id !== state.user.id && canWrite('chat');
+
+  // Eine Unterhaltung: Verlauf und Eingabefeld. Wird von der Chat-Seite und vom Chatfenster benutzt.
+  function chatPane(current) {
+    const name = current.dm ? current.name : '#' + current.name;
     const log = h('div', { class: 'chat-log' });
-    const input = h('textarea', { rows: 1, maxlength: 4000, placeholder: T('Nachricht an #') + current.name + ' …', title: T('Enter sendet, Umschalt+Enter neue Zeile') });
+    const input = h('textarea', { rows: 1, maxlength: 4000, placeholder: T('Nachricht an ') + name + ' …', title: T('Enter sendet, Umschalt+Enter neue Zeile') });
     input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; });
     if (!canWrite('chat')) { input.disabled = true; input.placeholder = T('Du darfst im Chat nur lesen.'); }
     else mentionAttach(input, 'chat:' + current.id);  // <gw-erwaehnungen>
-    let lastId = 0, firstId = 0, lastDay = '', lastAuthor = 0, lastTime = 0;
-    const drawList = () => add(clear(list), [
-      channels.map((c) => h('a', { href: '#/chat/' + c.id, class: 'chat-ch' + (c.id === current.id ? ' on' : '') },
-        h('span', { class: 'chat-ch-n' }, icon(c.private ? 'lock' : 'hash'), c.name), c.mentions && c.id !== current.id ? h('em', { class: 'at', title: T('Du wurdest erwähnt') }, '@') : null, c.unread && c.id !== current.id ? h('em', {}, c.unread) : null)),
-      canWrite('chat') ? h('a', { href: '#/chat/neu', class: 'chat-ch chat-new' }, h('span', { class: 'chat-ch-n' }, T('+ Neuer Kanal'))) : null]);
+    let lastId = 0, firstId = 0, lastDay = '', lastAuthor = 0, lastTime = 0, busy = Promise.resolve();
     const row = (m) => {
       const day = m.created_at.slice(0, 10), when = Date.parse(m.created_at);
       const out = [];
       if (day !== lastDay) { out.push(h('div', { class: 'chat-day' }, fmtDate(m.created_at, true))); lastAuthor = 0; }
       const grouped = m.user_id === lastAuthor && when - lastTime < 5 * 60000;
       lastDay = day; lastAuthor = m.user_id; lastTime = when;
-      const del = (isAdmin() || m.user_id === state.user.id) ? h('button', { class: 'ghost chat-del', type: 'button', title: T('Nachricht löschen'), onclick: async () => {
+      const del = ((isAdmin() && !current.dm) || m.user_id === state.user.id) ? h('button', { class: 'ghost chat-del', type: 'button', title: T('Nachricht löschen'), 'aria-label': T('Nachricht löschen'), onclick: async () => {
         if (confirm(T('Diese Nachricht löschen?')) && await run(() => api('DELETE', 'chat/messages/' + m.id))) el.remove();
       } }, '×') : null;
       const el = h('div', { class: 'chat-msg' + (grouped ? ' grouped' : '') + (mentionMine(m.body, m.user_id) ? ' mentioned' : ''), 'data-mid': m.id },
@@ -1486,65 +1554,412 @@
     };
     const append = (msgs) => {
       const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      const em = msgs.length ? log.querySelector('.chat-empty') : null;
+      if (em) em.remove();  // <gw-runde4:chat> Hinweis «Noch keine Nachrichten» weg, sobald eine da ist
       msgs.forEach((m) => { if (m.id > lastId) { add(log, row(m)); lastId = m.id; } });
       if (stick) log.scrollTop = log.scrollHeight;
     };
+    const url = 'chat/channels/' + current.id + '/messages';
+    // Eine Abfrage nach der anderen, damit die Reihenfolge stimmt
+    const poll = () => (busy = busy.then(async () => {
+      try { append((await api('GET', url + '?after=' + lastId)).messages); } catch (e) { /* nächster Versuch beim nächsten Takt */ }
+    }));
     const send = async () => {
       const body = input.value.trim();
       if (!body) return;
-      input.value = '';
-      if (!await run(() => api('POST', 'chat/channels/' + current.id + '/messages', { body: mentionEncode(input, body) }))) { input.value = body; return; }
+      input.value = ''; input.style.height = 'auto';
+      if (!await run(() => api('POST', url, { body: mentionEncode(input, body) }))) { input.value = body; return; }
       await poll();
       log.scrollTop = log.scrollHeight;
+      chatCount();
     };
-    const poll = async () => {
-      try {
-        const got = (await api('GET', 'chat/channels/' + current.id + '/messages?after=' + lastId)).messages;
-        if (got.length) { const em = log.querySelector('.chat-empty'); if (em) em.remove(); }  // <gw-runde4:chat> Hinweis «Noch keine Nachrichten» weg, sobald eine da ist
-        append(got);
-        const fresh = await chatCount();
-        if (fresh) { channels = fresh; drawList(); }
-      } catch (e) { /* nächster Versuch beim nächsten Takt */ }
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+    const el = h('div', { class: 'chat-pane' }, log, h('div', { class: 'chat-send' }, h('div', { class: 'chat-box' }, input,
+      h('button', { type: 'button', class: 'chat-go', title: T('Senden (Enter)'), 'aria-label': T('Senden'), disabled: !canWrite('chat'), onclick: send }, icon('send')))));
+    const load = async (focusPart) => {
+      const first = await api('GET', url);
+      if (first.messages.length) firstId = first.messages[0].id;
+      if (first.messages.length >= first.page) {
+        log.append(h('div', { class: 'chat-more' }, btn(T('Ältere Nachrichten laden'), async (e) => {
+          const older = (await api('GET', url + '?before=' + firstId)).messages;
+          if (!older.length) { e.target.remove(); return; }
+          firstId = older[0].id;
+          const keep = [lastDay, lastAuthor, lastTime, log.scrollHeight];
+          lastDay = ''; lastAuthor = 0;
+          const frag = document.createDocumentFragment();
+          older.forEach((m) => add(frag, row(m)));
+          e.target.parentNode.after(frag);
+          [lastDay, lastAuthor, lastTime] = keep;
+          log.scrollTop = log.scrollHeight - keep[3];
+        }, 'ghost')));
+      }
+      if (!first.messages.length) log.append(h('div', { class: 'empty chat-empty' }, T('Noch keine Nachrichten in ') + name + T('. Schreib die erste.')));
+      first.messages.forEach((m) => { add(log, row(m)); lastId = m.id; });
+      log.scrollTop = log.scrollHeight;
+      chat.panes.add(pane);
+      chatCount(); chatTick();
+      if (!window.matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
+      if (focusPart) mentionFocus(log, focusPart);  // <gw-erwaehnungen>
     };
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+    const pane = { id: current.id, el, log, input, load, poll, last: () => lastId };
+    return pane;
+  }
+  // Anrufknopf einer Unterhaltung: anrufen oder dem laufenden Anruf beitreten
+  function chatCallBtn(c) {
+    const el = h('span', { class: 'chat-callb' });
+    let sig = null;
+    el.draw = () => {
+      const on = chatCall(c), mine = call.cur && call.cur.channel === c.id;
+      const s = !canWrite('chat') || mine ? '-' : on ? 'on' + on.people.length : 'ruf';
+      if (s === sig) return;
+      sig = s;
+      add(clear(el), [s === '-' ? null : on
+        ? h('button', { type: 'button', class: 'btn small primary', onclick: () => callStart(c.id, c.name, c.dm) }, icon('phone'), ' ' + T('Beitreten') + ' (' + on.people.length + ')')
+        : h('button', { type: 'button', class: 'tb-ic', title: c.dm ? T('Anrufen') : T('Anruf in diesem Kanal starten'), 'aria-label': c.dm ? T('Anrufen') : T('Anruf in diesem Kanal starten'), onclick: () => callStart(c.id, c.name, c.dm) }, icon('phone'))]);
+    };
+    el.draw();
+    return el;
+  }
+
+  async function chatView(main, parts) {
+    const channels = (await chatCount()) || [];
+    if (parts[0] === 'neu') return chatChannelForm(main, null);
+    if (parts[0] === 'anrufe') return chatCallServer(main);
+    if (!channels.length) { clear(main).append(header(T('Chat')), h('div', { class: 'empty' }, T('Noch kein Kanal.'))); return; }
+    const current = channels.find((c) => String(c.id) === parts[0]) || channels.find((c) => !c.dm) || channels[0];
+    if (parts[1] === 'bearbeiten' && !current.dm) return chatChannelForm(main, current);
+    const mine = !current.dm && (isAdmin() || current.created_by === state.user.id);
+    const list = h('div', { class: 'chat-list' });
+    const pane = chatPane(current), callB = chatCallBtn(current);
+    const direct = () => chatPick((id, ring) => { go('#/chat/' + id); if (ring) callStart(id); });
+    const drawList = () => { add(clear(list), chatListNodes(chat.channels, current.id, (c, cls, kids) => h('a', { href: '#/chat/' + c.id, class: cls }, kids), direct)); callB.draw(); };
     clear(main).append(
       h('div', { class: 'chat' },
-        h('div', { class: 'chat-side' }, h('div', { class: 'chat-side-h' }, T('Kanäle')), list),
+        h('div', { class: 'chat-side' }, list, isAdmin() ? h('a', { href: '#/chat/anrufe', class: 'small muted chat-cfg' }, T('Anrufe einrichten')) : null),
         h('div', { class: 'chat-main' },
-          h('div', { class: 'chat-top' }, h('span', { class: 'chat-top-ic' }, icon(current.private ? 'lock' : 'hash')),
-            h('div', { class: 'chat-top-t' }, h('b', {}, current.name), h('small', {}, (current.topic && T(current.topic)) || (current.private ? T('Privater Kanal') : T('Offener Kanal für alle')))),
+          h('div', { class: 'chat-top' }, h('span', { class: 'chat-top-ic' + (current.dm ? ' dm' : '') }, chatIcon(current, 36)),
+            h('div', { class: 'chat-top-t' }, h('b', {}, current.name), h('small', {}, chatSub(current))), callB,
+            h('button', { type: 'button', class: 'tb-ic cw-pop', title: T('Als Fenster über allen Seiten öffnen'), 'aria-label': T('Als Fenster über allen Seiten öffnen'), onclick: () => { cw.st.open = true; cw.st.cid = current.id; cwSave(); cw.fresh = true; go('#/'); } }, icon('window')),
             mine ? h('a', { class: 'btn ibtn ghost only', href: '#/chat/' + current.id + '/bearbeiten', title: T('Kanal bearbeiten'), 'aria-label': T('Kanal bearbeiten') }, icon('pen')) : null),
-          log,
-          h('div', { class: 'chat-send' }, h('div', { class: 'chat-box' }, input,
-            h('button', { type: 'button', class: 'chat-go', title: T('Senden (Enter)'), 'aria-label': T('Senden'), disabled: !canWrite('chat'), onclick: send }, icon('send')))))));
+          pane.el)));
     drawList();
-    const first = await api('GET', 'chat/channels/' + current.id + '/messages');
-    if (first.messages.length) firstId = first.messages[0].id;
-    if (first.messages.length >= first.page) {
-      log.append(h('div', { class: 'chat-more' }, btn(T('Ältere Nachrichten laden'), async (e) => {
-        const older = (await api('GET', 'chat/channels/' + current.id + '/messages?before=' + firstId)).messages;
-        if (!older.length) { e.target.remove(); return; }
-        firstId = older[0].id;
-        const keep = [lastDay, lastAuthor, lastTime, log.scrollHeight];
-        lastDay = ''; lastAuthor = 0;
-        const frag = document.createDocumentFragment();
-        older.forEach((m) => add(frag, row(m)));
-        e.target.parentNode.after(frag);
-        [lastDay, lastAuthor, lastTime] = keep;
-        log.scrollTop = log.scrollHeight - keep[3];
-      }, 'ghost')));
+    chatWatch(list, drawList);
+    await pane.load(parts[1]);
+  }
+
+  // ---------- Chatfenster: liegt ausserhalb der Seite und bleibt darum beim Wechseln der Seiten offen
+  const cw = { el: null, st: { open: false, cid: 0, x: null, y: null }, seq: 0 };
+  try { Object.assign(cw.st, JSON.parse(localStorage.getItem('gw-chatwin') || '{}')); } catch (e) { /* Standard */ }
+  const cwSave = () => { try { localStorage.setItem('gw-chatwin', JSON.stringify(cw.st)); } catch (e) { /* privat */ } };
+  const onChatPage = () => /^#\/?chat(\/|$)/.test(location.hash);
+  function cwOpen(cid) {
+    if (onChatPage()) { if (cid) go('#/chat/' + cid); return; }
+    cw.st.open = true;
+    if (cid !== undefined) cw.st.cid = cid;
+    cwSave(); cw.fresh = true; cwSync();
+  }
+  function cwClose() { cw.st.open = false; cwSave(); cwSync(); const b = document.querySelector('.cw-launch'); if (b) b.focus(); }
+  function cwToggle() { if (onChatPage()) return; if (cw.st.open) cwClose(); else cwOpen(); }
+  // Fenster an Anmeldung, Recht und Seite anpassen; auf der Chat-Seite selbst ist es ausgeblendet
+  function cwSync() {
+    const may = !!state.user && can('chat');
+    const show = may && cw.st.open && !onChatPage();
+    document.body.classList.toggle('cw-on', show);
+    document.querySelectorAll('.cw-launch').forEach((b) => b.setAttribute('aria-pressed', String(show)));
+    if (cw.el && (!may || cw.uid !== state.user.id)) { cw.el.remove(); cw.el = null; }
+    if (!show) { if (cw.el) cw.el.hidden = true; return; }
+    if (!cw.el) {
+      cw.uid = state.user.id; cw.fresh = true;
+      cw.el = h('section', { class: 'cw', 'aria-label': T('Chatfenster') });
+      document.body.append(cw.el);
+      chatWatch(cw.el, () => cw.draw && cw.draw());
     }
-    if (!first.messages.length) log.append(h('div', { class: 'empty chat-empty' }, T('Noch keine Nachrichten in #') + current.name + T('. Schreib die erste.')));
-    first.messages.forEach((m) => { add(log, row(m)); lastId = m.id; });
-    log.scrollTop = log.scrollHeight;
-    chatCount();
-    input.focus();
-    mentionFocus(log, parts[1]);  // <gw-erwaehnungen>
-    clearInterval(chat.timer);
-    chat.timer = setInterval(() => {
-      if (!log.isConnected) { clearInterval(chat.timer); chat.timer = null; return; }
-      if (document.visibilityState === 'visible') { const e = log.querySelector('.chat-empty'); if (e && lastId) e.remove(); poll(); }
-    }, 4000);
+    cw.el.hidden = false;
+    cwPlace();
+    if (cw.fresh) { cw.fresh = false; cwDraw(); }
+  }
+  function cwPlace() {
+    if (!cw.el || cw.el.hidden) return;
+    const el = cw.el, st = cw.st, free = st.x != null && window.innerWidth > 980;
+    el.classList.toggle('moved', free);
+    el.style.left = free ? Math.max(8, Math.min(st.x, window.innerWidth - el.offsetWidth - 8)) + 'px' : '';
+    el.style.top = free ? Math.max(8, Math.min(st.y, window.innerHeight - el.offsetHeight - 8)) + 'px' : '';
+  }
+  window.addEventListener('resize', cwPlace);
+  function cwDrag(head) {
+    head.addEventListener('pointerdown', (e) => {
+      if (e.button || e.target.closest('button, a') || window.innerWidth <= 980) return;
+      const r = cw.el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+      head.setPointerCapture(e.pointerId);
+      const move = (ev) => { cw.st.x = ev.clientX - dx; cw.st.y = ev.clientY - dy; cwPlace(); };
+      const up = () => { head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); cwSave(); };
+      head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+    });
+    head.addEventListener('dblclick', (e) => { if (!e.target.closest('button, a')) { cw.st.x = cw.st.y = null; cwSave(); cwPlace(); } });
+  }
+  async function cwDraw() {
+    const el = cw.el, seq = ++cw.seq;
+    if (!chat.channels.length || (cw.st.cid && !chat.channels.some((c) => c.id === cw.st.cid))) await chatCount();
+    if (seq !== cw.seq || cw.el !== el) return;
+    const cur = cw.st.cid ? chat.channels.find((c) => c.id === cw.st.cid) : null;
+    const ib = (ic, label, fn, cls) => h('button', { type: 'button', class: 'tb-ic' + (cls ? ' ' + cls : ''), title: label, 'aria-label': label, onclick: fn }, icon(ic));
+    const open = (id, ring) => { cw.st.cid = id; cwSave(); cwDraw(); if (ring) callStart(id); };
+    const others = h('em', { class: 'cw-others' }), callB = cur ? chatCallBtn(cur) : null;
+    const head = h('header', { class: 'cw-h', title: T('Ziehen verschiebt das Fenster, Doppelklick setzt es zurück') },
+      cur ? ib('chevL', T('Alle Unterhaltungen'), () => open(0), 'cw-back') : null, cur ? others : null,
+      h('span', { class: 'cw-ic' }, cur ? chatIcon(cur, 28) : icon('chat')), h('div', { class: 'cw-t' }, h('b', {}, cur ? cur.name : T('Chat')), cur ? h('small', {}, chatSub(cur)) : null),
+      callB, h('a', { class: 'tb-ic', href: '#/chat' + (cur ? '/' + cur.id : ''), title: T('Auf der Chat-Seite öffnen'), 'aria-label': T('Auf der Chat-Seite öffnen') }, icon('expand')), ib('x', T('Chatfenster schliessen'), cwClose));
+    cwDrag(head);
+    clear(el).append(head);
+    if (cur) {
+      const pane = chatPane(cur);
+      el.append(pane.el);
+      cw.draw = () => { callB.draw(); others.textContent = chat.channels.reduce((s, c) => s + (c.id === cur.id ? 0 : c.unread), 0) || ''; };
+      cw.draw();
+      try { await pane.load(); } catch (e) { pane.log.append(h('div', { class: 'error' }, e.message)); }
+    } else {
+      const list = h('div', { class: 'cw-list chat-list' });
+      el.append(list);
+      cw.draw = () => add(clear(list), chatListNodes(chat.channels, 0, (c, cls, kids) => h('button', { type: 'button', class: cls, onclick: () => open(c.id) }, kids), () => chatPick(open)));
+      cw.draw();
+    }
+  }
+
+  // ---------- Anrufe: Der Ton läuft direkt zwischen den Browsern (WebRTC); der Server vermittelt nur den Aufbau.
+  const call = { cur: null, ring: null, no: new Set(), bar: null, sig: '' };
+  async function callStart(channel, name, dm) {
+    if (call.cur) {
+      if (call.cur.channel === channel || !confirm(T('Du bist schon in einem Anruf. Diesen beenden und wechseln?'))) return;
+      callEnd();
+    }
+    if (!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+      toast(window.isSecureContext ? T('Dieser Browser kann keine Anrufe.') : T('Anrufe brauchen eine Adresse mit https. Über http gibt der Browser das Mikrofon nicht frei.'), true);
+      return;
+    }
+    const known = chat.channels.find((x) => x.id === channel);
+    const c = call.cur = { channel, name: name || (known && known.name) || '', dm: dm || (known && known.dm) || 0, id: 0, peer: '', pcs: new Map(), out: [], after: 0, muted: false, t0: 0, alone: Date.now(), fails: 0, levels: new Map() };
+    callRing(); callDraw();
+    const stop = () => c.mic && c.mic.getTracks().forEach((t) => t.stop());
+    try { c.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e) {
+      if (call.cur === c) { call.cur = null; callDraw(); }
+      toast(e.name === 'NotFoundError' ? T('Kein Mikrofon gefunden.') : T('Der Browser hat das Mikrofon nicht freigegeben. Erlaube es beim Symbol links neben der Adresse.'), true);
+      return;
+    }
+    if (call.cur !== c) return stop();  // inzwischen aufgelegt
+    try {
+      const r = await api('POST', 'chat/calls', { channel });
+      if (call.cur !== c) { stop(); api('POST', 'chat/calls/' + r.id + '/leave', { peer: r.peer }).catch(() => {}); return; }
+      Object.assign(c, { id: r.id, peer: r.peer, ice: r.ice, alone: r.peers.length ? 0 : Date.now() });
+      c.mic.getAudioTracks().forEach((t) => { t.enabled = !c.muted; });
+      callLevel(c, 'me', c.mic);
+      for (const p of r.peers) await callOffer(c, callPeer(c, p.peer, p.user_id, true));
+      chatCount(); callDraw(); callSync(c);
+    } catch (e) { if (call.cur === c) callEnd(); toast(e.message, true); }
+  }
+  // Verbindung zu einer Person; first = wir melden uns bei ihr (wer neu dazukommt, meldet sich bei allen anderen)
+  function callPeer(c, peer, uid, first) {
+    const pc = new RTCPeerConnection({ iceServers: c.ice });
+    const p = { peer, uid, pc, first, wait: [], audio: new Audio(), muted: false, up: false, bad: false, tries: 0, t: Date.now() };
+    p.audio.autoplay = true;
+    c.pcs.set(peer, p);
+    c.mic.getTracks().forEach((t) => pc.addTrack(t, c.mic));
+    pc.onicecandidate = (e) => { if (e.candidate) callOut(c, peer, { ice: e.candidate.toJSON() }); };
+    pc.ontrack = (e) => { p.audio.srcObject = e.streams[0]; p.audio.play().catch(() => {}); callLevel(c, peer, e.streams[0]); };
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      p.up = s === 'connected'; p.bad = s === 'failed';
+      if (p.up && !c.t0) c.t0 = Date.now();
+      if (p.bad && p.first && ++p.tries < 4) callOffer(c, p, true);
+      callDraw();
+    };
+    return p;
+  }
+  function callOut(c, to, data) { c.out.push({ to, data }); if (c.kick) c.kick(); }
+  async function callOffer(c, p, restart) {
+    try {
+      await p.pc.setLocalDescription(await p.pc.createOffer({ iceRestart: !!restart }));
+      callOut(c, p.peer, { sdp: p.pc.localDescription.toJSON() });
+    } catch (e) { /* Verbindung schon zu */ }
+  }
+  async function callSignal(c, s, peers) {
+    let p = c.pcs.get(s.from);
+    if (!p) {
+      const who = peers.find((x) => x.peer === s.from);
+      if (!who) return;
+      p = callPeer(c, s.from, who.user_id, false);
+    }
+    try {
+      if (s.data.sdp) {
+        await p.pc.setRemoteDescription(s.data.sdp);
+        for (const i of p.wait.splice(0)) await p.pc.addIceCandidate(i);
+        if (s.data.sdp.type === 'offer') {
+          await p.pc.setLocalDescription(await p.pc.createAnswer());
+          callOut(c, s.from, { sdp: p.pc.localDescription.toJSON() });
+        }
+      } else if (s.data.ice) {
+        if (p.pc.remoteDescription) await p.pc.addIceCandidate(s.data.ice); else p.wait.push(s.data.ice);
+      }
+    } catch (e) { console.warn('Anruf', e); }
+  }
+  function callDrop(c, peer) {
+    const p = c.pcs.get(peer);
+    if (!p) return;
+    p.pc.onconnectionstatechange = null; p.pc.close(); p.audio.srcObject = null;
+    c.pcs.delete(peer); c.levels.delete(peer);
+  }
+  async function callSync(c) {
+    while (call.cur === c) {
+      const signals = c.out.splice(0, 60);
+      try {
+        const r = await api('POST', 'chat/calls/' + c.id + '/sync', { peer: c.peer, muted: c.muted, after: c.after, signals });
+        if (call.cur !== c) return;
+        c.fails = 0;
+        if (r.ended) { const none = c.dm && !c.t0; callEnd(true); toast(none ? T('Nicht erreicht: Der Anruf wurde nicht angenommen.') : T('Der Anruf ist zu Ende.')); return; }
+        for (const s of r.signals) { c.after = Math.max(c.after, s.id); await callSignal(c, s, r.peers); }
+        for (const id of [...c.pcs.keys()]) if (!r.peers.some((x) => x.peer === id)) callDrop(c, id);
+        r.peers.forEach((x) => { const p = c.pcs.get(x.peer); if (p) p.muted = !!x.muted; });
+        if (r.peers.length) c.alone = 0; else if (!c.alone) c.alone = Date.now();
+        if (c.dm && c.alone && Date.now() - c.alone > 60000) { callEnd(); toast(T('Nicht erreicht: Der Anruf wurde nicht angenommen.')); return; }
+        callDraw();
+      } catch (e) {
+        c.out.unshift(...signals);
+        if (call.cur !== c) return;
+        if (!state.user || ++c.fails > 8) { callEnd(); toast(T('Die Verbindung zum Portal ist abgerissen. Der Anruf ist beendet.'), true); return; }
+      }
+      // Solange verbunden wird, jede Sekunde nachfragen, danach gemächlicher
+      const busy = [...c.pcs.values()].some((p) => !p.up && Date.now() - p.t < 60000);
+      await new Promise((ok) => {
+        const t = setTimeout(ok, c.alone ? 2000 : busy ? 1000 : 3000);
+        c.kick = () => { clearTimeout(t); c.kick = null; setTimeout(ok, 150); };
+      });
+      c.kick = null;
+    }
+  }
+  function callEnd(gone) {
+    const c = call.cur;
+    if (!c) return;
+    call.cur = null;
+    [...c.pcs.keys()].forEach((p) => callDrop(c, p));
+    if (c.mic) c.mic.getTracks().forEach((t) => t.stop());
+    if (c.actx) c.actx.close().catch(() => {});
+    if (c.kick) c.kick();
+    if (c.id && !gone) api('POST', 'chat/calls/' + c.id + '/leave', { peer: c.peer }).catch(() => {}).then(chatCount); else if (state.user) chatCount();
+    callDraw();
+  }
+  // Beim Schliessen oder Neuladen nachfragen und sauber auflegen
+  window.addEventListener('beforeunload', (e) => { if (call.cur) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('pagehide', () => {
+    const c = call.cur;
+    if (c && c.id) fetch('api/chat/calls/' + c.id + '/leave', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'X-K9': '1', 'X-K9-Project': proj.cur, 'Content-Type': 'application/json' }, body: JSON.stringify({ peer: c.peer }) });
+  });
+  // Wer gerade spricht: Lautstärke messen
+  function callLevel(c, id, stream) {
+    try {
+      if (!c.actx) c.actx = new AudioContext();
+      const an = c.actx.createAnalyser(); an.fftSize = 512;
+      c.actx.createMediaStreamSource(stream).connect(an);
+      c.levels.set(id, { an, buf: new Uint8Array(an.fftSize) });
+    } catch (e) { /* ohne Anzeige weiter */ }
+  }
+  setInterval(() => {
+    const c = call.cur;
+    if (!c || !call.bar) return;
+    const t = call.bar.querySelector('.cb-time');
+    if (t && c.t0) {
+      const s = Math.floor((Date.now() - c.t0) / 1000), two = (n) => String(n).padStart(2, '0');
+      t.textContent = (s >= 3600 ? Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + two(s % 60);
+    }
+    c.levels.forEach((l, id) => {
+      l.an.getByteTimeDomainData(l.buf);
+      let m = 0;
+      for (const v of l.buf) m = Math.max(m, Math.abs(v - 128));
+      const el = call.bar.querySelector('[data-peer="' + id + '"]');
+      if (el) el.classList.toggle('talk', m > 9 && !(id === 'me' && c.muted));
+    });
+  }, 250);
+  // Leiste unten in der Mitte: klingelnder oder laufender Anruf, auf jeder Seite sichtbar
+  function callDraw() {
+    const c = call.cur, r = call.ring;
+    const sig = c ? JSON.stringify([c.channel, c.id, c.name, c.muted, !!c.t0, !!c.mic, [...c.pcs.values()].map((p) => [p.peer, p.up, p.bad, p.muted])]) : r ? 'r' + r.id : '';
+    if (call.sig === sig) return;
+    call.sig = sig;
+    chat.subs.forEach((fn) => fn());
+    if (!sig) { if (call.bar) call.bar.remove(); call.bar = null; return; }
+    const had = call.bar;
+    if (!had) { call.bar = h('section', { class: 'callbar', 'aria-label': T('Anruf') }); document.body.append(call.bar); }
+    const bar = clear(call.bar);
+    bar.classList.toggle('ring', !c);
+    const round = (ic, label, fn, cls) => h('button', { type: 'button', class: 'cb-b ' + (cls || ''), title: label, 'aria-label': label, onclick: fn }, icon(ic));
+    if (!c) {
+      const who = people.byId.get(r.by) || { display_name: '?' };
+      add(bar, [ava(who, 40), h('div', { class: 'cb-t', role: 'alert' }, h('b', {}, who.display_name), h('small', {}, r.dm ? T('ruft dich an') : T('ruft an in #') + r.channel)),
+        round('phone', T('Ablehnen'), () => { call.no.add(r.id); if (r.dm) api('POST', 'chat/calls/' + r.id + '/decline', {}).catch(() => {}); callRing(); }, 'bad hang'),
+        round('phone', T('Annehmen'), () => { call.no.add(r.id); callStart(r.channel_id, r.dm ? who.display_name : r.channel, r.dm); }, 'good')]);
+      return;
+    }
+    const face = (id, p, o) => h('span', { class: 'cb-p' + (o.wait ? ' wait' : '') + (o.bad ? ' bad' : ''), 'data-peer': id,
+      title: p.display_name + (o.bad ? ' – ' + T('keine Verbindung') : o.wait ? ' – ' + T('verbindet …') : o.muted ? ' – ' + T('stumm') : '') }, avaImg(p, 34), o.muted ? h('i', {}, icon('micoff')) : null);
+    const ps = [...c.pcs.values()];
+    add(bar, [h('div', { class: 'cb-ps' }, face('me', state.user, { muted: c.muted }), ps.map((p) => face(p.peer, people.byId.get(p.uid) || { display_name: '?' }, { wait: !p.up, bad: p.bad, muted: p.muted }))),
+      h('button', { type: 'button', class: 'cb-t', title: T('Unterhaltung öffnen'), onclick: () => cwOpen(c.channel) }, h('b', {}, (c.dm || !c.name ? '' : '#') + (c.name || T('Anruf'))),
+        h('small', { class: c.t0 ? 'cb-time' : '' }, c.t0 ? ' ' : !c.mic ? T('Mikrofon wird freigegeben …') : ps.length ? T('verbindet …') : c.dm ? T('klingelt …') : T('wartet auf andere …'))),
+      ps.some((p) => p.bad) ? h('small', { class: 'cb-warn' }, T('Keine direkte Verbindung möglich. Ein Admin kann im Chat unter «Anrufe einrichten» ein Relais (TURN) eintragen.')) : null,
+      round(c.muted ? 'micoff' : 'mic', c.muted ? T('Mikrofon einschalten') : T('Stummschalten'), () => {
+        c.muted = !c.muted;
+        if (c.mic) c.mic.getAudioTracks().forEach((t) => { t.enabled = !c.muted; });
+        if (c.kick) c.kick();
+        callDraw();
+      }, c.muted ? 'off' : ''),
+      round('phone', T('Auflegen'), () => callEnd(), 'bad hang')]);
+  }
+  // Klingelt ein Anruf für mich? Ton, Vibration und Browser-Hinweis
+  function callRing() {
+    const r = (!call.cur && state.user && canWrite('chat') && chat.calls.find((x) => x.ring && !call.no.has(x.id))) || null;
+    const neu = r && (!call.ring || call.ring.id !== r.id);
+    call.ring = r;
+    if (!call.cur) callDraw();
+    if (!r || neu) { clearInterval(call.tone); call.tone = null; if (call.note) { call.note.close(); call.note = null; } }
+    if (!neu) return;
+    callTone(); call.tone = setInterval(callTone, 2800);
+    if (document.visibilityState !== 'visible' && mentionPushCan() && mentionPushOn() && Notification.permission === 'granted') {
+      try {
+        call.note = new Notification((people.byId.get(r.by) || {}).display_name || '?', { body: T('ruft dich an'), tag: 'gw-call-' + r.id, icon: 'icon-192.png', requireInteraction: true });
+        call.note.onclick = () => window.focus();
+      } catch (e) { /* lässt der Browser nicht zu */ }
+    }
+  }
+  function callTone() {
+    if (!call.ring) return;
+    try {
+      const a = call.actx || (call.actx = new AudioContext());
+      if (a.state === 'suspended') { a.resume().catch(() => {}); if (a.state === 'suspended' && !(navigator.userActivation && navigator.userActivation.hasBeenActive)) return; }
+      [[660, 0], [880, 0.22], [660, 0.44]].forEach(([f, t]) => {
+        const o = a.createOscillator(), g = a.createGain(), at = a.currentTime + t;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.12, at + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+        o.connect(g).connect(a.destination); o.start(at); o.stop(at + 0.22);
+      });
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    } catch (e) { /* ohne Ton */ }
+  }
+  // Admin: Server für den Aufbau der Anrufe
+  async function chatCallServer(main) {
+    if (!isAdmin()) { clear(main).append(h('div', { class: 'empty' }, T('Das dürfen nur Admins.'))); return; }
+    const d = await api('GET', 'chat/callserver');
+    const inp = (v, ph, type) => h('input', { type: type || 'text', value: v || '', placeholder: ph || '', autocomplete: type ? 'new-password' : 'off' });
+    const stun = inp(d.stun, 'stun:stun.example.com:3478'), turn = inp(d.turn, 'turn:turn.example.com:3478'), user = inp(d.turn_user), pass = inp('', d.turn_pass_set ? T('gespeichert, leer lassen = behalten') : '', 'password');
+    clear(main).append(header(T('Anrufe einrichten'), T('Der Ton läuft direkt zwischen den Browsern, nicht über das Portal.')),
+      h('div', { class: 'card form' },
+        field(T('STUN-Server'), stun, T('Hilft den Browsern, sich übers Internet zu finden. Er sieht nur die Internetadressen, nie den Ton. Leer = Anrufe nur im eigenen Netz.')),
+        field(T('TURN-Server (optional)'), turn, T('Relais für strenge Firmennetze, in denen keine direkte Verbindung klappt, z. B. ein eigener coturn.')),
+        field(T('TURN-Benutzername'), user),
+        field(T('TURN-Passwort'), pass, T('Wer an einem Anruf teilnimmt, erhält diese Zugangsdaten im Browser. Nimm eigene, nur für diesen Zweck.')),
+        h('div', { class: 'row', style: 'margin-top:14px' },
+          btn(T('Speichern'), async () => {
+            if (await run(() => api('PATCH', 'chat/callserver', { stun: stun.value, turn: turn.value, turn_user: user.value, turn_pass: pass.value }), T('Gespeichert.'))) go('#/chat');
+          }, 'primary'),
+          h('a', { class: 'btn ghost', href: '#/chat' }, T('Abbrechen')))));
   }
 
   async function chatChannelForm(main, ch) {
@@ -1628,11 +2043,11 @@
   }
   async function render() {
     const seq = ++renderSeq;
-    clearInterval(chat.timer); chat.timer = null;
     let parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch (e) { return p; } });
     document.getElementById('toasts').className = '';
     if (wizard.step >= 2 && state.user) { clear($app); return setupView(); }
     if (!state.user) {
+      callEnd(true); cwSync();
       clear($app);
       if (brand.setup) return setupView(parts[0] === 'einladung' ? parts[1] : '');
       if (parts[0] === 'einladung' && parts[1]) return inviteView(parts[1]);
@@ -1647,6 +2062,7 @@
     $app.querySelector('.layout').append(mobNav(parts.join('/')));  // <gw-oberflaeche> Handy
     updBar(main);
     loadBell();
+    cwSync(); if (!chat.channels.length) chatCount();
     const pageKey = parts[0] === 'story' && parts[1] === 'ideen' ? 'story/ideen' : (parts[0] || '');
     if (!canWrite(pageKey) && can(pageKey) && (parts.includes('neu') || parts.includes('bearbeiten'))) { clear(main).append(h('div', { class: 'empty' }, T('Diese Seite darfst du nur lesen. Frag einen Admin, wenn du hier schreiben möchtest.'))); return; }
     if (!can(pageKey)) { clear(main).append(h('div', { class: 'empty' }, T('Diese Seite ist für dein Konto nicht freigegeben. Frag einen Admin, wenn du sie brauchst.'))); return; }
@@ -2749,7 +3165,7 @@
       const step = (i, label) => (i >= 0 && i < chapters.length ? h('a', { class: 'btn', href: link(i) }, label) : h('span', {}));
       clear(main).append(
         header(n.title, T('Kapitel ') + (cur + 1) + T(' von ') + chapters.length + ' · ' + (n.author || '–') + T(' · geändert ') + fmtDate(n.updated_at),
-          can('aufgaben') ? h('a', { class: 'btn', href: '#/aufgaben' }, T('Team-Aufgaben') + (bell.tasks ? ' (' + bell.tasks + ')' : '')) : null,
+          can('aufgaben') ? h('a', { class: 'btn', href: '#/aufgaben' }, T('Aufgaben') + (bell.tasks ? ' (' + bell.tasks + ')' : '')) : null,
           h('a', { class: 'btn', href: '#/' + page + '/' + n.id }, T('Alles auf einer Seite')),
           isAdmin() ? btn(T('Bearbeiten'), () => go('#/' + page + '/' + n.id + '/bearbeiten')) : null),
         h('div', { class: 'story' }, side, h('div', { class: 'grow' }, h('div', { class: 'card flat' }, doc),
@@ -4322,20 +4738,20 @@
       const kind = select(Object.entries(TASK_KIND).map(([k, v]) => [k, v[0]]), t ? t.kind : 'entscheid');
       const mv = !t || t.multi == null || t.multi < 0 ? 'auto' : t.multi ? 'ja' : 'nein';
       const multi = select([['auto', T('Automatisch (bei Entscheid und Frage)')], ['ja', T('Ja, mehrere Antworten')], ['nein', T('Nein, nur eine Antwort')]], mv);
-      const optIn = h('input', { value: t ? opts(t).join(' | ') : '', placeholder: T('Ja | Nein | Später') });
+      const optIn = h('input', { value: t ? opts(t).join(opts(t).some((x) => x.includes(',')) ? ' | ' : ', ') : '', placeholder: T('Ja, Nein, Später') });
       const asg = taPick(t);  // <gw-teamrollen:tapick>
-      const box = h('div', { class: 'card stack task-edit' }, h('h2', {}, t ? T('Team-Aufgabe bearbeiten') : T('Neue Team-Aufgabe')),
+      const box = h('div', { class: 'card stack task-edit' }, h('h2', {}, t ? T('Aufgabe bearbeiten') : T('Neue Aufgabe')),
         field(T('Titel'), title, T('Steht «Bug 12» oder «Idee 7» im Titel, wird die Meldung samt ihren Bildern direkt angezeigt.')), field(T('Beschreibung'), body),
         h('div', { class: 'grid g2' }, field(T('Gruppe'), grp), field(T('Art'), kind)),
         asg.el,
-        h('div', { class: 'grid g2' }, field(T('Auswahl'), optIn, T('Mögliche Antworten, getrennt mit |. Leer lassen für eine freie Antwort.')), field(T('Mehrfachwahl'), multi)),
+        h('div', { class: 'grid g2' }, field(T('Auswahl'), optIn, T('Mögliche Antworten, getrennt mit Komma. Leer lassen für eine freie Antwort.')), field(T('Mehrfachwahl'), multi)),
         field(T('Link'), link, T('Seite im Portal (#/…) oder Adresse mit https://')),
         h('div', { class: 'row' }, btn(T('Speichern'), async () => {
           const data = { title: title.value, body: body.value, grp: grp.value, kind: kind.value, link: link.value.trim(), multi: multi.value === 'auto' ? null : multi.value === 'ja',
-            options: optIn.value.split('|').map((x) => x.trim()).filter(Boolean), ...asg.body() };
+            options: optIn.value.split(optIn.value.includes('|') ? '|' : ',').map((x) => x.trim()).filter(Boolean), ...asg.body() };
           if (await run(() => (t ? api('PATCH', 'tasks/' + t.id, data) : api('POST', 'tasks', data)), T('Gespeichert.'))) await reload();
         }, 'primary'), btn(T('Abbrechen'), () => box.remove(), 'ghost'),
-        t ? btn(T('Löschen'), async () => { if (confirm(T('Team-Aufgabe «') + t.title + T('» löschen?')) && await run(() => api('DELETE', 'tasks/' + t.id))) await reload(); }, 'ghost danger') : null));
+        t ? btn(T('Löschen'), async () => { if (confirm(T('Aufgabe «') + t.title + T('» löschen?')) && await run(() => api('DELETE', 'tasks/' + t.id))) await reload(); }, 'ghost danger') : null));
       return box;
     };
     const isDone = (t) => t.status === 'erledigt';
@@ -4415,7 +4831,7 @@
           h('span', { class: 'tk-pos' }, (idx + 1) + T(' von ') + list.length),
           list.length > 1 ? h('button', { type: 'button', class: 'tk-nav', title: T('Vorherige Aufgabe'), 'aria-label': T('Vorherige Aufgabe'), onclick: () => pick(step(-1)) }, icon('chevL')) : null,
           list.length > 1 ? h('button', { type: 'button', class: 'tk-nav', title: T('Nächste Aufgabe'), 'aria-label': T('Nächste Aufgabe'), onclick: () => pick(step(1)) }, icon('chevR')) : null,
-          canWrite('aufgaben') ? h('button', { type: 'button', class: 'tk-nav', title: T('Team-Aufgabe bearbeiten'), 'aria-label': T('Team-Aufgabe bearbeiten'), onclick: () => { if (!holder.firstChild) holder.append(editForm(t)); } }, icon('pen')) : null),
+          canWrite('aufgaben') ? h('button', { type: 'button', class: 'tk-nav', title: T('Aufgabe bearbeiten'), 'aria-label': T('Aufgabe bearbeiten'), onclick: () => { if (!holder.firstChild) holder.append(editForm(t)); } }, icon('pen')) : null),
         h('h2', { class: 'tk-title' }, t.title),
         refs.length ? h('div', { class: 'tk-refs' }, refs) : null,
         t.body ? h('div', { class: 'doc tk-body' }, t.body.split(/\n[ \t]*\n+/).filter((b) => b.trim()).map((b) => renderBlock(b.trim()))) : null,
@@ -4426,7 +4842,7 @@
             t.note ? h('p', {}, h('b', {}, chosen.length ? T('Bemerkung: ') : T('Antwort: ')), t.note) : chosen.length ? null : h('p', { class: 'muted' }, T('Abgehakt.')),
             h('p', { class: 'muted small' }, T('Erledigt ') + fmtDate(t.done_at) + (t.done_name ? T(' von ') + t.done_name : '') + ' · ' + (t.processed_at ? T('von Claude übernommen') : T('wartet auf Claude')))),
           may ? h('div', { class: 'row tk-actions' }, btn(T('Wieder öffnen'), () => save(t, { status: 'offen' }, T('Wieder offen.')), 'ghost')) : null]
-          : !may ? h('p', { class: 'muted small' }, T('Nur lesen: Diese Team-Aufgabe ist jemand anderem zugewiesen.'))
+          : !may ? h('p', { class: 'muted small' }, T('Nur lesen: Diese Aufgabe ist jemand anderem zugewiesen.'))
           : [o.length ? h('div', {}, h('div', { class: 'tk-hint' }, multi ? T('Deine Antwort · mehrere möglich') : T('Deine Antwort · eine wählen')), optBox) : null,
             note,
             h('div', { class: 'row tk-actions' }, btn(t.kind === 'pruefen' ? T('Geprüft – speichern und weiter') : T('Speichern und weiter'), submit, 'primary'),
@@ -4436,8 +4852,8 @@
     const total = inArea.length, pct = total ? Math.round(done.length * 100 / total) : 0, waiting = done.filter((t) => !t.processed_at).length;
     const newHolder = h('div', {});
     add(clear(main), [
-      header(T('Team-Aufgaben'), T('Was auf deinen Entscheid wartet, mit Bildern und der Meldung dazu. Die KI-Agenten sehen deine Antworten beim nächsten Abruf und führen Leistungsheft, Bugs und Ideen nach.'),
-        canWrite('aufgaben') ? btn(T('Neue Team-Aufgabe'), () => { if (!newHolder.firstChild) newHolder.append(editForm(null)); }, 'primary') : null),
+      header(T('Aufgaben'), T('Was auf deinen Entscheid wartet, mit Bildern und der Meldung dazu. Die KI-Agenten sehen deine Antworten beim nächsten Abruf und führen Leistungsheft, Bugs und Ideen nach.'),
+        canWrite('aufgaben') ? btn(T('Neue Aufgabe'), () => { if (!newHolder.firstChild) newHolder.append(editForm(null)); }, 'primary') : null),
       taBar(() => tasksView(main)),  // <gw-teamrollen:tabar>
       h('div', { class: 'card flat tk-sum' },
         h('div', { class: 'tk-sumnum' }, h('b', {}, String(open.length)), h('span', {}, open.length === 1 ? T('Aufgabe offen') : T('Aufgaben offen'))),
@@ -4475,7 +4891,7 @@
     await lagebildCard(main);
     if (!can('aufgaben')) return;
     const hint = h('a', { href: '#/aufgaben', class: 'card taskhint', id: 'taskhint', style: bell.tasks ? '' : 'display:none' }, icon('check'),
-      h('span', {}, h('b', {}, bell.tasks === 1 ? T('1 Team-Aufgabe wartet auf dich') : bell.tasks + T(' Team-Aufgaben warten auf dich')), h('span', { class: 'muted' }, T(' Entscheide und Prüfpunkte ansehen →'))));
+      h('span', {}, h('b', {}, bell.tasks === 1 ? T('1 Aufgabe wartet auf dich') : bell.tasks + T(' Aufgaben warten auf dich')), h('span', { class: 'muted' }, T(' Entscheide und Prüfpunkte ansehen →'))));
     const head = main.querySelector('.head');
     if (head) head.after(hint); else main.prepend(hint);
   }
@@ -4984,7 +5400,7 @@
   const gbAll = {};
   const GB_BUG_DONE = ['behoben', 'geschlossen', 'nicht_reproduzierbar'];
   const GB_ART = { widerspruch: [T('Widerspruch'), 'bad'], vergessen: [T('Vergessen'), 'w'], liegt: [T('Liegt ohne Vermerk'), 'o'] };
-  const GB_SRC = [['alle', T('Alle Quellen')], ['B', T('Bugs')], ['I', T('Ideen')], ['A', T('Team-Aufgaben')], ['J', T('KI-Aufträge')], ['LH', T('Leistungsheft')], ['W', T('Weltdossier & Story')]];
+  const GB_SRC = [['alle', T('Alle Quellen')], ['B', T('Bugs')], ['I', T('Ideen')], ['A', T('Aufgaben')], ['J', T('KI-Aufträge')], ['LH', T('Leistungsheft')], ['W', T('Weltdossier & Story')]];
   const GB_JOB = { offen: T('wartet auf den Chef-Agenten'), in_arbeit: T('in Arbeit'), pruefen: T('abgeschlossen, wird geprüft'), erledigt: T('erledigt'), abgebrochen: T('abgebrochen') };
   const gbF = (() => { const d = { tab: 'klaeren', src: 'alle', q: '', stand: 'alle', art: 'alle' }; try { return Object.assign(d, JSON.parse(localStorage.getItem('gw.gb') || '{}')); } catch (e) { return d; } })();
   const gbSave = () => { try { localStorage.setItem('gw.gb', JSON.stringify(Object.assign({}, gbF, { q: '' }))); } catch (e) { /* privat */ } };
@@ -5060,7 +5476,7 @@
         const i = ideaById.get(+m[1]); const story = i && i.category === 'Story';
         href = (story ? '#/story/ideen/' : '#/ideen/') + m[1]; label = (story ? T('Story-Idee ') : T('Idee ')) + m[1];
         if (i) { tip = i.title + ' · ' + (IDEA_STATUS[i.status] || i.status); tone = IDEA_OPEN.includes(i.status) ? (i.status === 'geplant' ? 'w' : 'o') : 'd'; }
-      } else if ((m = /^A(\d+)$/.exec(r))) { const t = taskBy.get(r); href = '#/aufgaben'; label = T('Team-Aufgabe ') + m[1]; if (t) { tip = t.title + (t.answer ? ' · ' + T('Antwort: ') + t.answer : ''); tone = t.status === 'erledigt' ? 'd' : 'o'; } }
+      } else if ((m = /^A(\d+)$/.exec(r))) { const t = taskBy.get(r); href = '#/aufgaben'; label = T('Aufgabe ') + m[1]; if (t) { tip = t.title + (t.answer ? ' · ' + T('Antwort: ') + t.answer : ''); tone = t.status === 'erledigt' ? 'd' : 'o'; } }
       else if ((m = /^J(\d+)$/.exec(r))) { const j = jobById.get(+m[1]); href = '#/auftraege/' + m[1]; label = T('KI-Auftrag ') + m[1]; if (j) { tip = j.title; tone = j.status === 'erledigt' ? 'd' : j.status === 'in_arbeit' ? 'w' : 'o'; } }
       else if ((m = /^W:(\d+)$/.exec(r))) { href = '#/welt/' + m[1]; label = T('Weltdossier') + (titles[r] ? ': ' + titles[r] : ' ' + m[1]); }
       else if ((m = /^ST:(\d+)$/.exec(r))) { href = '#/story/' + m[1]; label = T('Story') + (titles[r] ? ': ' + titles[r] : ' ' + m[1]); }
@@ -5079,19 +5495,19 @@
     };
     const fileTasks = async (items) => {
       const list = await Promise.all(items.map(async (p, n) => gbTask(p, p.aufgabe_ref || (await gbRef(p)), n)));
-      if (!(await run(() => api('POST', 'tasks/sync', { tasks: list }), list.length === 1 ? T('Als Team-Aufgabe gestellt.') : list.length + T(' Team-Aufgaben gestellt.')))) return;
+      if (!(await run(() => api('POST', 'tasks/sync', { tasks: list }), list.length === 1 ? T('Als Aufgabe gestellt.') : list.length + T(' Aufgaben gestellt.')))) return;
       td = await api('GET', 'tasks'); indexTasks(); drawBody();
     };
     const klaerRow = (p) => {
       const t = taskOf(p), st = standOf(p), art = GB_ART[p.art] || [T('Zu klären'), 'o'];
       let own;
       const act = st === 'entschieden'
-        ? h('div', { class: 'gb-decided' }, T('✓ Entschieden: '), h('b', {}, t.answer || T('erledigt')), ' ', h('a', { href: '#/aufgaben', class: 'small' }, T('Team-Aufgabe ') + t.id))
+        ? h('div', { class: 'gb-decided' }, T('✓ Entschieden: '), h('b', {}, t.answer || T('erledigt')), ' ', h('a', { href: '#/aufgaben', class: 'small' }, T('Aufgabe ') + t.id))
         : st === 'offen'
           ? h('div', { class: 'gb-opts' }, (t.options && t.options.length ? t.options : p.optionen || []).map((o, i) => btn(o, () => answer(t, o), i ? 'small' : 'small primary')),
             own = h('input', { type: 'text', class: 'gb-own', placeholder: T('Oder eigene Antwort, Enter …'), onkeydown: (e) => { if (e.key === 'Enter' && own.value.trim()) answer(t, own.value.trim()); } }),
-            h('a', { href: '#/aufgaben', class: 'small muted' }, T('Team-Aufgabe ') + t.id))
-          : h('div', { class: 'gb-opts' }, btn(T('Als Team-Aufgabe stellen'), () => fileTasks([p]), 'small primary'), h('span', { class: 'small muted' }, T('Noch nicht gefragt')));
+            h('a', { href: '#/aufgaben', class: 'small muted' }, T('Aufgabe ') + t.id))
+          : h('div', { class: 'gb-opts' }, btn(T('Als Aufgabe stellen'), () => fileTasks([p]), 'small primary'), h('span', { class: 'small muted' }, T('Noch nicht gefragt')));
       return h('li', { class: 'gb-item st-' + st },
         h('div', { class: 'gb-head' }, h('span', { class: 'gb-art t-' + art[1] }, art[0]), h('b', {}, p.text)),
         p.frage ? h('div', { class: 'gb-q' }, p.frage) : null,
@@ -5158,11 +5574,11 @@
           { key: 'open', title: T('Noch offen'), tone: 'o', list: jj.filter((j) => j.status === 'offen'), link: (j) => '#/auftraege/' + j.id, note: (j) => j.role },
           { key: 'done', title: T('Erledigt'), tone: 'd', list: jj.filter((j) => j.status === 'erledigt' || j.status === 'abgebrochen'), link: (j) => '#/auftraege/' + j.id, note: (j) => j.role },
         ], jj.length + T(' KI-Aufträge')) : null,
-        want('A') && tt.length ? gbCols('aufgaben', T('Team-Aufgaben'), '#/aufgaben', [
+        want('A') && tt.length ? gbCols('aufgaben', T('Aufgaben'), '#/aufgaben', [
           { key: 'open', title: T('Wartet auf dich'), tone: 'o', list: tt.filter((t) => t.status === 'offen'), link: () => '#/aufgaben' },
           { key: 'work', title: T('Beantwortet, noch nicht übernommen'), tone: 'w', list: tt.filter((t) => t.status === 'erledigt' && !t.processed_at), link: () => '#/aufgaben' },
           { key: 'done', title: T('Erledigt'), tone: 'd', list: tt.filter((t) => t.status === 'erledigt' && t.processed_at).reverse(), link: () => '#/aufgaben' },
-        ], tt.length + T(' Team-Aufgaben')) : null,
+        ], tt.length + T(' Aufgaben')) : null,
       ].filter(Boolean);
       return out.length ? out : [h('div', { class: 'card' }, h('p', { class: 'muted small' }, T('Für diese Quelle gibt es hier keine Liste. Leistungsheft, Weltdossier und Story stehen in den Reitern mit dem Lagebild.')))];
     };
@@ -5238,8 +5654,8 @@
           h('div', { class: 'gb-sub' },
             chips([['alle', T('Alle'), all.length], ['ohne', T('Noch nicht gefragt'), cnt((p) => standOf(p) === 'ohne')], ['offen', T('Wartet auf Antwort'), cnt((p) => standOf(p) === 'offen')], ['entschieden', T('Entschieden'), cnt((p) => standOf(p) === 'entschieden')]], 'stand'),
             chips([['alle', T('Jede Art')]].concat(Object.entries(GB_ART).map(([k, v]) => [k, v[0], cnt((p) => p.art === k)])).filter((c) => c[0] === 'alle' || c[2]), 'art'),
-            missing.length ? btn(T('Alle als Team-Aufgabe stellen') + ' (' + missing.length + ')', () => fileTasks(missing), 'small') : null),
-          h('p', { class: 'muted small gb-hint' }, T('Jeder Punkt ist eine Frage an dich. Ein Klick auf eine Antwort entscheidet die Team-Aufgabe; der Agent setzt es um und nimmt es beim nächsten Lagebild heraus.')),
+            missing.length ? btn(T('Alle als Aufgabe stellen') + ' (' + missing.length + ')', () => fileTasks(missing), 'small') : null),
+          h('p', { class: 'muted small gb-hint' }, T('Jeder Punkt ist eine Frage an dich. Ein Klick auf eine Antwort entscheidet die Aufgabe; der Agent setzt es um und nimmt es beim nächsten Lagebild heraus.')),
           list.length ? h('ul', { class: 'gb-items' }, list.map(klaerRow)) : empty));
       } else if (gbF.tab === 'doppelt') {
         const left = list.filter(dupOpen);
@@ -5262,7 +5678,7 @@
       }
     }
     clear(main).append(
-      header(T('Gesamtbild'), T('Alles an einem Ort: die Zahlen des Portals und die Zusammenfassung eines KI-Agenten über Bugs, Ideen, Team-Aufgaben, KI-Aufträge, Leistungsheft, Weltdossier und Story. Widersprüche entscheidest du direkt hier.'), ask),
+      header(T('Gesamtbild'), T('Alles an einem Ort: die Zahlen des Portals und die Zusammenfassung eines KI-Agenten über Bugs, Ideen, Aufgaben, KI-Aufträge, Leistungsheft, Weltdossier und Story. Widersprüche entscheidest du direkt hier.'), ask),
       r3gb, kiCard, h('div', { class: 'gb-bar' }, tabBar, h('div', { class: 'gb-filter' }, srcBox, search)), body);
     drawBody();
     await lagebildCard(main);
@@ -6572,7 +6988,7 @@
         h('div', { class: 'card au-stat au-wide' }, auSevChips(c), auBar(c))),
       a.summary || a.task || a.report ? h('div', { class: 'card au-block' }, h('h2', {}, T('Zusammenfassung')), a.summary ? rich(a.summary) : null,
         a.task || a.report ? h('div', { class: 'au-refs' },
-          a.task ? h('a', { href: '#/aufgaben', title: T('Team-Aufgabe «') + a.task + '»' }, icon('check'), ' ' + T('Entscheid zur Reihenfolge (Team-Aufgabe «') + a.task + '»)') : null,
+          a.task ? h('a', { href: '#/aufgaben', title: T('Aufgabe «') + a.task + '»' }, icon('check'), ' ' + T('Entscheid zur Reihenfolge (Aufgabe «') + a.task + '»)') : null,
           a.report ? h('span', { class: 'muted small' }, icon('file'), ' ' + T('Bericht: '), h('code', {}, a.report)) : null) : null) : null,
       a.phases.length ? h('div', { class: 'card au-block' }, h('h2', {}, T('Phasen')),
         h('ol', { class: 'au-phases' }, a.phases.map((p) => {
@@ -7525,9 +7941,9 @@ void main() {
       tab[1].splice(0, tab[1].length, ...items, ...extra);
       kids.forEach((k) => { if (!tab[0].includes(k)) tab[0].push(k); });
     }
-    // Team-Aufgaben (Menschen) und KI-Aufträge (Agenten): oben je ein Erklärsatz mit Link zur anderen Liste
+    // Aufgaben (Menschen) und KI-Aufträge (Agenten): oben je ein Erklärsatz mit Link zur anderen Liste
     gwXrefWrap('aufgaben', 'auftraege', T('Fragen und To-dos für Menschen im Team. Arbeit für KI-Agenten steht unter '), T('KI-Aufträge →'));
-    gwXrefWrap('auftraege', 'aufgaben', T('Arbeitspakete, die eure KI-Agenten abholen. Fragen an Menschen stehen unter '), T('Team-Aufgaben →'));
+    gwXrefWrap('auftraege', 'aufgaben', T('Arbeitspakete, die eure KI-Agenten abholen. Fragen an Menschen stehen unter '), T('Aufgaben →'));
   }
   function gwXrefWrap(key, other, text, link) {
     const v = VIEWS[key];
@@ -7887,7 +8303,7 @@ void main() {
   }
   // Seitenwerte <-> Stufen je Seite ('' aus, 'r' lesen, 'w' bearbeiten). pages: Liste wie ['bugs', 'ideen:r'], null = alles.
   function gwSec2Hint() {  // <gw-sicherheit2:hint>
-    return T('«Alle Seiten» (Standard ohne Teamrolle) umfasst A.I Testspieler, A.I Memory, Gesamtbild, Team-Aufgaben und Projekte nicht. Diese gelten nur, wenn sie hier ausdrücklich auf lesen oder bearbeiten stehen.');
+    return T('«Alle Seiten» (Standard ohne Teamrolle) umfasst A.I Testspieler, A.I Memory, Gesamtbild, Aufgaben und Projekte nicht. Diese gelten nur, wenn sie hier ausdrücklich auf lesen oder bearbeiten stehen.');
   }
   function trLevels(pages) {
     const m = {};
@@ -7949,7 +8365,7 @@ void main() {
         else if (k === 'storybauer') ctl = toggle('storybauer');
         else ctl = h('span', { class: 'tr-note' }, notes[k] || (ADMIN_ONLY.includes(k) ? T('nur Admin') : T('immer')));
         return h('div', { class: 'tr-row' }, h('span', { class: 'tr-lbl' }, label,
-          k === 'auftraege' ? h('small', {}, T('bearbeiten = KI-Aufträge geben, eigene Agenten verbinden')) : k === 'aufgaben' ? h('small', {}, T('eigene Team-Aufgaben beantworten geht immer; bearbeiten = Team-Aufgaben stellen und zuweisen')) : k === 'projekte' ? h('small', {}, T('Anlegen, Umbenennen und Archivieren nur mit «Projekte verwalten»')) : null), ctl, k === 'builds' ? toggle('builds') : k === 'projekte' ? toggle('projects') : k === 'statistik' ? toggle('finanzen') /* <gw-statistik2:toggle> */ : null);
+          k === 'auftraege' ? h('small', {}, T('bearbeiten = KI-Aufträge geben, eigene Agenten verbinden')) : k === 'aufgaben' ? h('small', {}, T('eigene Aufgaben beantworten geht immer; bearbeiten = Aufgaben stellen und zuweisen')) : k === 'projekte' ? h('small', {}, T('Anlegen, Umbenennen und Archivieren nur mit «Projekte verwalten»')) : null), ctl, k === 'builds' ? toggle('builds') : k === 'projekte' ? toggle('projects') : k === 'statistik' ? toggle('finanzen') /* <gw-statistik2:toggle> */ : null);
       }))));
   }
   function trSummary(levels, perms) {
@@ -8190,7 +8606,7 @@ void main() {
   // </gw-teamrollen:pf>
   // <gw-teamrollen:ta> ---------------------------------------------------- Aufgaben zuweisen, Filter, Zaehler; neue Seitenschluessel
   ['kitest', 'memory', 'gesamtbild', 'aufgaben', 'projekte'].forEach((k) => { if (ADMIN_ONLY.includes(k)) ADMIN_ONLY.splice(ADMIN_ONLY.indexOf(k), 1); });
-  if (!PAGES.some((p) => p[0] === 'kitest')) PAGES.push(['kitest', T('A.I Testspieler')], ['memory', T('A.I Memory')], ['gesamtbild', T('Gesamtbild')], ['aufgaben', T('Team-Aufgaben')], ['projekte', T('Projekte')]);
+  if (!PAGES.some((p) => p[0] === 'kitest')) PAGES.push(['kitest', T('A.I Testspieler')], ['memory', T('A.I Memory')], ['gesamtbild', T('Gesamtbild')], ['aufgaben', T('Aufgaben')], ['projekte', T('Projekte')]);
   ['kitest', 'memory', 'gesamtbild', 'aufgaben', 'projekte'].forEach((k) => { if (!WRITABLE.includes(k)) WRITABLE.push(k); });
   const TA = { filter: 'meine', data: null };
   function taFilter(d) {
@@ -8205,14 +8621,14 @@ void main() {
   const taOpts = (d) => (d.people || []).map((p) => ['u:' + p.id, T('Person: ') + p.name]).concat((d.roles || []).map((r) => ['r:' + r.id, T('Teamrolle: ') + T(r.name)]));
   function taBar(redraw) {
     const d = TA.data || { tasks: [] }, open = (l) => l.filter((t) => t.status !== 'erledigt').length;
-    const sel = select([['meine', T('Meine Team-Aufgaben') + ' (' + open((d.tasks || []).filter((t) => t.mine)) + ')'], ['alle', T('Alle') + ' (' + open(d.tasks || []) + ')'],
+    const sel = select([['meine', T('Meine Aufgaben') + ' (' + open((d.tasks || []).filter((t) => t.mine)) + ')'], ['alle', T('Alle') + ' (' + open(d.tasks || []) + ')'],
       ['frei', T('Niemandem zugewiesen')]].concat(taOpts(d)), TA.filter);
     sel.addEventListener('change', () => { TA.filter = sel.value; redraw(); });
     const kids = [h('label', { class: 'ta-filter' }, h('span', { class: 'muted small' }, T('Anzeigen')), sel)];
     if (isAdmin()) {
       const box = h('input', { type: 'checkbox', checked: d.zaehler !== 'alle' });
       box.addEventListener('change', () => run(async () => { await api('POST', 'tasks/zaehler', { alle: !box.checked }); d.zaehler = box.checked ? 'meine' : 'alle'; await loadBell(); }, T('Gespeichert.')));
-      kids.push(h('label', { class: 'ta-count' }, box, h('span', {}, T('Zähler in der Seitenleiste: nur meine Team-Aufgaben'))));
+      kids.push(h('label', { class: 'ta-count' }, box, h('span', {}, T('Zähler in der Seitenleiste: nur meine Aufgaben'))));
     }
     return h('div', { class: 'ta-bar' }, kids);
   }

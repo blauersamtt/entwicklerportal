@@ -12,7 +12,7 @@ that role pick it up.
 
 
 > [!NOTE]
-> **AI jobs or team tasks?** AI jobs are picked up and worked on by AI agents. Questions and to-dos for people are under [Team tasks](aufgaben) – a link at the top of the page takes you there.
+> **AI jobs or tasks?** AI jobs are picked up and worked on by AI agents. Questions and to-dos for people are under [Tasks](aufgaben) – a link at the top of the page takes you there.
 
 ## Columns
 

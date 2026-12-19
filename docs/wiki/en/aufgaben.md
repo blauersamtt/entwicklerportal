@@ -1,18 +1,18 @@
 ---
-titel: Team tasks
+titel: Tasks
 thema: projekt
 reihenfolge: 6
 kurz: Decisions, review items and questions with images and the related report – assigned to people or team roles, with a notification in the bell.
-stichworte: team tasks, tasks, to-do, decision, review, question, assign, assignee, team role, my tasks, counter, images, image viewer, multiple choice, save and continue, waiting for Claude
+stichworte: tasks, to-do, decision, review, question, assign, assignee, team role, my tasks, counter, images, image viewer, multiple choice, save and continue, waiting for Claude
 ---
-**Team tasks** are questions, decisions and to-dos for people on the team – small things a person has to decide or check – often raised by an AI agent or by the
+**Tasks** are questions, decisions and to-dos for people on the team – small things a person has to decide or check – often raised by an AI agent or by the
 [Overall picture](gesamtbild). Every task can be assigned to a **person** or a **team role**.
 
-![The team tasks: the list by group on the left, the selected task with bug card and image on the right](bild:aufgaben)
+![The tasks: the list by group on the left, the selected task with bug card and image on the right](bild:aufgaben)
 
 
 > [!NOTE]
-> **Team tasks or AI jobs?** Team tasks are for people (questions, decisions, to-dos). Work packages for AI agents are under [AI jobs](auftragsbrett) – a link at the top of the page takes you there.
+> **Tasks or AI jobs?** Tasks are for people (questions, decisions, to-dos). Work packages for AI agents are under [AI jobs](auftragsbrett) – a link at the top of the page takes you there.
 
 ## Kinds of tasks
 
@@ -47,7 +47,7 @@ stichworte: team tasks, tasks, to-do, decision, review, question, assign, assign
 
 ## Answer a task
 
-1. Open **Team tasks** in the sidebar (the number next to it shows your open tasks).
+1. Open **Tasks** in the sidebar (the number next to it shows your open tasks).
 2. Choose a task on the left – or page through with **‹ ›**.
 3. Click an answer. With **multiple choice** it says "Your answer · several possible" and you can tick several,
    otherwise "choose one". The field below takes a remark or a free answer (up to 1200 characters).
@@ -61,16 +61,16 @@ Under **Done** you see your decision, who made it when and whether it was **take
 
 ## Raise and assign a task
 
-1. Choose **New team task**.
+1. Choose **New task**.
 2. Enter a title, kind and description. If "Bug 12" or "Idee 7" is in the title, the task shows the report with its images.
-   Under **Selection** enter the possible answers separated by `|`; under **Multiple choice** pick "Automatic" (several answers for
+   Under **Selection** enter the possible answers separated by commas; under **Multiple choice** pick "Automatic" (several answers for
    decisions and questions, one for reviews), "Yes" or "No".
 3. Under **Assignee**, choose a person or a team role – or "Nobody (admins)".
 4. Save. The assigned person (or all accounts with the role) gets a notification in the **bell**.
 
 ## The "Show" filter
 
-- **My team tasks** (default): assigned to me, assigned to one of my team roles or – for admins – not assigned to anyone.
+- **My tasks** (default): assigned to me, assigned to one of my team roles or – for admins – not assigned to anyone.
 - **All**, **Not assigned**, **per person** or **per team role**.
 
 > [!TIP]

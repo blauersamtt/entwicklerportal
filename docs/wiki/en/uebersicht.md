@@ -19,7 +19,7 @@ The **Overview** is the first page after signing in. It shows at a glance how th
 - **Numbers**: open bugs and ideas with history, team size and share of fixed bugs.
 - **Throughput**: reported versus fixed over the last eight weeks.
 - **Activity**: week, month or year compared with the period before.
-- Notices such as "1 team task is waiting for you" when a [team task](aufgaben) is open for you.
+- Notices such as "1 task is waiting for you" when a [task](aufgaben) is open for you.
 - As long as you have no agent of your own: the card **Connect your AI to the project** with the button
   [Connect my agent](agenten#verbinden). **Later** hides it; the assistant stays in the menu under your profile picture.
 

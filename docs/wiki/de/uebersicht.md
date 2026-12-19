@@ -19,7 +19,7 @@ Die **Übersicht** ist die erste Seite nach dem Anmelden. Sie zeigt auf einen Bl
 - **Zahlen**: offene Bugs und Ideen mit Verlauf, Grösse des Teams und Anteil erledigter Bugs.
 - **Durchsatz**: Gemeldet gegen erledigt über die letzten acht Wochen.
 - **Aktivität**: Woche, Monat oder Jahr im Vergleich zum Zeitraum davor.
-- Hinweise wie «1 Team-Aufgabe wartet auf dich», wenn eine [Team-Aufgabe](aufgaben) für dich offen ist.
+- Hinweise wie «1 Aufgabe wartet auf dich», wenn eine [Aufgabe](aufgaben) für dich offen ist.
 - Solange du noch keinen eigenen Agenten hast: die Karte **Deine KI mit dem Projekt verbinden** mit dem Knopf
   [Meinen Agenten verbinden](agenten#verbinden). **Später** blendet sie aus; der Assistent bleibt im Menü unter deinem Profilbild.
 

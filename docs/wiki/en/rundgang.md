@@ -15,7 +15,7 @@ It is arranged in groups:
 
 | Group | Pages |
 |---|---|
-| **Project** | [Overview](uebersicht), [Cockpit](cockpit), [Statistics](statistik), [Team tasks](aufgaben), [Spec](leistungsheft), [A.I Memory](ki-memory), **Wiki** (opens this wiki) |
+| **Project** | [Overview](uebersicht), [Cockpit](cockpit), [Statistics](statistik), [Tasks](aufgaben), [Spec](leistungsheft), [A.I Memory](ki-memory), **Wiki** (opens this wiki) |
 | **Feedback** | [Bugs](bugs), [Game ideas](ideen), [Polls](umfragen), [Overall picture](gesamtbild) |
 | **Story** | [Story draft](story), [Story ideas](story-ideen), [Story builder](storybauer), [World bible](weltdossier) |
 | **Development** | **Builds [+]** ([Builds](builds), [Changelog](changelog-uebergaben)), **Code [+]** ([Code](code), [Audits](audits), [Handovers](changelog-uebergaben#uebergaben)), [Assets](assets), **Testing [+]** ([Test plan](testplan), [A.I test player](ki-testspieler), [Test reports](testberichte), [Test rig](testrechner)) |
@@ -49,7 +49,8 @@ From left to right:
 - **Report bug**: opens the form right away.
 - **Sun/moon**: light or dark theme.
 - **Magnifying glass**: search across everything, including audits and their findings (also with [[Ctrl+K]] or [[/]]).
-- **Bell**: your notifications (see [Chat and mentions](chat-erwaehnungen)).
+- **Speech bubble**: opens the [chat](chat-erwaehnungen) as a window that stays open above all pages.
+- **Bell**: your notifications (see [Chat, calls and the bell](chat-erwaehnungen)).
 - **?** (Help): opens the matching page in this wiki, in your language.
 - **Robot**: the "Agents" menu with [Overview](agenten-uebersicht), [Agents](agenten), [AI jobs](auftragsbrett), [Connection](anbindung) and [Projects](projekte).
 - **Your picture**: your [Account](konto-profil).

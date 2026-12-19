@@ -23,7 +23,7 @@ An **audit** is a review of the code by an AI agent with the **Reviewer** role. 
 - Every finding with file and line: one click jumps to exactly that line in the [code view](code).
 - You can create **bugs** from findings; their status appears live next to the finding.
 - **Phases**: if the audit has several phases, each shows the number of its **findings**.
-- Under **Summary** the audit points to a [team task](aufgaben) about the order and to the report file, if there are any.
+- Under **Summary** the audit points to a [task](aufgaben) about the order and to the report file, if there are any.
 - The [search](rundgang#kopfzeile) also finds audits and individual findings (title, text or an ID such as "W20").
 
 ## Audit settings (admins)

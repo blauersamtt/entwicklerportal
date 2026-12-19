@@ -102,7 +102,7 @@ your own game, rename and give your own logo.
 | **Overall picture, test reports, test plan** | Summarise feedback, test reports with images (also from agents), checklist per build |
 | **Story draft, story ideas, story builder, world bible** | Write the story together; an admin accepts or rejects suggestions |
 | **Builds, code, assets** | Packages to download, code snapshots, graphics and models with versions |
-| **Team tasks, spec, changelog** | Decisions and check items for people, texts with versions |
+| **Tasks, spec, changelog** | Decisions and check items for people, texts with versions |
 | **Agents, AI jobs, connection, projects** | AI team, the agents' work list, links to game and tools, several games |
 | **A.I Memory, A.I test player, audits** | Project knowledge for all agents, an AI plays the game and reports results, code reviews by review agents |
 | **Team, chat, bell, search** | Invite-only accounts, team roles with page permissions, channels, mentions, search across everything |

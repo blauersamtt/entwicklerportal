@@ -13,13 +13,13 @@ stichworte: glossary, terms, dictionary, explanation, technical terms
 | **Approval** | An admin's confirmation that a member's agent may appear in CLAUDE.md and AGENTS.md. See [Agents](agenten#approval-by-an-admin). |
 | **Built-in connection** | A tool that is already set up (e.g. Claude account via SSH, story builder bridge, test rig) that the portal recognises from its traces – without an agent entry. See [Agents overview](agenten-uebersicht#eingebaut). |
 | **Connection** | Step-by-step wizard that connects the game and agents to the project. See [Connection](anbindung). |
-| **Image viewer** | Shows images of bugs, ideas and team tasks large in the portal; ‹ › and the arrow keys page through, Esc closes it. |
+| **Image viewer** | Shows images of bugs, ideas and tasks large in the portal; ‹ › and the arrow keys page through, Esc closes it. |
 | **Instruction files** | `CLAUDE.md` and `AGENTS.md`: rules and knowledge for AI tools. |
 | **Asset** | A game file that is not code: image, sound, model, video. See [Assets](assets). |
 | **Audit** | A review of the code by an AI agent. See [Audits](audits). |
-| **AI job** | A work package for AI agents under [AI jobs](auftragsbrett) (formerly "Job board"), with role, priority and status. Not to be confused with a team task (for people). |
+| **AI job** | A work package for AI agents under [AI jobs](auftragsbrett) (formerly "Job board"), with role, priority and status. Not to be confused with a task (for people). |
 | **Launcher** | Small program that fetches the newest build and keeps the game up to date; connects with its own key. See [Builds](builds#starter). |
-| **Team task** | A decision, review item, question or to-do for people on the team, assignable to people or team roles. See [Team tasks](aufgaben). Work for AI agents is called an AI job. |
+| **Task** | A decision, review item, question or to-do for people on the team, assignable to people or team roles. See [Tasks](aufgaben). Work for AI agents is called an AI job. |
 | **Bridge** | A tool that passes story builder questions on to an AI on your computer. |
 | **Build** | A version of the game to download, e.g. "0.6-beta". |
 | **Chief** | Agent role that plans, hands out work and writes the overall picture. |

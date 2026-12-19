@@ -26,4 +26,4 @@ Grundsatz wie «G7» oder Überschrift). Gibt es keinen eigenen Abschnitt, öffn
 
 - Kurze Abschnitte mit klaren Überschriften, z. B. «Ziel», «Muss», «Kann», «Nicht».
 - Messbare Angaben: «60 Bilder pro Sekunde auf einem Mittelklasse-PC» statt «flüssig».
-- Widersprüche findet das [Gesamtbild](gesamtbild) und stellt sie als [Team-Aufgabe](aufgaben) zur Entscheidung.
+- Widersprüche findet das [Gesamtbild](gesamtbild) und stellt sie als [Aufgabe](aufgaben) zur Entscheidung.

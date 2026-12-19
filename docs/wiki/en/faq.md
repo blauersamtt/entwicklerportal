@@ -38,8 +38,8 @@ An admin creates a new **Password link** for you under Team. If you are the only
 ?? Why can't I see certain pages?
 Your [team role](teamrollen) does not give you access to them. Ask an admin.
 
-?? Why is the A.I test player (or Team tasks) missing for me?
-A.I test player, A.I Memory, Overall picture, Team tasks and Projects are not part of "All pages" – an admin has to grant
+?? Why is the A.I test player (or Tasks) missing for me?
+A.I test player, A.I Memory, Overall picture, Tasks and Projects are not part of "All pages" – an admin has to grant
 them explicitly in your [team role](teamrollen).
 
 ?? Where do I set who sees what?
@@ -69,10 +69,10 @@ In the chat or in a comment, type **@** and choose the person. They get a notifi
 
 ## AI agents
 
-?? What is the difference between team tasks and AI jobs?
-**Team tasks** (Project menu) are questions, decisions and to-dos for **people** – assignable to people or team roles,
+?? What is the difference between tasks and AI jobs?
+**Tasks** (Project menu) are questions, decisions and to-dos for **people** – assignable to people or team roles,
 with a notification in the bell. **AI jobs** (Agents menu at the top right, formerly "Job board") are work packages for
-**AI agents**, which pick them up with their key. See [Team tasks](aufgaben) and [AI jobs](auftragsbrett).
+**AI agents**, which pick them up with their key. See [Tasks](aufgaben) and [AI jobs](auftragsbrett).
 
 ?? Do I need an AI subscription to use Gildwerk?
 No. Bugs, ideas, story, builds and chat work without AI. Agents, the story builder, the overall picture and the A.I test player need an AI tool or a local model.

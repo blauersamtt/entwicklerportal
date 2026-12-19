@@ -90,7 +90,7 @@ class Sicherheit(unittest.TestCase):
         assert s == 200, b
         cls.admin = a
         cls.admin_uid = b["user"]["id"]
-        for name, pages in (("m_all", None), ("m_none", []), ("m_ideen", ["ideen"]), ("m_bugs", ["bugs"]), ("m_auftrag", ["auftraege"])):
+        for name, pages in (("m_all", None), ("m_all2", None), ("m_none", []), ("m_ideen", ["ideen"]), ("m_bugs", ["bugs"]), ("m_auftrag", ["auftraege"])):
             s, b, _ = a.req("POST", "users", {"username": name, "password": PW, "display_name": name})
             assert s == 200, b
             if pages is not None:
@@ -313,6 +313,105 @@ class Sicherheit(unittest.TestCase):
                 self.assertIn("INDEX", plan, sql)
         finally:
             con.close()
+
+    # <gw-chat2> Direktnachrichten und Anrufe
+    def test_chat_direktnachrichten_bleiben_privat(self):
+        a, b, c = self.c("m_all"), self.c("m_all2"), self.admin
+        self.assertEqual(self.c("m_bugs").req("GET", "chat/pulse")[0], 403)
+        s, r, _ = a.req("POST", "chat/direct", {"user": self.uid_m_all2})
+        self.assertEqual(s, 200, r)
+        dm = r["id"]
+        self.assertEqual(a.req("POST", "chat/direct", {"user": self.uid_m_all})[0], 400)  # nicht mit sich selbst
+        self.assertEqual(a.req("POST", "chat/direct", {"user": self.uid_m_bugs})[0], 400)  # ohne Chat-Recht
+        self.assertEqual(b.req("POST", "chat/direct", {"user": self.uid_m_all})[1]["id"], dm)  # beide landen am selben Ort
+        s, m, _ = a.req("POST", "chat/channels/%d/messages" % dm, {"body": "nur fuer dich"})
+        self.assertEqual(s, 200)
+        mine = [x for x in b.req("GET", "chat/pulse")[1]["channels"] if x["id"] == dm][0]
+        self.assertEqual((mine["dm"], mine["unread"], mine["name"]), (self.uid_m_all, 1, "m_all"))
+        self.assertEqual(b.req("GET", "notifications")[1]["unread"], 1)
+        self.assertEqual(b.req("GET", "chat/channels/%d/messages" % dm)[1]["messages"][0]["body"], "nur fuer dich")
+        self.assertEqual(b.req("GET", "notifications")[1]["unread"], 0)  # gelesen = Glocke leer
+        # Aussenstehende, auch Admins, sehen nichts
+        self.assertNotIn(dm, [x["id"] for x in c.req("GET", "chat/pulse")[1]["channels"]])
+        for meth, path, body in (("GET", "chat/channels/%d" % dm, None), ("GET", "chat/channels/%d/messages" % dm, None),
+                                 ("POST", "chat/channels/%d/messages" % dm, {"body": "x"}), ("DELETE", "chat/channels/%d" % dm, None),
+                                 ("DELETE", "chat/messages/%d" % m["id"], None), ("POST", "chat/calls", {"channel": dm}),
+                                 ("GET", "mentions/people?place=chat:%d" % dm, None)):
+            self.assertEqual(c.req(meth, path, body)[0], 404, path)
+        # weder umbenennen noch Mitglieder aendern noch loeschen; fremde Nachricht auch nicht
+        self.assertEqual(a.req("PATCH", "chat/channels/%d" % dm, {"members": [self.admin_uid]})[0], 400)
+        self.assertEqual(b.req("PATCH", "chat/channels/%d" % dm, {"members": [self.admin_uid]})[0], 403)
+        self.assertEqual(a.req("DELETE", "chat/channels/%d" % dm)[0], 400)
+        self.assertEqual(b.req("DELETE", "chat/messages/%d" % m["id"])[0], 403)
+        # ein Admin darf in seiner eigenen Direktnachricht nichts Fremdes loeschen
+        ad = c.req("POST", "chat/direct", {"user": self.uid_m_all})[1]["id"]
+        am = a.req("POST", "chat/channels/%d/messages" % ad, {"body": "hallo"})[1]["id"]
+        self.assertEqual(c.req("DELETE", "chat/messages/%d" % am)[0], 403)
+        # Schluessel (Agenten) sehen Direktnachrichten nie
+        s, k, _ = c.req("POST", "apikeys", {"user_id": self.uid_m_all, "name": "t"})
+        self.assertEqual(s, 200, k)
+        key = {"X-Api-Key": next(v for v in k.values() if isinstance(v, str) and len(v) > 20)}
+        x = Client(self.base)
+        self.assertNotIn(dm, [y["id"] for y in x.req("GET", "chat", headers=key)[1]["channels"]])
+        self.assertEqual(x.req("GET", "chat/channels/%d/messages" % dm, headers=key)[0], 404)
+        self.assertEqual(x.req("GET", "chat/pulse", headers=key)[0], 403)
+        self.assertEqual(x.req("POST", "chat/direct", {"user": self.uid_m_all2}, headers=key)[0], 403)
+
+    def test_chat_anruf_aufbau_und_rechte(self):
+        a, b, c = self.c("m_all"), self.c("m_all2"), self.admin
+        dm = a.req("POST", "chat/direct", {"user": self.uid_m_all2})[1]["id"]
+        calls = lambda who: [x for x in who.req("GET", "chat/pulse")[1]["calls"] if x["channel_id"] == dm]
+        s, r, _ = a.req("POST", "chat/calls", {"channel": dm})
+        self.assertEqual(s, 200, r)
+        cid, pa = r["id"], r["peer"]
+        self.assertTrue(calls(b)[0]["ring"])
+        self.assertFalse(calls(a)[0]["ring"])
+        self.assertEqual(calls(c), [])
+        sync = "chat/calls/%d/sync" % cid
+        s, r, _ = b.req("POST", "chat/calls", {"channel": dm})
+        self.assertEqual((r["id"], [p["peer"] for p in r["peers"]]), (cid, [pa]))
+        pb = r["peer"]
+        self.assertFalse(calls(b)[0]["ring"])
+        # Verbindungsdaten kommen genau einmal beim Empfaenger an
+        b.req("POST", sync, {"peer": pb, "signals": [{"to": pa, "data": {"sdp": "x"}}, {"to": "fremd", "data": 1}]})
+        got = a.req("POST", sync, {"peer": pa})[1]
+        self.assertEqual([(x["from"], x["data"]) for x in got["signals"]], [(pb, {"sdp": "x"})])
+        self.assertEqual(a.req("POST", sync, {"peer": pa, "after": got["signals"][-1]["id"]})[1]["signals"], [])
+        # fremder Platz: auch mit bekannter Kennung kein Zugriff
+        for who in (c, b):
+            self.assertEqual(who.req("POST", sync, {"peer": pa})[1], {"ended": True})
+        c.req("POST", "chat/calls/%d/leave" % cid, {"peer": pa})
+        self.assertEqual(len(a.req("POST", sync, {"peer": pa})[1]["peers"]), 1)
+        # auflegen beendet den Direktanruf fuer beide; ein verpasster Anruf landet in der Glocke, ein abgelehnter nicht
+        b.req("POST", "chat/calls/%d/leave" % cid, {"peer": pb})
+        self.assertEqual(a.req("POST", sync, {"peer": pa})[1], {"ended": True})
+        missed = lambda: sum("angerufen" in n["text"] for n in b.req("GET", "notifications")[1]["items"])
+        n0 = missed()
+        r = a.req("POST", "chat/calls", {"channel": dm})[1]
+        b.req("POST", "chat/calls/%d/decline" % r["id"], {})
+        self.assertEqual((calls(b), missed()), ([], n0))
+        r = a.req("POST", "chat/calls", {"channel": dm})[1]
+        a.req("POST", "chat/calls/%d/leave" % r["id"], {"peer": r["peer"]})
+        self.assertEqual((calls(b), missed()), ([], n0 + 1))
+        # Anruf-Server nur fuer Admins; das Passwort kommt nie zurueck
+        self.assertEqual(a.req("GET", "chat/callserver")[0], 403)
+        self.assertEqual(a.req("PATCH", "chat/callserver", {"turn": "turn:x.example:1"})[0], 403)
+        self.assertEqual(c.req("PATCH", "chat/callserver", {"stun": "http://x"})[0], 400)
+        self.assertEqual(c.req("PATCH", "chat/callserver", {"stun": "", "turn": "turn:x.example:3478", "turn_user": "u", "turn_pass": "geheim-123"})[0], 200)
+        d = c.req("GET", "chat/callserver")[1]
+        self.assertNotIn("geheim-123", json.dumps(d))
+        self.assertEqual((d["stun"], d["turn_pass_set"]), ("", True))
+        ice = a.req("POST", "chat/calls", {"channel": dm})[1]["ice"]
+        self.assertEqual([x["urls"] for x in ice], ["turn:x.example:3478"])
+
+    def test_chat_anruf_in_weiterem_projekt(self):
+        s, r, _ = self.admin.req("POST", "projects", {"name": "Zweites", "slug": "zweites"})
+        self.assertEqual(s, 200, r)
+        hd = {"X-K9-Project": r.get("slug", "zweites")}
+        ch = self.admin.req("GET", "chat/pulse", headers=hd)[1]["channels"][0]["id"]
+        s, r, _ = self.admin.req("POST", "chat/calls", {"channel": ch}, headers=hd)
+        self.assertEqual(s, 200, r)
+        self.assertTrue(r["ice"])
 
 
 if __name__ == "__main__":

@@ -1,12 +1,13 @@
 ---
-titel: Chat, @-mentions and the bell
+titel: Chat, calls and the bell
 thema: team
 reihenfolge: 4
-kurz: Channels for the team, mention people with @Name, notifications in the bell and browser alerts.
-stichworte: chat, channel, message, mention, @, @all, bell, notifications, alert, private
+kurz: Channels and direct messages, a chat window above all pages, calls for two or in a group, @Name and the bell.
+stichworte: chat, chat window, direct message, group, call, phone, microphone, mute, STUN, TURN, channel, message, mention, @, @all, bell, notifications, alert, private
 ---
-In the **Chat**, the team talks in **channels**. With **@Name** you mention someone; that person gets a
-notification in the **bell**.
+In the **Chat**, the team writes in **channels** or **directly** from person to person – on the chat page or in a
+**window that stays open above all pages**. If you would rather talk, start a **call**. With **@Name** you mention
+someone; that person gets a notification in the **bell**.
 
 ![The chat with mentions](bild:chat)
 
@@ -28,9 +29,61 @@ notification in the **bell**.
   message is still delivered.
 - Mentions also work in **comments** on bugs, ideas, story ideas and jobs.
 
-## Channels
+## The chat window
 
-**+ New channel** creates a channel, **private** (members only) if you like. An "@" next to the channel shows unread mentions.
+The **speech bubble at the top right** opens the chat as a window. It stays open when you change pages and remembers the
+last conversation. The number on the speech bubble shows unread messages.
+
+![The chat window stays open above every page](bild:chat-fenster)
+
+- **Drag** the window by its header to move it; a **double-click** puts it back in its place.
+- **‹** leads to the list of all conversations, the arrows open the large chat page, **×** closes the window.
+- The other way round, the chat page has the button **Open as a window above all pages** at the top right.
+- On a phone the window fills the screen.
+
+## Direct messages
+
+1. In the chat under **Direct**, click **+ Message a person** and choose someone.
+2. It is quicker to click a picture under **Also online** in the sidebar or a name tag (**Message**).
+
+- In the portal, **only the two of you** see a direct message, not even admins. Whoever runs the server has access to the database.
+- The other person gets a notification in the bell – one until they have read it.
+- You can only delete your own messages.
+- AI agents and other keys never see direct messages.
+- Direct messages belong to the project in which you write them.
+
+## Channels and groups
+
+**+ New channel** creates a channel, **private** (members only) if you like – that is how you make a group. An "@" next to
+the channel shows unread mentions.
+
+## Calls
+
+The **receiver** at the top of a conversation starts a call. The first time, the browser asks for the **microphone**.
+
+![A call: the bar at the top with microphone and hang up](bild:anruf)
+
+| Where | What happens |
+|---|---|
+| **Direct message** | It rings for the other person, on every page of the portal. If nobody answers within a minute, the bell says "called you". |
+| **Private channel** | It rings for all members. Anyone who comes later clicks **Join**. |
+| **Open channel** | It does not ring. A receiver appears next to the channel, and everyone can **join**. |
+
+- The bar at the top shows who is there. A green ring means: this person is speaking.
+- **Microphone** mutes you, the red receiver hangs up. Changing pages does not interrupt the call; reloading or switching the project does.
+- At most **8 people** per call, sound only.
+- It only rings while the portal is open in a browser tab.
+
+> [!WARNING]
+> Calls need an **https** address (or the portal on your own computer). Over http the browser does not release the microphone.
+
+## Set up calls (admins)
+
+The sound is encrypted and goes **directly between the browsers**, not through the portal. Participants can see each other's
+internet address (IP). Below the channel list, **Set up calls** leads to two addresses:
+
+- **STUN server:** helps the browsers find each other over the internet. Cloudflare's is preset; it only sees internet addresses, never the sound. Leave it empty = calls only work within your own network.
+- **TURN server** (optional): a relay for strict company networks where no direct connection works, e.g. your own [coturn](https://github.com/coturn/coturn). Everyone who joins a call receives the credentials in their browser – use separate ones just for this purpose.
 
 ## The bell
 

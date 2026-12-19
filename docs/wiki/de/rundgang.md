@@ -15,7 +15,7 @@ Sie ist in Gruppen geordnet:
 
 | Gruppe | Seiten |
 |---|---|
-| **Projekt** | [Übersicht](uebersicht), [Cockpit](cockpit), [Statistik](statistik), [Team-Aufgaben](aufgaben), [Leistungsheft](leistungsheft), [A.I Memory](ki-memory), **Wiki** (öffnet dieses Wiki) |
+| **Projekt** | [Übersicht](uebersicht), [Cockpit](cockpit), [Statistik](statistik), [Aufgaben](aufgaben), [Leistungsheft](leistungsheft), [A.I Memory](ki-memory), **Wiki** (öffnet dieses Wiki) |
 | **Rückmeldungen** | [Bugs](bugs), [Spielideen](ideen), [Umfragen](umfragen), [Gesamtbild](gesamtbild) |
 | **Geschichte** | [Story-Entwurf](story), [Story-Ideen](story-ideen), [Storybauer](storybauer), [Weltdossier](weltdossier) |
 | **Entwicklung** | **Builds [+]** ([Builds](builds), [Changelog](changelog-uebergaben)), **Code [+]** ([Code](code), [Audits](audits), [Übergaben](changelog-uebergaben#uebergaben)), [Assets](assets), **Testen [+]** ([Testplan](testplan), [A.I Testspieler](ki-testspieler), [Testberichte](testberichte), [Testrechner](testrechner)) |
@@ -49,7 +49,8 @@ Von links nach rechts:
 - **Bug melden**: öffnet sofort das Formular.
 - **Sonne/Mond**: helles oder dunkles Design.
 - **Lupe**: Suche über alles, auch Audits und ihre Funde (auch mit [[Strg+K]] oder [[/]]).
-- **Glocke**: deine Mitteilungen (siehe [Chat und Erwähnungen](chat-erwaehnungen)).
+- **Sprechblase**: öffnet den [Chat](chat-erwaehnungen) als Fenster, das über allen Seiten offen bleibt.
+- **Glocke**: deine Mitteilungen (siehe [Chat, Anrufe und Glocke](chat-erwaehnungen)).
 - **?** (Hilfe): öffnet die passende Seite in diesem Wiki, in deiner Sprache.
 - **Roboter**: das Menü «Agenten» mit [Übersicht](agenten-uebersicht), [Agenten](agenten), [KI-Aufträge](auftragsbrett), [Anbindung](anbindung) und [Projekten](projekte).
 - **Dein Bild**: dein [Konto](konto-profil).

@@ -1,18 +1,18 @@
 ---
-titel: Team-Aufgaben
+titel: Aufgaben
 thema: projekt
 reihenfolge: 6
 kurz: Entscheide, Prüfpunkte und Fragen mit Bildern und der Meldung dazu – zugewiesen an Personen oder Teamrollen, mit Hinweis in der Glocke.
-stichworte: Team-Aufgaben, Aufgaben, To-do, Entscheid, Prüfen, Frage, zuweisen, zuständig, Teamrolle, Meine Aufgaben, Zähler, Bilder, Bildbetrachter, Mehrfachwahl, Speichern und weiter, wartet auf Claude
+stichworte: Aufgaben, To-do, Entscheid, Prüfen, Frage, zuweisen, zuständig, Teamrolle, Meine Aufgaben, Zähler, Bilder, Bildbetrachter, Mehrfachwahl, Speichern und weiter, wartet auf Claude
 ---
-**Team-Aufgaben** sind Fragen, Entscheide und To-dos für Menschen im Team – kleine Dinge, die ein Mensch entscheiden oder prüfen muss – oft gestellt von einem KI-Agenten oder vom
+**Aufgaben** sind Fragen, Entscheide und To-dos für Menschen im Team – kleine Dinge, die ein Mensch entscheiden oder prüfen muss – oft gestellt von einem KI-Agenten oder vom
 [Gesamtbild](gesamtbild). Jede Aufgabe kann einer **Person** oder einer **Teamrolle** zugewiesen werden.
 
-![Die Team-Aufgaben: links die Liste nach Gruppen, rechts die gewählte Aufgabe mit Bug-Karte und Bild](bild:aufgaben)
+![Die Aufgaben: links die Liste nach Gruppen, rechts die gewählte Aufgabe mit Bug-Karte und Bild](bild:aufgaben)
 
 
 > [!HINWEIS]
-> **Team-Aufgaben oder KI-Aufträge?** Team-Aufgaben sind für Menschen (Fragen, Entscheide, To-dos). Arbeitspakete für KI-Agenten stehen unter [KI-Aufträge](auftragsbrett) – oben auf der Seite führt ein Link dorthin.
+> **Aufgaben oder KI-Aufträge?** Aufgaben sind für Menschen (Fragen, Entscheide, To-dos). Arbeitspakete für KI-Agenten stehen unter [KI-Aufträge](auftragsbrett) – oben auf der Seite führt ein Link dorthin.
 
 ## Arten von Aufgaben
 
@@ -47,7 +47,7 @@ stichworte: Team-Aufgaben, Aufgaben, To-do, Entscheid, Prüfen, Frage, zuweisen,
 
 ## Eine Aufgabe beantworten
 
-1. In der Seitenleiste **Team-Aufgaben** öffnen (die Zahl daneben zeigt deine offenen Aufgaben).
+1. In der Seitenleiste **Aufgaben** öffnen (die Zahl daneben zeigt deine offenen Aufgaben).
 2. Links eine Aufgabe wählen – oder mit **‹ ›** blättern.
 3. Eine Antwort anklicken. Bei **Mehrfachwahl** steht «Deine Antwort · mehrere möglich» und du kannst mehrere ankreuzen,
    sonst «eine wählen». Ins Feld darunter passt eine Bemerkung oder freie Antwort (bis 1200 Zeichen).
@@ -61,16 +61,16 @@ Unter **Erledigt** siehst du deinen Entscheid, wer ihn wann getroffen hat und ob
 
 ## Eine Aufgabe stellen und zuweisen
 
-1. **Neue Team-Aufgabe** wählen.
+1. **Neue Aufgabe** wählen.
 2. Titel, Art und Beschreibung eintragen. Steht «Bug 12» oder «Idee 7» im Titel, zeigt die Aufgabe die Meldung samt ihren Bildern.
-   Unter **Auswahl** die möglichen Antworten, getrennt mit `|`; unter **Mehrfachwahl** «Automatisch» (mehrere Antworten bei Entscheid
+   Unter **Auswahl** die möglichen Antworten, getrennt mit Komma; unter **Mehrfachwahl** «Automatisch» (mehrere Antworten bei Entscheid
    und Frage, eine bei Prüfen), «Ja» oder «Nein».
 3. Unter **Zuständig** eine Person oder eine Teamrolle wählen – oder «Niemand (Admins)».
 4. Speichern. Die zuständige Person (bzw. alle Konten der Rolle) bekommt einen Hinweis in der **Glocke**.
 
 ## Filter «Anzeigen»
 
-- **Meine Team-Aufgaben** (Standard): mir zugewiesen, einer meiner Teamrollen zugewiesen oder – für Admins – niemandem zugewiesen.
+- **Meine Aufgaben** (Standard): mir zugewiesen, einer meiner Teamrollen zugewiesen oder – für Admins – niemandem zugewiesen.
 - **Alle**, **Niemandem zugewiesen**, **je Person** oder **je Teamrolle**.
 
 > [!TIPP]

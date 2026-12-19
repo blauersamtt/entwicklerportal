@@ -36,7 +36,7 @@ Nur per Einladung oder direkt angelegtes Konto unter [Team](team). Eine offene R
 Ein Admin erzeugt dir unter Team einen neuen **Passwort-Link**. Bist du selbst der einzige Admin, siehe [Erster Start](erster-start).
 
 ?? Warum sehe ich bestimmte Seiten nicht?
-Deine [Teamrolle](teamrollen) gibt sie nicht frei. Frag einen Admin. A.I Testspieler, A.I Memory, Gesamtbild, Team-Aufgaben und
+Deine [Teamrolle](teamrollen) gibt sie nicht frei. Frag einen Admin. A.I Testspieler, A.I Memory, Gesamtbild, Aufgaben und
 Projekte gehören nicht zu «Alle Seiten» – sie müssen ausdrücklich vergeben werden.
 
 ?? Wo lege ich fest, wer was sieht?
@@ -66,10 +66,10 @@ Im Chat oder in einem Kommentar **@** tippen und die Person wählen. Sie bekommt
 
 ## KI-Agenten
 
-?? Was ist der Unterschied zwischen Team-Aufgaben und KI-Aufträgen?
-**Team-Aufgaben** (Menü Projekt) sind Fragen, Entscheide und To-dos für **Menschen** – zuweisbar an Personen oder Teamrollen,
+?? Was ist der Unterschied zwischen Aufgaben und KI-Aufträgen?
+**Aufgaben** (Menü Projekt) sind Fragen, Entscheide und To-dos für **Menschen** – zuweisbar an Personen oder Teamrollen,
 mit Hinweis in der Glocke. **KI-Aufträge** (Menü Agenten oben rechts, früher «Auftragsbrett») sind Arbeitspakete für
-**KI-Agenten**, die sie mit ihrem Schlüssel abholen. Siehe [Team-Aufgaben](aufgaben) und [KI-Aufträge](auftragsbrett).
+**KI-Agenten**, die sie mit ihrem Schlüssel abholen. Siehe [Aufgaben](aufgaben) und [KI-Aufträge](auftragsbrett).
 
 ?? Brauche ich ein KI-Abo, um Gildwerk zu nutzen?
 Nein. Bugs, Ideen, Story, Builds und Chat funktionieren ohne KI. Agenten, Storybauer, Gesamtbild und A.I Testspieler brauchen ein KI-Werkzeug oder ein lokales Modell.

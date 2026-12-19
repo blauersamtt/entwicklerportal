@@ -51,7 +51,7 @@ Every analysis costs AI usage.
 
 - At the top, the AI's **summary**, below it the situation report in numbers.
 - Tabs: **To clarify**, **In progress**, **Still open**, **Next steps**, **Done**, **Duplicates** and **Straight from the portal**.
-- **To clarify** shows contradictions and forgotten things, each with the question "What applies now?". These become [team tasks](aufgaben).
+- **To clarify** shows contradictions and forgotten things, each with the question "What applies now?". These become [tasks](aufgaben).
 - **Duplicates** suggests bugs or ideas that belong together. You can merge them one by one or all at once.
 
 > [!NOTE]

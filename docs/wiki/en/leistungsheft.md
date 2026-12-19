@@ -26,4 +26,4 @@ principle such as "G7" or heading). If there is no section of its own, the start
 
 - Short sections with clear headings, e.g. "Goal", "Must", "Could", "Not".
 - Measurable statements: "60 frames per second on a mid-range PC" instead of "smooth".
-- The [Overall picture](gesamtbild) finds contradictions and puts them up for decision as a [team task](aufgaben).
+- The [Overall picture](gesamtbild) finds contradictions and puts them up for decision as a [task](aufgaben).

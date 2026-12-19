@@ -37,12 +37,12 @@ Marketing, Betrieb**. Du kannst sie ändern, löschen oder eigene anlegen.
 ## «Alle Seiten» und die fünf Sonderseiten
 
 Ein Konto ohne Teamrolle hat die Vorgabe **«Alle Seiten»**. Sie umfasst **A.I Testspieler, A.I Memory, Gesamtbild,
-Team-Aufgaben und Projekte nicht** – diese fünf Seiten gelten nur, wenn sie in der Matrix (oder im Seitendialog eines Kontos)
+Aufgaben und Projekte nicht** – diese fünf Seiten gelten nur, wenn sie in der Matrix (oder im Seitendialog eines Kontos)
 ausdrücklich auf **lesen** oder **bearbeiten** stehen. Ein Hinweis unter der Matrix erinnert daran.
 
 | Vorgabe-Rolle | Sonderseiten |
 |---|---|
-| **Entwicklung** | A.I Testspieler, Gesamtbild und Team-Aufgaben bearbeiten; A.I Memory und Projekte **nur lesen** |
+| **Entwicklung** | A.I Testspieler, Gesamtbild und Aufgaben bearbeiten; A.I Memory und Projekte **nur lesen** |
 | übrige Rollen | nur, was in ihrer Liste steht |
 
 > [!HINWEIS]

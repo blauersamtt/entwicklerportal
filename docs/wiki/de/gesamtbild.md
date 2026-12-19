@@ -5,7 +5,7 @@ reihenfolge: 3
 kurz: Eine KI fasst alles zusammen: Was läuft, was ist offen, was kommt als Nächstes, wo gibt es Widersprüche?
 stichworte: Gesamtbild, Lagebild, Zusammenfassung, Analyse, Widerspruch, Doppelt, zu klären, nächste Schritte
 ---
-Das **Gesamtbild** liest alles, was im Projekt steht – Bugs, Ideen, Team-Aufgaben, KI-Aufträge, Leistungsheft, Story und
+Das **Gesamtbild** liest alles, was im Projekt steht – Bugs, Ideen, Aufgaben, KI-Aufträge, Leistungsheft, Story und
 Testberichte – und schreibt daraus eine Zusammenfassung. Geschrieben wird es von einem KI-Agenten mit der Rolle **Chef**.
 
 ![Das Gesamtbild mit Zusammenfassung und Reitern](bild:gesamtbild)
@@ -52,7 +52,7 @@ nie doppelt, solange einer offen ist, und nur, wenn ein Agent verbunden ist. Die
 
 - Oben die **Zusammenfassung** der KI, darunter das Zahlen-Lagebild.
 - Reiter: **Zu klären**, **In Arbeit**, **Noch offen**, **Nächste Schritte**, **Erledigt**, **Doppelt** und **Direkt aus dem Portal**.
-- **Zu klären** zeigt Widersprüche und Vergessenes, jeweils mit der Frage «Was gilt nun?». Daraus entstehen [Team-Aufgaben](aufgaben).
+- **Zu klären** zeigt Widersprüche und Vergessenes, jeweils mit der Frage «Was gilt nun?». Daraus entstehen [Aufgaben](aufgaben).
 - **Doppelt** schlägt Bugs oder Ideen vor, die zusammengehören. Zusammenführen geht einzeln oder für alle.
 
 > [!HINWEIS]
