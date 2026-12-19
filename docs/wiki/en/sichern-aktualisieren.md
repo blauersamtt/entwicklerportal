@@ -25,7 +25,7 @@ Whoever backs up this folder has everything.
 ### Right in the portal
 
 At most every six hours the portal asks GitHub whether there is a new Gildwerk version. If there is, **admins** see a notice
-at the top, **New version: Gildwerk …**, with **What's new?**, **Install now** and **Later**. To check by hand, click
+at the top, **New version: Gildwerk …**, with **[What's new?](neuigkeiten)**, **Install now** and **Later**. To check by hand, click
 **Updates** at the bottom of the sidebar.
 
 **Install now** downloads the new version, checks it, backs up the old one and restarts the portal. After about a minute the

@@ -66,6 +66,12 @@ The `.htaccess` file takes care of the error page and caching on Apache servers.
 > On wikigw.zerokool.ch the folders `feedback/` ([Bugs & ideas](bugs-ideen-melden)) and `cgi-bin/` live next to the wiki.
 > When uploading, only replace the files and folders from `dist/wiki/` – **never delete** these two folders.
 
+## What's new {#neuigkeiten}
+
+The versions of Gildwerk are listed under [What's new?](neuigkeiten) (file `neuigkeiten.md`). With every new `VERSION`, a section
+is added at the top, in German and English, in plain words: `## 1.2.2 – 19 December 2026 {#v1-2-2}`.
+If it is missing, `wiki_check.py` reports an error. The home page of the wiki shows the topmost version by itself.
+
 ## Bugs & ideas
 
 The [Bugs & ideas](feedback:) page is not part of this repository: it is PHP and belongs to zerokool.ch

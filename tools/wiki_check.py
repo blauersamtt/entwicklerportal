@@ -8,6 +8,7 @@ Geprueft wird:
     und jeder Eintrag zeigt auf einen Artikel, der auf Deutsch UND Englisch existiert (samt Sprungmarke);
   * jeder Artikel hat Kopfzeilen und ein Gegenstueck in der anderen Sprache (macht wiki_build);
   * alle Links, Sprungmarken und Bilder im gebauten Wiki fuehren ins Ziel;
+  * die Version aus der Datei VERSION steht zuoberst im Artikel «neuigkeiten» (Was ist neu?), DE und EN gleich;
   * keine scharfen S (Schweizer Rechtschreibung) und keine internen Namen in den Quellen.
 
 Regel: Jede Aenderung am Portal (neu, entfernt, geaendert) aktualisiert im selben Arbeitsgang die betroffenen
@@ -129,6 +130,17 @@ def main():
                     problems.err("GW_WIKI_MAP «%s» -> %s: Sprungmarke fehlt in %s" % (page, target, lang))
         if page and page.split("/")[0] not in pages and page not in pages:
             problems.warn("GW_WIKI_MAP «%s»: diese Seite gibt es im Portal nicht (mehr)" % page)
+    # Was ist neu: jede veroeffentlichte Version braucht einen Eintrag, in beiden Sprachen
+    version = open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().strip()
+    news = {}
+    for lang in wiki_build.LANGS:
+        f = os.path.join(wiki_build.SRC, lang, "neuigkeiten.md")
+        news[lang] = re.findall(r"^## .*\{#([a-z0-9-]+)\}\s*$", open(f, encoding="utf-8").read(), re.M) if os.path.exists(f) else []
+        want = "v" + version.replace(".", "-")
+        if news[lang][:1] != [want]:
+            problems.err("%s/neuigkeiten.md: zuoberst fehlt der Abschnitt fuer Version %s  (## %s – Datum {#%s})" % (lang, version, version, want))
+    if news["de"] != news["en"]:
+        problems.err("neuigkeiten.md: DE und EN haben nicht dieselben Versionen")
     nrefs = scan_output(dest, problems)
     for lang in wiki_build.LANGS:
         for fn in os.listdir(os.path.join(wiki_build.SRC, lang)):

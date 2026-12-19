@@ -37,6 +37,7 @@ DE+EN und Bilder; Wiki mit `tools/wiki_build.py` bauen.**
 - Artikel: `docs/wiki/de/<name>.md` und `docs/wiki/en/<name>.md` (gleicher Dateiname). Aufbau und Sonderzeichen: Artikel `wiki-pflegen`.
 - Neue Portal-Seite: Eintrag in `GW_WIKI_MAP` in `static/app.js` (Seite → Artikel), sonst meldet `tools/wiki_check.py` einen Fehler.
 - Neue oder geänderte Ansicht: Bild in `tools/wiki_screens.py` (Liste `SHOTS`) ergänzen und neu machen – nur mit Demodaten (`tools/wiki_demo.py`), nie echte Namen, Schlüssel oder Tokens.
+- Neue `VERSION`: zuoberst in `docs/wiki/de/neuigkeiten.md` und `docs/wiki/en/neuigkeiten.md` einen Abschnitt ergänzen, in einfachen Worten (sonst meldet `wiki_check.py` einen Fehler).
 - `python tools/wiki_check.py` muss ohne Fehler durchlaufen.
 - Das Wiki wird nur auf ausdrücklichen Auftrag hochgeladen (Inhalt von `dist/wiki/` in den Ordner der Wiki-Adresse).
 

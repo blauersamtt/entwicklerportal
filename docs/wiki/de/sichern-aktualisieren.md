@@ -25,7 +25,7 @@ Wer diesen Ordner sichert, hat alles.
 ### Direkt im Portal
 
 Das Portal fragt höchstens alle sechs Stunden bei GitHub nach, ob es eine neue Gildwerk-Version gibt. Gibt es eine, sehen
-**Admins** oben einen Hinweis **Neue Version: Gildwerk …** mit **Was ist neu?**, **Jetzt installieren** und **Später**.
+**Admins** oben einen Hinweis **Neue Version: Gildwerk …** mit **[Was ist neu?](neuigkeiten)**, **Jetzt installieren** und **Später**.
 Von Hand nachsehen: unten in der Seitenleiste auf **Updates** klicken.
 
 **Jetzt installieren** lädt die neue Fassung, prüft sie, sichert den alten Stand und startet das Portal neu. Nach etwa einer

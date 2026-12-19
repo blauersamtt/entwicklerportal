@@ -50,7 +50,7 @@ UI = {
            "lang_title": "This page in English", "results": "Treffer für", "none": "Nichts gefunden. Versuch es mit einem anderen Wort oder schau in die Themen.",
            "read": "%d Min. Lesezeit", "popular": "Oft gesucht:", "start_t": "Neu hier?", "start_x": "In wenigen Schritten vom Download zum laufenden Portal.",
            "start_b": "Erste Schritte", "zoom": "Bild vergrössern", "close": "Schliessen", "copy": "Kopieren", "copied": "Kopiert",
-           "skip": "Zum Inhalt springen", "menu": "Artikel in diesem Thema", "glossar": "Glossar", "articles": "Artikel",
+           "skip": "Zum Inhalt springen", "menu": "Artikel in diesem Thema", "news": "Neu", "news_chip": "Neu in Version %s", "glossar": "Glossar", "articles": "Artikel",
            "nf_t": "Seite nicht gefunden", "nf_x": "Diese Seite gibt es nicht (mehr). Vielleicht hilft die Suche oder die Startseite.",
            "callout": {"tipp": "Tipp", "hinweis": "Hinweis", "warnung": "Achtung"}, "foot": "Hilfe und Anleitungen zu Gildwerk", "results_n": "%d Treffer",
            "feedback": "Bugs & Ideen", "feedback_t": "Bugs melden, Ideen vorschlagen und abstimmen"},
@@ -61,7 +61,7 @@ UI = {
            "lang_title": "Diese Seite auf Deutsch", "results": "Results for", "none": "Nothing found. Try another word or browse the topics.",
            "read": "%d min read", "popular": "Popular:", "start_t": "New here?", "start_x": "From download to a running portal in a few steps.",
            "start_b": "Getting started", "zoom": "Enlarge image", "close": "Close", "copy": "Copy", "copied": "Copied",
-           "skip": "Skip to content", "menu": "Articles in this topic", "glossar": "Glossary", "articles": "articles",
+           "skip": "Skip to content", "menu": "Articles in this topic", "news": "New", "news_chip": "New in version %s", "glossar": "Glossary", "articles": "articles",
            "nf_t": "Page not found", "nf_x": "This page does not exist (any more). Try the search or the home page.",
            "callout": {"tipp": "Tip", "hinweis": "Note", "warnung": "Warning"}, "foot": "Help and guides for Gildwerk", "results_n": "%d results",
            "feedback": "Bugs & ideas", "feedback_t": "Report bugs, suggest ideas and vote"},
@@ -567,7 +567,7 @@ def page(ctx, lang, title, body, desc, depth_prefix="../", page_path="", alt_pat
 %(search)s
 <nav class="tnav" aria-label="Wiki">
 <a class="tbtn sbtn" href="suche.html" title="%(search_l)s" aria-label="%(search_l)s">%(search_i)s</a>
-<a class="tn hide-xxs" href="index.html#themen">%(topics)s</a><a class="tn hide-xs" href="faq.html">FAQ</a><a class="tn hide-s" href="glossar.html">%(glossar)s</a>
+<a class="tn hide-xxs" href="index.html#themen">%(topics)s</a><a class="tn hide-xs" href="faq.html">FAQ</a><a class="tn hide-s" href="glossar.html">%(glossar)s</a><a class="tn hide-s" href="neuigkeiten.html">%(news)s</a>
 <a class="tn fb-nav" href="%(fb_url)s/feedback/%(fb_q)s" title="%(fb_t)s">%(fb)s</a>
 <a class="tbtn lang" href="../%(other)s/%(alt)s" hreflang="%(other)s" title="%(lang_title)s">%(other_up)s</a>
 <button type="button" class="tbtn theme" title="%(theme)s" aria-label="%(theme)s">%(sun)s%(moon)s</button>
@@ -583,7 +583,7 @@ def page(ctx, lang, title, body, desc, depth_prefix="../", page_path="", alt_pat
 </body>
 </html>
 """ % {"lang": lang, "title": esc(title), "desc": esc(desc), "links": links, "p": depth_prefix, "ver": ctx["ver"], "kind": kind, "skip": esc(u["skip"]),
-       "logo": logo, "mark_h": ctx["brand_h"][0], "word_h": ctx["brand_h"][1], "mark_f": ctx["brand_f"][0], "word_f": ctx["brand_f"][1], "search": search, "search_l": esc(u["search"]), "search_i": svg_icon(ctx["icons"], "search"), "topics": esc(u["topics"]), "glossar": esc(u["glossar"]), "other": other, "alt": esc(alt),
+       "logo": logo, "mark_h": ctx["brand_h"][0], "word_h": ctx["brand_h"][1], "mark_f": ctx["brand_f"][0], "word_f": ctx["brand_f"][1], "search": search, "search_l": esc(u["search"]), "search_i": svg_icon(ctx["icons"], "search"), "topics": esc(u["topics"]), "glossar": esc(u["glossar"]), "news": esc(u["news"]), "other": other, "alt": esc(alt),
        "lang_title": esc(u["lang_title"]), "other_up": other.upper(), "theme": esc(u["theme"]), "sun": svg_icon(ctx["icons"], "sun", "ico i-sun"),
        "moon": svg_icon(ctx["icons"], "moon", "ico i-moon"), "body": body, "fb": esc(u["feedback"]), "fb_t": esc(u["feedback_t"]), "fb_q": "?lang=en" if lang == "en" else "", "fb_url": esc(ctx["base_url"]), "foot": esc(u["foot"]), "close": esc(u["close"]), "x": svg_icon(ctx["icons"], "x")}
 
@@ -705,12 +705,14 @@ def build(dest, base_url="https://wikigw.zerokool.ch", quiet=False):
                         % (esc(u["faq"]), "".join(qs), esc(u["faq_all"])))
         pop = [x for x in (ctx["arts"][lang].get("willkommen", {}).get("meta", {}).get("oft") or "").split(",") if x.strip()]
         chips = "".join('<a class="chip" href="%s.html">%s</a>' % (esc(s.strip()), esc(arts[lang][s.strip()]["title"])) for s in pop if s.strip() in arts[lang])
-        body = ('<section class="hero" id="inhalt"><div class="hero-in"><h1>%s</h1><p>%s</p>'
+        news = re.search(r"^## +([0-9][0-9.]*)", arts[lang].get("neuigkeiten", {}).get("body", ""), re.M)  # neuste Version (oberster Abschnitt)
+        news_html = '<p class="news"><a class="chip chip-new" href="neuigkeiten.html">%s →</a></p>' % esc(u["news_chip"] % news.group(1)) if news else ""
+        body = ('<section class="hero" id="inhalt"><div class="hero-in">%s<h1>%s</h1><p>%s</p>'
                 '<form class="bigsearch" role="search" action="suche.html" data-search><span class="hs-ico">%s</span><input type="search" name="q" autocomplete="off" placeholder="%s" aria-label="%s" autofocus>'
                 '<button type="submit" class="btn">%s</button><div class="sr-pop" hidden></div></form>%s</div></section>'
                 '<main><section class="wrap" id="themen"><h2 class="sec-t">%s</h2><div class="tiles">%s</div></section>'
                 '<section class="wrap cta"><div><b>%s</b><span>%s</span></div><a class="btn" href="thema-start.html">%s →</a></section>%s</main>') % (
-            esc(u["hero"]), esc(u["hero_sub"]), svg_icon(ctx["icons"], "search"), esc(u["ph"]), esc(u["search"]), esc(u["search"]),
+            news_html, esc(u["hero"]), esc(u["hero_sub"]), svg_icon(ctx["icons"], "search"), esc(u["ph"]), esc(u["search"]), esc(u["search"]),
             ('<p class="pop"><span>%s</span>%s</p>' % (esc(u["popular"]), chips)) if chips else "",
             esc(u["topics"]), "".join(tiles), esc(u["start_t"]), esc(u["start_x"]), esc(u["start_b"]), faq_html)
         with open(os.path.join(dest, lang, "index.html"), "w", encoding="utf-8", newline="\n") as f:
@@ -869,6 +871,8 @@ input[type=search]:focus { outline: none; border-color: var(--accent-t); box-sha
 .pop, .hero .pop { margin: 28px auto 0; max-width: 720px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; color: var(--low); font-size: 14px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line2); border-radius: 999px; padding: 4px 12px; color: var(--mid); background: var(--panel); font-size: 14px; }
 .chip .ico { width: 16px; height: 16px; color: var(--accent-t); }
+.hero .news { margin: 0 0 18px; font-size: 14px; }
+.chip-new { border-color: var(--accent-t); color: var(--text); font-weight: 600; }
 .chip:hover { border-color: var(--accent-t); color: var(--text); text-decoration: none; }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
 .sec-t { font-size: 26px; margin: 56px 0 20px; }

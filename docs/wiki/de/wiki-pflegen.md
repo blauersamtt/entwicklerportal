@@ -66,6 +66,12 @@ Die Datei `.htaccess` sorgt auf Apache-Servern für die Fehlerseite und die Zwis
 > Auf wikigw.zerokool.ch liegen neben dem Wiki die Ordner `feedback/` ([Bugs & Ideen](bugs-ideen-melden)) und `cgi-bin/`.
 > Beim Hochladen nur die Dateien und Ordner aus `dist/wiki/` ersetzen – diese beiden Ordner **nie löschen**.
 
+## Was ist neu {#neuigkeiten}
+
+Die Versionen von Gildwerk stehen unter [Was ist neu?](neuigkeiten) (Datei `neuigkeiten.md`). Bei jeder neuen `VERSION` kommt
+zuoberst ein Abschnitt dazu, auf Deutsch und Englisch, in einfachen Worten: `## 1.2.2 – 19. Dezember 2026 {#v1-2-2}`.
+Fehlt er, meldet `wiki_check.py` einen Fehler. Die Startseite des Wikis zeigt die oberste Version von selbst.
+
 ## Bugs & Ideen
 
 Die Seite [Bugs & Ideen](feedback:) ist kein Teil dieses Repositorys: Sie ist PHP und gehört zu zerokool.ch

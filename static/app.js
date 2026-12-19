@@ -1030,7 +1030,7 @@
     };
     bar.append(icon('box'), h('span', { class: 'gw-upd-txt' }, h('b', {}, T('Neue Version: Gildwerk ') + updInfo.latest), ' ', h('span', { class: 'muted' }, T('(installiert: ') + updInfo.current + ')'),
       !updInfo.can_install && updInfo.hint ? h('span', { class: 'muted small gw-upd-hint' }, T(updInfo.hint)) : null),
-      h('a', { href: updInfo.changes_url, target: '_blank', rel: 'noopener' }, T('Was ist neu?')),
+      h('a', { href: GW_WIKI_DEFAULT + '/' + (window.k9Lang && k9Lang.current === 'en' ? 'en' : 'de') + '/neuigkeiten.html', target: '_blank', rel: 'noopener' }, T('Was ist neu?')),
       updInfo.can_install ? btn(T('Jetzt installieren'), install, 'primary') : null,
       btn(T('Später'), () => { try { localStorage.setItem('gw-upd-skip', updInfo.latest); } catch (e) { /* privat */ } bar.remove(); }, 'ghost'));
     main.before(bar);
