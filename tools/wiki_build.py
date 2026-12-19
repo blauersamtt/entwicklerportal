@@ -871,7 +871,7 @@ input[type=search]:focus { outline: none; border-color: var(--accent-t); box-sha
 .pop, .hero .pop { margin: 28px auto 0; max-width: 720px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; color: var(--low); font-size: 14px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line2); border-radius: 999px; padding: 4px 12px; color: var(--mid); background: var(--panel); font-size: 14px; }
 .chip .ico { width: 16px; height: 16px; color: var(--accent-t); }
-.hero .news { margin: 0 0 18px; font-size: 14px; }
+.hero .news { margin: 0 auto 18px; font-size: 14px; }
 .chip-new { border-color: var(--accent-t); color: var(--text); font-weight: 600; }
 .chip:hover { border-color: var(--accent-t); color: var(--text); text-decoration: none; }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
