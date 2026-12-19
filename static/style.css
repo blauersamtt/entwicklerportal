@@ -1205,7 +1205,7 @@ html[data-theme] .um-when button { padding: 4px 10px; font-size: 12px; }
   background: linear-gradient(transparent, rgba(0,0,0,.65)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .av-cap b { color: #ffb15c; }
 /* Projekte (Gildwerk) */
-.projpick { max-width: 220px; height: 32px; padding: 0 8px; font-weight: 600; }
+.projpick { max-width: 220px; height: 32px; padding: 0 10px; font-weight: 600; }
 .proj-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* Gildwerk: Agenten, Auftragsbrett, Anbindung, Lagebild */
 .gw-code { white-space: pre-wrap; word-break: break-word; background: var(--bg2, rgba(0,0,0,.04)); border: 1px solid var(--line, rgba(0,0,0,.1)); border-radius: 8px; padding: 10px 12px; font: 12.5px/1.5 ui-monospace, Consolas, monospace; max-height: 420px; overflow: auto; margin: 0; }
@@ -2263,7 +2263,7 @@ html[data-theme="light"] .navcount:not(:empty) { background: var(--btn); color: 
 @media (max-width: 900px) {
   .tb-theme, .tb-ag { display: none !important; }
   .gw-tabs { padding: 0 12px; }
-  html[data-theme] .projpick { max-width: 120px; }
+  html[data-theme] .projpick { max-width: 130px; min-width: 92px; flex: 0 1 auto; }
   .mb-foot { flex-wrap: wrap; }
   html[data-theme] .mb-tab { color: var(--mid); border: 0; background: none; border-radius: 21px; padding: 6px 2px 5px; font: 600 10.5px/1.1 var(--body); }
   html[data-theme] .mb-tab:hover { background: none; color: var(--text); }
@@ -3356,10 +3356,17 @@ select option:hover, select option:focus { background: color-mix(in srgb, var(--
 select option:disabled { color: var(--low); }
 @supports (appearance: base-select) {
   select, ::picker(select) { appearance: base-select; }
-  ::picker(select) { background: var(--panel); border: 1px solid var(--line2, var(--line)); border-radius: 10px; padding: 4px; box-shadow: 0 10px 30px #0006; }
-  select option { border-radius: 6px; padding: 7px 10px; }
-  select option::checkmark { color: var(--accent); }
-  select::picker-icon { color: var(--mid); flex: none; }
+  ::picker(select) { background: var(--panel); border: 1px solid var(--line2, var(--line)); border-radius: 10px; padding: 4px; margin: 4px 0; max-height: min(420px, 70dvh); scrollbar-width: thin; box-shadow: 0 10px 30px #0006; }
+  select option { display: flex; align-items: center; gap: 12px; border-radius: 6px; padding: 7px 10px; min-height: 34px; box-sizing: border-box; }
+  select option::checkmark { order: 1; margin-left: auto; color: var(--accent); }
+  /* Feiner Pfeil statt Dreieck; Text und Pfeil immer senkrecht mittig, egal wie hoch das Feld ist */
+  select { align-items: center; justify-content: space-between; gap: 8px; line-height: 1.35; }
+  select::picker-icon { content: ''; flex: none; width: 12px; height: 12px; background: var(--mid); transition: rotate .15s;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+  select:open::picker-icon { rotate: 180deg; }
+  html[data-theme] .projpick > button { all: unset; display: contents; }
+  .projpick selectedcontent { flex: 0 1 auto; }
+  select:disabled { opacity: .55; cursor: not-allowed; }
   /* Gewählter Text bleibt im Feld (sonst läuft z. B. der Projektname auf dem Handy über die Knöpfe daneben) */
   select { overflow: hidden; white-space: nowrap; min-width: 0; }
   select selectedcontent { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3535,6 +3542,8 @@ html[data-theme] button.online-p { padding: 0; border: 0; background: none; box-
 .cw-list .chat-side-h { display: block; }
 .cw-list .chat-ch { padding: 9px 10px; flex: none; }
 .cw .chat-log { padding: 10px 12px 6px; } .cw .chat-send { padding: 8px 10px 10px; } .cw .chat-msg { gap: 9px; }
+/* Handy: der Chat steht unten in der Leiste, oben braucht der Projektwaehler den Platz */
+@media (max-width: 900px) { html[data-theme] .cw-launch { display: none; } }
 html[data-theme] .chat-box textarea:focus { box-shadow: none; }
 .chat-msg > .ava-w { align-self: flex-start; }
 .chat-pane .micbar { margin: -8px 0 0; padding: 0 14px 8px; } .cw .chat-pane .micbar { margin-top: -4px; padding: 0 10px 8px; }

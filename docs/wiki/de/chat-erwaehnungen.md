@@ -39,7 +39,7 @@ die letzte Unterhaltung. Die Zahl an der Sprechblase zeigt ungelesene Nachrichte
 - Am Kopf des Fensters **ziehen** verschiebt es, ein **Doppelklick** setzt es zurück an seinen Platz.
 - **‹** führt zur Liste aller Unterhaltungen, die Pfeile öffnen die grosse Chat-Seite, **×** schliesst das Fenster.
 - Umgekehrt gibt es auf der Chat-Seite oben rechts den Knopf **Als Fenster über allen Seiten öffnen**.
-- Am Handy füllt das Fenster den Bildschirm.
+- Am Handy öffnest du den Chat unten in der Leiste. Schreibst du jemanden über sein Bild an, füllt das Fenster den Bildschirm.
 
 ## Direktnachrichten
 

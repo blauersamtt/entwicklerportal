@@ -1857,7 +1857,7 @@
   function callLevel(c, id, stream) {
     try {
       if (!c.actx) c.actx = new AudioContext();
-      const an = c.actx.createAnalyser(); an.fftSize = 512;
+      const an = c.actx.createAnalyser(); an.fftSize = 16384; // rund 340 ms: länger als der Takt unten, damit kein kurzer Laut verloren geht
       c.actx.createMediaStreamSource(stream).connect(an);
       c.levels.set(id, { an, buf: new Uint8Array(an.fftSize) });
     } catch (e) { /* ohne Anzeige weiter */ }
@@ -4914,7 +4914,7 @@
     });
     const fill = () => {
       const list = proj.list.filter((p) => !p.archived || p.slug === proj.cur);
-      sel.replaceChildren(...list.map((p) => h('option', { value: p.slug }, p.name)), ...(isAdmin() ? [h('option', { value: '+' }, T('+ Neues Projekt …'))] : []));
+      sel.replaceChildren(h('button', { type: 'button' }, document.createElement('selectedcontent')), ...list.map((p) => h('option', { value: p.slug }, p.name)), ...(isAdmin() ? [h('option', { value: '+' }, T('+ Neues Projekt …'))] : []));
       sel.value = proj.cur;
       sel.style.display = list.length > 1 || isAdmin() ? '' : 'none';
     };

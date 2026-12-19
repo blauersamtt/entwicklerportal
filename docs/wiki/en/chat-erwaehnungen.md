@@ -39,7 +39,7 @@ last conversation. The number on the speech bubble shows unread messages.
 - **Drag** the window by its header to move it; a **double-click** puts it back in its place.
 - **‹** leads to the list of all conversations, the arrows open the large chat page, **×** closes the window.
 - The other way round, the chat page has the button **Open as a window above all pages** at the top right.
-- On a phone the window fills the screen.
+- On a phone, open the chat from the bar at the bottom. If you message someone via their picture, the window fills the screen.
 
 ## Direct messages
 
