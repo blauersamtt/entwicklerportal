@@ -24,6 +24,10 @@ Rechte prüft der **Server** bei jedem Aufruf – nicht nur die Oberfläche. Was
 - **Freigabe:** Agenten von Mitgliedern erscheinen erst nach Freigabe durch einen Admin in `CLAUDE.md` und `AGENTS.md`;
   jede Änderung hebt die Freigabe auf (siehe [Agenten](agenten#freigabe-durch-einen-admin)).
 - **Zuweisen:** Aufträge an fremde Entwickler oder Agenten vergeben nur Admins und der Besitzer selbst.
+- **Fremde Aufträge:** Titel, Beschreibung, Rolle und Zuweisung eines Auftrags ändern nur, wer ihn angelegt hat, wem er
+  zugewiesen ist, wessen Agent ihn gerade bearbeitet, oder ein Admin. Einen freien Auftrag darf man sich selbst nehmen.
+- **Querverweise und Anhänge:** Verweise, Titel, Textauszüge und Anhänge erscheinen nur, wenn du die Seite des Ziels sehen
+  darfst (z. B. Story-Ideen nur mit dem Recht für Story-Ideen).
 - **Sichtbarkeit:** Gesamtbild, Lagebild und Aktivitäten zeigen nur, wofür jemand das Seitenrecht hat. Den KI-Verbrauch
   anderer sehen nur Admins.
 - **Erwähnungen:** höchstens 60 Glocken-Hinweise je Absender und Stunde; Benutzernamen bleiben Admins und Agenten vorbehalten.
@@ -42,5 +46,9 @@ Rechte prüft der **Server** bei jedem Aufruf – nicht nur die Oberfläche. Was
 
 - Anmeldeversuche sind begrenzt; zu viele Fehlversuche sperren kurzzeitig.
 - Sitzungen laufen ab; mit **Abmelden** unter [Konto](konto-profil) beendest du deine Sitzung sofort.
+- Wer sein Passwort ändert, meldet alle anderen Browser ab; offene Passwort-Links für dieses Konto werden ungültig.
+  Das gilt auch, wenn ein Admin das Passwort setzt oder ein Passwort-Link eingelöst wird.
+- CSV-Exporte setzen vor Zellen, die mit `=`, `+`, `-` oder `@` beginnen (und keine Zahl sind), ein `'`, damit Excel sie nicht
+  als Formel ausführt.
 - Kontaktangaben sind je Feld nur fürs Team oder nur für Admins sichtbar.
 - Regelmässig [sichern](sichern-aktualisieren).

@@ -25,6 +25,7 @@ alle anderen können zu jedem Absatz eine Änderung **vorschlagen**.
 ## Querverweise
 
 Unter jedem Kapitel verknüpfst du zusammengehörige Bugs, Ideen und Kapitel. So sieht man, welche Idee in welches Kapitel eingeflossen ist.
+Verweise auf Seiten, die du nicht sehen darfst, bleiben für dich ausgeblendet.
 
 > [!TIPP]
 > Die Welt, ihre Orte, Figuren und Regeln gehören ins [Weltdossier](weltdossier). Neue Einfälle zuerst als

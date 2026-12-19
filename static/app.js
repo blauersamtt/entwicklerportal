@@ -238,7 +238,11 @@
     : h('a', { class: 'dfile', href: 'api/files/' + f.id }, icon('file'), h('span', {}, f.name), h('small', { class: 'muted' }, fmtSize(f.size)))));
   const field = (label, input, hint) => h('label', { class: 'f' }, h('span', {}, label), input, hint ? h('small', {}, hint) : null);
   // Zeile «Bezeichnung: Wert» in einer Seitenspalte (z. B. Umfragen); ohne Wert keine Zeile.
-  const sideRow = (ic, label, val) => (val == null ? null : h('div', { class: 'ds-row' }, h('span', { class: 'ds-l' }, icon(ic), label), h('div', { class: 'ds-v' }, val)));
+  const sideRow = (ic, label, val) => {
+    if (val == null) return null;
+    if (val instanceof Element && /^(SELECT|INPUT)$/.test(val.tagName) && !val.getAttribute('aria-label')) val.setAttribute('aria-label', label);  // <gw-sectest:a11y>
+    return h('div', { class: 'ds-row' }, h('span', { class: 'ds-l' }, icon(ic), label), h('div', { class: 'ds-v' }, val));
+  };
   function select(options, value, attrs) {
     return h('select', attrs || {}, options.map(([v, label]) => h('option', { value: v, selected: String(v) === String(value) }, label)));
   }
@@ -2050,7 +2054,7 @@
     clear(main).append(
       header(T('Bugs'), T('Jede Meldung gehört zu einem Build.'), h('a', { class: 'btn primary', href: '#/bugs/neu' }, T('Bug melden'))),
       h('div', { class: 'toolbar' }, viewSeg('bugs', () => { listBox.parentNode.className = viewPref('bugs') === 'kanban' ? '' : 'card flat dt-card'; draw(); }), seg,
-        select([['', T('Alle Builds')], ...builds.map((b) => [b.id, b.label])], bugFilter.build, { onchange: (e) => { bugFilter.build = e.target.value; pageOf.bugs = 1; draw(); } }),
+        select([['', T('Alle Builds')], ...builds.map((b) => [b.id, b.label])], bugFilter.build, { 'aria-label': T('Build'), onchange: (e) => { bugFilter.build = e.target.value; pageOf.bugs = 1; draw(); } }),
         h('input', { type: 'search', placeholder: T('Suchen …'), value: bugFilter.text, oninput: (e) => { bugFilter.text = e.target.value; pageOf.bugs = 1; draw(); } }),
         filterSel(),
         h('span', { class: 'tb-right' }, autoMatchButton('bug', () => bugs, bugText, (b) => '#/bugs/' + b.id, (b) => pill(BUG_STATUS[b.status] || b.status, BUG_BADGE[b.status]), () => bugsView(main, [])), menu)),
@@ -2221,7 +2225,7 @@
     const list = ideaList('ideen', sorted, IDEAS_CTX, reload, T('Noch keine Ideen. Mach den Anfang.'));
     clear(main).append(
       header(T('Spielideen'), T('Vorschläge fürs Spiel: Einheiten, Karten, Abläufe. Mit ▲ stimmst du für eine Idee. Ideen zur Geschichte stehen unter Story-Ideen.'), h('a', { class: 'btn primary', href: '#/ideen/neu' }, T('Idee einreichen'))),
-      h('div', { class: 'toolbar' }, list.tools, select([['beliebt', T('Beliebteste zuerst')], ['neu', T('Neueste zuerst')]], ideaSort, { onchange: (e) => { ideaSort = e.target.value; reload(); } }),
+      h('div', { class: 'toolbar' }, list.tools, select([['beliebt', T('Beliebteste zuerst')], ['neu', T('Neueste zuerst')]], ideaSort, { 'aria-label': T('Sortierung'), onchange: (e) => { ideaSort = e.target.value; reload(); } }),
         h('span', { class: 'tb-right' }, list.menu)),
       list.box);
   }
@@ -2666,10 +2670,10 @@
   // ------------------------------------------------------------ Changelog und Übergaben (schreibt meist Claude)
 
   const NOTES = {
-    changelog: { kind: 'changelog', title: T('Changelog'), one: T('Eintrag'), sub: T('Was sich am Spiel geändert hat. Claude trägt hier nach jeder Arbeitssitzung ein, was neu ist.'), empty: T('Noch kein Eintrag im Changelog.') },
-    leistungsheft: { kind: 'spec', title: T('Leistungsheft'), one: T('Fassung'), sub: T('Was das Spiel werden soll und in welchen Schritten wir dorthin kommen. Grundlage sind die Fragerunden zu Beginn; die Ideen aus dem Portal sind den Schritten zugeteilt.'), empty: T('Das Leistungsheft ist noch nicht eingestellt.') },
-    uebergaben: { kind: 'handover', title: T('Übergaben'), one: T('Übergabe'), sub: T('Der Arbeitsstand zwischen zwei Claude-Sitzungen: was erledigt ist, was offen ist, worauf man achten muss. So geht beim Wechsel nichts verloren.'), empty: T('Noch keine Übergabe gespeichert.') },
-    testberichte: { kind: 'testbericht', title: T('Testberichte'), one: T('Testbericht'), sub: T('Berichte von Testrunden, ob von Menschen oder KI-Agenten: mit Bildern, Logs und verknüpften Bugs. Neuste zuerst; die Suche oben findet auch Text in den Berichten.'), empty: T('Noch kein Testbericht gespeichert.') },
+    changelog: { kind: 'changelog', title: T('Changelog'), one: T('Eintrag'), add: T('Neuer Eintrag'), sub: T('Was sich am Spiel geändert hat. Claude trägt hier nach jeder Arbeitssitzung ein, was neu ist.'), empty: T('Noch kein Eintrag im Changelog.') },
+    leistungsheft: { kind: 'spec', title: T('Leistungsheft'), one: T('Fassung'), add: T('Neuer Eintrag'), sub: T('Was das Spiel werden soll und in welchen Schritten wir dorthin kommen. Grundlage sind die Fragerunden zu Beginn; die Ideen aus dem Portal sind den Schritten zugeteilt.'), empty: T('Das Leistungsheft ist noch nicht eingestellt.') },
+    uebergaben: { kind: 'handover', title: T('Übergaben'), one: T('Übergabe'), add: T('Neuer Eintrag'), sub: T('Der Arbeitsstand zwischen zwei Claude-Sitzungen: was erledigt ist, was offen ist, worauf man achten muss. So geht beim Wechsel nichts verloren.'), empty: T('Noch keine Übergabe gespeichert.') },
+    testberichte: { kind: 'testbericht', title: T('Testberichte'), one: T('Testbericht'), add: T('Neuer Eintrag'), sub: T('Berichte von Testrunden, ob von Menschen oder KI-Agenten: mit Bildern, Logs und verknüpften Bugs. Neuste zuerst; die Suche oben findet auch Text in den Berichten.'), empty: T('Noch kein Testbericht gespeichert.') },
   };
   // Bildzeilen ![Text](Adresse) erscheinen als Galerie, alles andere wie gewohnt.
   const IMG_LINE = /^!\[([^\]]*)\]\(((?:https?:\/\/|api\/media\/)[^\s)]+)\)$/;
@@ -2688,7 +2692,7 @@
     const edit = (n) => {
       const title = h('input', { type: 'text', value: n ? n.title : '', maxlength: 160, placeholder: page === 'changelog' ? T('z. B. Paket 17: Spiel hat einen neuen Namen') : T('z. B. Übergabe 08.12.2026') });
       const editor = window.k9Editor(n ? n.body : '');
-      clear(main).append(header(n ? cfg.one + ' bearbeiten' : T('Neuer ') + cfg.one, null, btn(T('Abbrechen'), n ? () => go('#/' + page + '/' + n.id) : back)),
+      clear(main).append(header(n ? T('Bearbeiten') + ': ' + cfg.one : cfg.add, null,  /* <gw-sectest:ui> */ btn(T('Abbrechen'), n ? () => go('#/' + page + '/' + n.id) : back)),
         h('div', { class: 'card flat form editor' }, field(T('Titel'), title), editor.el,
           h('div', { class: 'row' }, btn(T('Speichern'), async () => {
             const data = { title: title.value, body: editor.value(), kind: cfg.kind };
@@ -2882,7 +2886,7 @@
       btn(l, () => { umFilter.scope = k; drawSeg(); draw(); }, umFilter.scope === k ? 'on' : '')));
     drawSeg();
     const sort = select([['neu', T('Neueste zuerst')], ['alt', T('Älteste zuerst')], ['ende', T('Endet bald')], ['antworten', T('Meiste Antworten')], ['beteiligung', T('Höchste Beteiligung')]], umFilter.sort,
-      { onchange: (e) => { umFilter.sort = e.target.value; draw(); } });
+      { 'aria-label': T('Sortierung'), onchange: (e) => { umFilter.sort = e.target.value; draw(); } });
     draw();
     clear(main).append(
       header(T('Umfragen'), T('Fragen ans Team mit festen Antworten. Wer zur Umfrage gehört, stimmt ab, solange sie läuft; die Ergebnisse stehen gleich daneben.'),
@@ -4222,7 +4226,7 @@
     const newTitle = h('input', { type: 'text', placeholder: T('Neuer Prüfpunkt, z. B. «Partie gegen Bot bis zum Sieg»'), maxlength: 200 });
     const newBody = h('input', { type: 'text', placeholder: T('Hinweis dazu (optional)'), maxlength: 1000 });
     const newQ = h('input', { type: 'text', placeholder: T('Neue Frage'), maxlength: 300 });
-    const newKind = select([['skala', T('Skala 1–5')], ['text', T('Freitext')]], 'skala');
+    const newKind = select([['skala', T('Skala 1–5')], ['text', T('Freitext')]], 'skala', { 'aria-label': T('Art der Frage') });
     clear(main).append(
       header(T('Testplan'), T('Prüfliste und kurze Umfrage zu einem Build. Jeder hakt für sich ab.'),
         h('div', { class: 'seg buildseg', role: 'group', 'aria-label': T('Build') }, lastBuilds(d.builds, bid).map((b) => h('a', { href: '#/test/' + b.id, class: 'segbtn' + (b.id === bid ? ' on' : ''), 'aria-current': b.id === bid ? 'page' : null }, icon('box'), b.label))),
@@ -5600,7 +5604,7 @@
     let shown = [], page = 0;
     const PER = 15;
     const csv = () => {
-      const q = (x) => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
+      const q = (x) => { let t = String(x == null ? '' : x); if (/^[=+\-@\t\r]/.test(t) && !/^-?[0-9]+(\.[0-9]+)?$/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };  // <gw-sectest:csv> keine Tabellenformeln
       const lines = [[T('Nr'), T('Tag'), T('Art'), T('Wer'), T('Name'), T('Kategorie'), T('Minuten'), T('Menge'), T('Einheit'), T('Quelle'), T('Bezug'), T('Bemerkung'), T('Beginn'), T('Ende'), T('Erfasst von'), T('Erfasst am'), T('Geändert von'), T('Geändert am')].map(q).join(';')]
         .concat(shown.map((e) => [e.id, e.day, ST_KIND[e.kind], ST_ACTOR[e.actor] || e.actor, e.who, e.category, e.kind === 'zeit' ? e.minutes : '', e.kind === 'zeit' ? '' : e.amount, e.unit, ST_SOURCE[e.source] || e.source, e.ref, e.note, e.started_at, e.ended_at, e.created_name, e.created_at, e.updated_name, e.updated_at].map(q).join(';')));
       const link = h('a', { href: URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' })), download: 'statistik-' + (d.project && d.project !== 'main' ? d.project + '-' : '') + (d.from > '0' ? d.from + '_' + d.to : 'gesamt') + '.csv' });

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // English texts. Key = German source text, value = English. Missing keys fall back to German.
 window.K9_EN = {
+ "Neuer Eintrag": "New entry",
+ "Sortierung": "Sort order",
+ "Art der Frage": "Question type",
  "Deine Idee": "Your idea",
  "(ohne Titel)": "(untitled)",
  "Gemeinsame Begriffe: ": "Shared terms: ",

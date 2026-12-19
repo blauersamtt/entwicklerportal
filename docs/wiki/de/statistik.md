@@ -22,6 +22,7 @@ Die **Statistik** zeigt, wie viel Aufwand ein Projekt gekostet hat: Zeit von Men
 1. Auf der Seite **Statistik** die Karte **Stoppuhr** suchen.
 2. Optional eine Kategorie und Notiz eintragen, dann **Start** drücken.
 3. Am Ende **Stopp** drücken. Die Zeit landet als Eintrag im Nachweis. Mit **Abbrechen** verwirfst du die Messung.
+   Pause vergessen oder zu spät gestartet? Vor dem Stoppen eine Korrektur in Minuten eintragen (höchstens ±1440, also ein Tag).
 
 ## Zeit oder Ausgabe von Hand eintragen
 

@@ -21,6 +21,7 @@ import hashlib
 import hmac
 import io
 import json
+import math
 import mimetypes
 import os
 import re
@@ -712,10 +713,19 @@ def S(data, key, maxlen, minlen=0, label=None):
 
 
 def as_int(value, label="Wert"):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
+    # <gw-sectest:id> Nur Ziffern (optional mit Minus), hoechstens 18: «+5», « 5», «5_0» und Riesenzahlen sind ungueltig.
+    # Die Seitenpruefung in dispatch liest Kennungen mit isdigit(); vorher nahm int() mehr an und umging sie.
+    if isinstance(value, bool):
         raise ApiError(400, "%s fehlt." % label)
+    if isinstance(value, int):
+        if abs(value) >= 10 ** 18:
+            raise ApiError(400, "%s ist ungültig." % label)
+        return value
+    if isinstance(value, float) and value.is_integer() and abs(value) < 10 ** 18:
+        return int(value)
+    if isinstance(value, str) and re.fullmatch(r"-?[0-9]{1,18}", value):
+        return int(value)
+    raise ApiError(400, "%s fehlt." % label)
 
 
 # Seiten, die ein Admin einem Mitarbeiter einzeln freigeben kann. Übersicht, Team und Konto sieht jeder.
@@ -1451,6 +1461,12 @@ def init_content(con, core):
         if "assignee_user" not in cols("tasks"):  # <gw-teamrollen:tacols> zustaendige Person oder Teamrolle
             con.execute("ALTER TABLE tasks ADD COLUMN assignee_user INTEGER")
             con.execute("ALTER TABLE tasks ADD COLUMN assignee_role INTEGER")
+        # <gw-sectest:index> Zaehler in Bug- und Ideenlisten (Kommentare, Duplikate, Anhaenge, Bilder) und offene Bugs:
+        # ohne Index liefen Uebersicht und Bug-Liste bei 10'000 Konten / 100'000 Beitraegen in Minuten statt Millisekunden.
+        for sql in ("CREATE INDEX IF NOT EXISTS comments_ref ON comments (kind, ref_id)", "CREATE INDEX IF NOT EXISTS bugs_dup ON bugs (dup_of)",
+                    "CREATE INDEX IF NOT EXISTS ideas_dup ON ideas (dup_of)", "CREATE INDEX IF NOT EXISTS bugs_status ON bugs (status, severity)",
+                    "CREATE INDEX IF NOT EXISTS files_bug ON files (bug_id)", "CREATE INDEX IF NOT EXISTS files_idea ON files (idea_id)"):
+            con.execute(sql)
         os.makedirs(os.path.join(P.files, "brand"), exist_ok=True)
         seed_story(con)
         sync_builds(con)
@@ -1576,7 +1592,7 @@ def idea_select(uid):
 def xrefs_for_idea(con, iid):
     """Querverweise einer Idee (gesetzte) und Verweise anderer Ideen auf sie (Rueckverweise)."""
     out = rows(con, "SELECT x.id, x.kind, x.target_id, x.block_index, x.note, x.created_at, u.display_name AS author, "
-                    "CASE x.kind WHEN 'chapter' THEN c.title ELSE i.title END AS title, c.book AS book, "
+                    "CASE x.kind WHEN 'chapter' THEN c.title ELSE i.title END AS title, c.book AS book, i.category AS category, "
                     "CASE x.kind WHEN 'chapter' THEN c.body ELSE i.body END AS text "
                     "FROM xrefs x JOIN users u ON u.id=x.user_id LEFT JOIN chapters c ON x.kind='chapter' AND c.id=x.target_id "
                     "LEFT JOIN ideas i ON x.kind='idea' AND i.id=x.target_id WHERE x.idea_id=? ORDER BY x.id", (iid,))
@@ -1587,13 +1603,37 @@ def xrefs_for_idea(con, iid):
             text = blocks[x["block_index"]] if 0 <= x["block_index"] < len(blocks) else ""
         x["snippet"] = text[:600]
         x["missing"] = x["title"] is None
-    back = rows(con, "SELECT x.id, x.idea_id, x.note, i.title, i.status FROM xrefs x JOIN ideas i ON i.id=x.idea_id "
+    back = rows(con, "SELECT x.id, x.idea_id, x.note, i.title, i.status, i.category FROM xrefs x JOIN ideas i ON i.id=x.idea_id "
                      "WHERE x.kind='idea' AND x.target_id=? ORDER BY x.id", (iid,))
     return out, back
 
 
 # Arten fuer Querverweise: Tabelle, Titelspalte, Link im Portal.
 LINK_KINDS = {"bug": ("bugs", "title", "#/bugs/%d"), "idea": ("ideas", "title", "#/ideen/%d"), "chapter": ("chapters", "title", None)}
+
+
+def sec_link_page(kind, row):
+    """<gw-sectest:links> Seite, die man fuer einen Querverweis-Eintrag sehen muss."""
+    if kind == "bug":
+        return ("bugs",)
+    if kind == "idea":
+        return ("story/ideen",) if (row or {}).get("category") == "Story" else ("ideen",)
+    return ((row or {}).get("book") or "story",)
+
+
+def sec_link_ok(con, can, kind, ref):
+    extra = {"bug": "", "idea": ", category", "chapter": ", book"}[kind]
+    row = one(con, "SELECT id%s FROM %s WHERE id=?" % (extra, LINK_KINDS[kind][0]), (ref,))
+    return bool(row) and can(*sec_link_page(kind, row))
+
+
+def sec_link_row_ok(can, x):
+    if isinstance(x.get("target"), dict):  # Zeile aus links_for: das Ziel steckt in «target»
+        x = x["target"]
+    kind = x.get("kind")
+    if kind not in LINK_KINDS:
+        return False
+    return can(*sec_link_page(kind, x))
 
 
 def link_info(con, kind, ref):
@@ -1699,7 +1739,7 @@ def link_targets(con, text):
     out = []
     num = text.lstrip("#")
     for kind, (table, col, _) in LINK_KINDS.items():
-        if num.isdigit():
+        if re.fullmatch(r"[0-9]{1,18}", num):  # <gw-sectest:id> nur ASCII-Ziffern, sonst 500 bei «²» oder Riesenzahl
             found = rows(con, "SELECT id FROM %s WHERE id=?" % table, (int(num),))
         else:
             found = rows(con, "SELECT id FROM %s WHERE %s LIKE ? ORDER BY id DESC LIMIT 8" % (table, col), ("%" + text + "%",))
@@ -1853,7 +1893,7 @@ def chapter_payload(con, cid):
            "JOIN users u ON u.id=s.user_id LEFT JOIN users d ON d.id=s.decided_by WHERE s.chapter_id=? ")
     ch["suggestions"] = rows(con, sel + "AND s.status='open' ORDER BY s.id", (cid,))
     ch["decided"] = rows(con, sel + "AND s.status<>'open' ORDER BY s.decided_at DESC, s.id DESC LIMIT 30", (cid,))
-    ch["xrefs"] = rows(con, "SELECT x.id, x.idea_id, x.block_index, x.note, i.title, i.status FROM xrefs x JOIN ideas i ON i.id=x.idea_id "
+    ch["xrefs"] = rows(con, "SELECT x.id, x.idea_id, x.block_index, x.note, i.title, i.status, i.category FROM xrefs x JOIN ideas i ON i.id=x.idea_id "
                             "WHERE x.kind='chapter' AND x.target_id=? ORDER BY x.id", (cid,))
     return ch
 
@@ -1950,6 +1990,8 @@ def dispatch(h, con, m, parts, q, body):
                 uid = inv["reset_user_id"]
                 con.execute("UPDATE users SET salt=?, pw_hash=? WHERE id=?", (salt, digest, uid))
                 con.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+                con.execute("DELETE FROM invites WHERE reset_user_id=? AND used_by IS NULL AND token_hash<>?",
+                            (uid, inv["token_hash"]))  # <gw-sectest:pw> weitere offene Ruecksetz-Links enden
             else:
                 name = S(data, "username", 24, 3, "Benutzername").lower()
                 if not re.fullmatch(r"[a-z0-9_.-]{3,24}", name):
@@ -2056,6 +2098,9 @@ def dispatch(h, con, m, parts, q, body):
 
     if (allowed is not None or readonly) and len(key) > 1:
         head, ref = key[1], (key[2] if len(key) > 2 else None)
+        if head in ("ideas", "story", "revisions", "notes") and ref and (ref.isdigit() or re.fullmatch(r"\s*[-+]?[0-9_\s]+", ref)) \
+                and not re.fullmatch(r"[0-9]{1,18}", ref):
+            raise ApiError(400, "Ungültige Nummer.")  # <gw-sectest:id>
         if head in ("cockpit", "snapshots", "milestones"):
             need_page("cockpit")
         elif head == "assets":
@@ -2118,6 +2163,10 @@ def dispatch(h, con, m, parts, q, body):
                 raise ApiError(400, "Das neue Passwort braucht mindestens 8 Zeichen.")
             salt, digest = hash_pw(new)
             con.execute("UPDATE users SET salt=?, pw_hash=? WHERE id=?", (salt, digest, uid))
+            # <gw-sectest:pw> andere Sitzungen und offene Ruecksetz-Links dieses Kontos enden
+            mine = h.cookie(COOKIE)
+            con.execute("DELETE FROM sessions WHERE user_id=? AND token_hash<>?", (uid, sha(mine) if mine else ""))
+            con.execute("DELETE FROM invites WHERE reset_user_id=? AND used_by IS NULL", (uid,))
             return 200, {"ok": True}
         case ("PUT", "me", "avatar"):
             mime = (h.headers.get("Content-Type") or "").split(";")[0].strip().lower()
@@ -2244,7 +2293,9 @@ def dispatch(h, con, m, parts, q, body):
             cat = S(data, "category", 40, 1, "Kategorie").strip().lower()
             try:
                 amount = round(float(data.get("amount") or 0), 2)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
+                raise ApiError(400, "Betrag fehlt.")
+            if not math.isfinite(amount):  # <gw-sectest:nan>
                 raise ApiError(400, "Betrag fehlt.")
             if amount <= 0:
                 con.execute("DELETE FROM budgets WHERE category=?", (cat,))
@@ -2375,6 +2426,10 @@ def dispatch(h, con, m, parts, q, body):
                 fix = float(data.get("adjust") or 0)
             except (TypeError, ValueError):
                 pass
+            except OverflowError:  # <gw-sectest:timer> riesige Ganzzahl
+                fix = float("inf")
+            if not math.isfinite(fix) or abs(fix) > 24 * 60:  # <gw-sectest:timer> NaN/Unendlich buchten sonst 24 h
+                raise ApiError(400, "Korrektur in Minuten: höchstens ±1440.")
             note = S(data, "note", 1000) or running["note"]
             if fix:
                 note = (note + " " if note else "") + "(Stoppuhr %.0f Min., Korrektur %+.0f Min.)" % (minutes, fix)
@@ -2395,9 +2450,11 @@ def dispatch(h, con, m, parts, q, body):
             kind, ref = q.get("kind"), as_int(q.get("id"), "Eintrag")
             if kind not in LINK_KINDS:
                 raise ApiError(400, "Unbekannte Art.")
-            return 200, {"links": links_for(con, kind, ref)}
+            if not sec_link_ok(con, can, kind, ref):  # <gw-sectest:links>
+                raise ApiError(403, "Diese Seite ist für dein Konto nicht freigegeben.")
+            return 200, {"links": [x for x in links_for(con, kind, ref) if sec_link_row_ok(can, x)]}
         case ("GET", "link-targets"):
-            return 200, {"targets": link_targets(con, (q.get("q") or "").strip())}
+            return 200, {"targets": [x for x in link_targets(con, (q.get("q") or "").strip()) if sec_link_row_ok(can, x)]}
         case ("POST", "links"):
             a_kind, b_kind = data.get("a_kind"), data.get("b_kind")
             if a_kind not in LINK_KINDS or b_kind not in LINK_KINDS:
@@ -2408,6 +2465,8 @@ def dispatch(h, con, m, parts, q, body):
             for k, i in ((a_kind, a_id), (b_kind, b_id)):
                 if not one(con, "SELECT 1 AS x FROM %s WHERE id=?" % LINK_KINDS[k][0], (i,)):
                     raise ApiError(404, "Eintrag nicht gefunden.")
+                if not sec_link_ok(con, can, k, i):  # <gw-sectest:links>
+                    raise ApiError(403, "Diese Seite ist für dein Konto nicht freigegeben.")
             if one(con, "SELECT 1 AS x FROM links WHERE (a_kind=? AND a_id=? AND b_kind=? AND b_id=?) OR (a_kind=? AND a_id=? AND b_kind=? AND b_id=?)",
                    (a_kind, a_id, b_kind, b_id, b_kind, b_id, a_kind, a_id)):
                 raise ApiError(400, "Dieser Querverweis besteht schon.")
@@ -2464,6 +2523,7 @@ def dispatch(h, con, m, parts, q, body):
             salt, digest = hash_pw(password)
             con.execute("UPDATE users SET salt=?, pw_hash=? WHERE id=?", (salt, digest, target))
             con.execute("DELETE FROM sessions WHERE user_id=?", (target,))
+            con.execute("DELETE FROM invites WHERE reset_user_id=? AND used_by IS NULL", (target,))  # <gw-sectest:pw>
             con.execute("DELETE FROM login_fails WHERE key=?", ("u:" + one(con, "SELECT username FROM users WHERE id=?", (target,))["username"],))
             return 200, {"password": password if made else None}
         case ("PATCH", "users", target):
@@ -3097,6 +3157,13 @@ def dispatch(h, con, m, parts, q, body):
             team_guard(j, ag_me)  # <gw-teamagenten:guard1>
             if (j["ref"] or "").startswith(SYSTEM_REFS) and not (admin or sec2_admin_agent(user)):
                 raise ApiError(403, "Diesen Auftrag bearbeitet nur ein Admin oder sein Agent.")
+            if not admin and any(k in data for k in ("title", "body", "role", "ref")) and not sec_job_mine(con, j, uid):  # <gw-sectest:jobs>
+                raise ApiError(403, "Den Text eines fremden Auftrags ändern nur, wer ihn angelegt hat, wem er gehört, oder ein Admin.")
+            # <gw-sectest:jobs> Umhaengen: einen freien Auftrag darf man sich nehmen, einen fremden nicht an sich ziehen
+            if not admin and any(k in data and sec_job_norm(data[k]) != sec_job_norm(j.get(k)) for k in ("assignee_user", "agent_id")) \
+                    and (j.get("assignee_user") or j.get("agent_id") or (j.get("status") == "in_arbeit" and j.get("claimed_agent"))) \
+                    and not sec_job_mine(con, j, uid):
+                raise ApiError(403, "Einen fremden Auftrag weisen nur, wer ihn angelegt hat, wem er gehört, oder ein Admin neu zu.")
             if "ref" in data:
                 job_ref(data, admin)
             sets = {}
@@ -4344,6 +4411,11 @@ def dispatch(h, con, m, parts, q, body):
             idea["comment_list"] = comments_for(con, "idea", idea["id"])
             idea["dup"] = link_info(con, "idea", idea["dup_of"]) if idea.get("dup_of") else None
             idea["xrefs"], idea["backrefs"] = xrefs_for_idea(con, idea["id"])
+            # <gw-sectest:xrefs> Verweise auf Seiten, die das Konto nicht sehen darf, nicht ausliefern (Titel und Textauszug)
+            idea["xrefs"] = [x for x in idea["xrefs"] if x["missing"] or sec_link_row_ok(can, x)]
+            idea["backrefs"] = [dict(x, kind="idea") for x in idea["backrefs"] if sec_link_row_ok(can, dict(x, kind="idea"))]
+            if idea["dup"] and idea["dup"].get("title") is not None and not sec_link_row_ok(can, idea["dup"]):
+                idea["dup"] = {"kind": "idea", "id": idea["dup_of"], "title": None, "href": None}
             idea["files"] = rows(con, "SELECT f.id, f.name, f.mime, f.size, f.created_at, u.display_name AS author FROM files f "
                                       "LEFT JOIN users u ON u.id=f.user_id WHERE f.idea_id=? ORDER BY f.created_at", (idea["id"],))
             return 200, {"idea": idea}
@@ -4414,7 +4486,9 @@ def dispatch(h, con, m, parts, q, body):
             act(con, user, "story", "Neues Kapitel: %s" % title, "#/story/%d" % cur.lastrowid)
             return 200, {"id": cur.lastrowid}
         case ("GET", "story", cid):
-            return 200, {"chapter": chapter_payload(con, as_int(cid))}
+            ch = chapter_payload(con, as_int(cid))
+            ch["xrefs"] = [x for x in ch["xrefs"] if sec_link_row_ok(can, dict(x, kind="idea"))]  # <gw-sectest:xrefs>
+            return 200, {"chapter": ch}
         case ("PATCH", "story", cid):
             need_admin()
             ch = one(con, "SELECT * FROM chapters WHERE id=?", (as_int(cid),))
@@ -4526,6 +4600,9 @@ def dispatch(h, con, m, parts, q, body):
             kind = data.get("kind")
             target = as_int(data.get("target_id"), "Ziel")
             block = data.get("block_index")
+            if kind in ("idea", "chapter") and one(con, "SELECT 1 AS x FROM %s WHERE id=?" % LINK_KINDS[kind][0], (target,)) \
+                    and not sec_link_ok(con, can, kind, target):  # <gw-sectest:xrefs>
+                raise ApiError(403, "Diese Seite ist für dein Konto nicht freigegeben.")
             if kind == "idea":
                 if target == idea["id"] or not one(con, "SELECT 1 AS x FROM ideas WHERE id=?", (target,)):
                     raise ApiError(400, "Diese Idee gibt es nicht.")
@@ -5447,9 +5524,12 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 con = db()
                 try:
-                    if not self.current_user(con):
+                    who = self.current_user(con)
+                    if not who:
                         raise ApiError(401, "Bitte anmelden.")
                     row = one(con, "SELECT * FROM files WHERE id=?", (parts[1],))
+                    if row and not sec_file_ok(con, who, row):  # <gw-sectest:files>
+                        raise ApiError(403, "Diese Seite ist für dein Konto nicht freigegeben.")
                 finally:
                     con.close()
             if not row or not os.path.isfile(os.path.join(P.files, row["disk"])):
@@ -5494,6 +5574,22 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
 
     do_GET = do_HEAD = do_POST = do_PATCH = do_PUT = do_DELETE = handle_any
+
+
+def sec_file_ok(con, who, row):
+    """<gw-sectest:files> Anhang eines Bugs braucht die Seite Bugs, Bild einer Idee die Seite der Idee. Spielschluessel: nur Bug-Anhaenge."""
+    if who.get("key_agent"):  # pausierter oder fremder Agent: wie bei allen anderen Anfragen kein Zugriff
+        a = one(con, "SELECT active, owner_id FROM agents WHERE id=?", (who["key_agent"],))
+        if not a or not a["active"] or a["owner_id"] != who["id"]:
+            return False
+    if who.get("key_scope") == "game":
+        return bool(row.get("bug_id"))
+    if row.get("bug_id"):
+        return page_has(who, "bugs")
+    idea = one(con, "SELECT category FROM ideas WHERE id=?", (row.get("idea_id") or 0,))
+    if not idea:  # verwaister Anhang: nur Admins
+        return who.get("role") == "admin" and not who.get("key_agent") and not who.get("key_scope")
+    return page_has(who, "story/ideen" if idea["category"] == "Story" else "ideen")
 
 
 def api_key_of(headers):
@@ -6318,6 +6414,27 @@ def team_claim(con, user, ag, role):
             act(con, user, "job", "%s übernimmt Auftrag #%d" % (ag["label"], j["id"]), "#/auftraege/%d" % j["id"])
             return {"job": job_get(con, j["id"]), "agent": ag["label"]}
     return {"job": None, "agent": ag["label"]}
+
+
+def sec_job_norm(v):
+    """<gw-sectest:jobs> Zuweisungswert vergleichbar machen: leer -> None, «5» und 5 gleich."""
+    if v in (None, "", 0, False, "0"):
+        return None
+    return str(v).strip()
+
+
+def sec_job_mine(con, j, uid):
+    """<gw-sectest:jobs> Angelegt, zugewiesen oder an einen eigenen Agenten gerichtet: nur dann darf ein Nicht-Admin den Text aendern
+    (sonst liesse sich die Anweisung eines Auftrags umschreiben, den der Agent eines anderen ausfuehrt)."""
+    if j.get("created_by") == uid or j.get("assignee_user") == uid:
+        return True
+    claimed = j.get("claimed_agent") if j.get("status") == "in_arbeit" else None  # Uebernahme zaehlt nur, solange sie laeuft
+    for aid in (j.get("agent_id"), claimed):  # zugewiesener oder (laufend) uebernehmender Agent gehoert dem Konto
+        if aid:
+            ag = one(con, "SELECT owner_id FROM agents WHERE id=?", (aid,))
+            if ag and ag["owner_id"] == uid:
+                return True
+    return False
 
 
 def team_guard(j, ag):
@@ -7617,8 +7734,14 @@ def st2_setup(con, user, admin):
 
 def st2_csv(what, d):
     """CSV (Semikolon, fuer Excel) aus einer Auswertung."""
+    def cell(c):
+        t = str("" if c is None else c)
+        if t[:1] in ("=", "+", "-", "@", "\t", "\r") and not re.fullmatch(r"-?[0-9]+(\.[0-9]+)?", t):  # <gw-sectest:csv>
+            t = "'" + t
+        return '"%s"' % t.replace('"', '""')
+
     def line(cells):
-        return ";".join('"%s"' % str("" if c is None else c).replace('"', '""') for c in cells)
+        return ";".join(cell(c) for c in cells)
     money = lambda m: " ".join("%s %.2f" % (k, v) for k, v in sorted((m or {}).items()))
     out = []
     if what == "team":

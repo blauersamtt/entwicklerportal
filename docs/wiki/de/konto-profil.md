@@ -27,6 +27,9 @@ Dein **Konto** erreichst du über dein Bild oben rechts: Ein Klick öffnet ein k
 2. In der Karte **Anmeldung** bei **Passwort** auf **Ändern** klicken.
 3. Das bisherige und zweimal das neue Passwort (mindestens 8 Zeichen) eingeben und **Passwort ändern** drücken.
 
+Danach bist du in allen anderen Browsern abgemeldet; dieser Browser bleibt angemeldet. Offene Passwort-Links für dein
+Konto gelten nicht mehr.
+
 > [!TIPP]
 > Passwort vergessen? Ein Admin erzeugt dir unter [Team](team) einen neuen Passwort-Link.
 

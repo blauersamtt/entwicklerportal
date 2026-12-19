@@ -27,6 +27,9 @@ You reach your **Account** via your picture at the top right: a click opens a sm
 2. In the **Sign-in** card, click **Change** next to **Password**.
 3. Enter the current password and the new one twice (at least 8 characters) and press **Change password**.
 
+Afterwards you are signed out in all other browsers; this browser stays signed in. Open password links for your account
+no longer work.
+
 > [!TIP]
 > Forgot your password? An admin creates a new password link for you under [Team](team).
 

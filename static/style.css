@@ -458,6 +458,7 @@ button.lnk-opt { text-transform: none; letter-spacing: 0; font: 500 13px var(--b
 .ava-on { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: #2fbf71; box-shadow: 0 0 0 2px var(--panel); }
 .seen { color: var(--low); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .seen.on { color: #2fbf71; font-weight: 600; }
+html[data-theme="light"] .seen.on { color: #157a43; }  /* <gw-sectest:kontrast> #2fbf71 auf Weiss nur 2.4:1 */
 .seen .dot { width: 7px; height: 7px; border-radius: 50%; background: #2fbf71; }
 .side .online { padding: 10px 0 12px; border-top: 1px solid var(--line); margin-top: auto; }
 .side .online + .who { margin-top: 0; }
@@ -1864,7 +1865,7 @@ button.mb-x { width: 36px; height: 36px; padding: 0; border-radius: 50%; justify
   --page: color-mix(in srgb, var(--brand, #7dff9a) 4%, #0c0c0b); --ink: var(--page); --deep: color-mix(in srgb, var(--brand, #7dff9a) 5%, #11100f); --panel: color-mix(in srgb, var(--brand, #7dff9a) 5%, #161614); --panel2: color-mix(in srgb, var(--brand, #7dff9a) 6%, #1c1c1a);
   --line: color-mix(in srgb, var(--brand, #7dff9a) 8%, #252622); --line2: color-mix(in srgb, var(--brand, #7dff9a) 10%, #343430);
   --steel: color-mix(in srgb, var(--brand, #7dff9a) 12%, #393835); --steel-hi: color-mix(in srgb, var(--brand, #7dff9a) 15%, #7d7e77);
-  --text: color-mix(in srgb, var(--brand, #7dff9a) 8%, #e8e8e3); --mid: color-mix(in srgb, var(--brand, #7dff9a) 13%, #a9a9a2); --low: color-mix(in srgb, var(--brand, #7dff9a) 15%, #717167);
+  --text: color-mix(in srgb, var(--brand, #7dff9a) 8%, #e8e8e3); --mid: color-mix(in srgb, var(--brand, #7dff9a) 13%, #a9a9a2); --low: color-mix(in srgb, var(--brand, #7dff9a) 15%, #8f8f85); /* <gw-sectest:kontrast> vorher #717167: 3.8-4.2:1 */
   --accent: var(--brand, #7dff9a); --accent-hi: color-mix(in srgb, var(--accent) 62%, #fff); --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
   --accent-ring: color-mix(in srgb, var(--accent) 25%, transparent); --on-accent: var(--brand-on, #1a0f02);
   --btn: var(--accent); --btn-hover: color-mix(in srgb, var(--accent) 82%, #fff); --btn-line: var(--accent); --glow: 0 0 18px color-mix(in srgb, var(--accent) 25%, transparent);
@@ -1877,7 +1878,7 @@ button.mb-x { width: 36px; height: 36px; padding: 0; border-radius: 50%; justify
 html[data-theme="light"] {
   color-scheme: light;
   --page: #eef1f5; --ink: #eef1f5; --deep: #fcfdfe; --panel: #ffffff; --panel2: #f4f6f9; --line: #e3e6ea; --line2: #cfd3d9;
-  --steel: #c9ced5; --steel-hi: #8b939d; --text: #14171b; --mid: #4d535b; --low: #7b818a;
+  --steel: #c9ced5; --steel-hi: #8b939d; --text: #14171b; --mid: #4d535b; --low: #666c74; /* <gw-sectest:kontrast> vorher #7b818a: 3.5-3.9:1 */
   --accent: color-mix(in srgb, var(--brand, #7dff9a) 78%, #000); --accent-hi: color-mix(in srgb, var(--brand, #7dff9a) 58%, #000);
   --accent-soft: color-mix(in srgb, var(--accent) 8%, transparent); --accent-ring: color-mix(in srgb, var(--accent) 20%, transparent);
   --on-accent: color-mix(in srgb, var(--brand, #7dff9a) 38%, #000);

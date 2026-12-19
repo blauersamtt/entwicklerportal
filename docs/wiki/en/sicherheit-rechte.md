@@ -24,6 +24,10 @@ The **server** checks permissions on every request – not just the interface. W
 - **Approval:** members' agents only appear in `CLAUDE.md` and `AGENTS.md` after an admin approves them; every change
   removes the approval (see [Agents](agenten#approval-by-an-admin)).
 - **Assigning:** only admins and the owner themselves assign jobs to other developers or agents.
+- **Other people's jobs:** title, description, role and assignment of a job can only be changed by whoever created it,
+  whoever it is assigned to, the owner of the agent currently working on it, or an admin. You may take a free job yourself.
+- **Cross-references and attachments:** references, titles, text excerpts and attachments only appear if you may see the
+  target's page (e.g. story ideas only with the right for story ideas).
 - **Visibility:** overall picture, situation report and activity only show what someone has the page right for. Only
   admins see other people's AI usage.
 - **Mentions:** at most 60 bell notices per sender and hour; usernames are reserved for admins and agents.
@@ -42,5 +46,9 @@ The **server** checks permissions on every request – not just the interface. W
 
 - Sign-in attempts are limited; too many failed attempts lock you out for a short time.
 - Sessions expire; with **Sign out** under [Account](konto-profil) you end your session immediately.
+- Changing your password signs out all other browsers; open password links for that account become invalid. This also
+  applies when an admin sets the password or a password link is used.
+- CSV exports put a `'` in front of cells that start with `=`, `+`, `-` or `@` (and are not a number), so that Excel does
+  not run them as a formula.
 - Contact details are visible per field either to the team or to admins only.
 - [Back up](sichern-aktualisieren) regularly.

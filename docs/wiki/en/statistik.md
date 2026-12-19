@@ -22,6 +22,7 @@ The **Statistics** show how much effort a project has taken: time from people an
 1. On the **Statistics** page, find the **Stopwatch** card.
 2. Optionally enter a category and note, then press **Start**.
 3. At the end, press **Stop**. The time goes into the evidence as an entry. With **Cancel** you discard the measurement.
+   Forgot a break or started late? Enter a correction in minutes before stopping (at most ±1440, i.e. one day).
 
 ## Entering time or an expense by hand
 
